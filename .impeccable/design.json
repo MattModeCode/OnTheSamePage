@@ -1,0 +1,1175 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-18T05:18:18.198Z",
+  "title": "Design System: OnTheSamePage",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cream ground",
+        "canonical": "#EFEEE5",
+        "tonalRamp": [
+          "oklch(15% 0.012 101.5)",
+          "oklch(26% 0.012 101.5)",
+          "oklch(37% 0.012 101.5)",
+          "oklch(48% 0.012 101.5)",
+          "oklch(60% 0.012 101.5)",
+          "oklch(71% 0.012 101.5)",
+          "oklch(83% 0.012 101.5)",
+          "oklch(95% 0.012 101.5)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper white",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Sunken cream",
+        "canonical": "#E7E6DC",
+        "tonalRamp": [
+          "oklch(15% 0.013 102)",
+          "oklch(26% 0.013 102)",
+          "oklch(37% 0.013 102)",
+          "oklch(48% 0.013 102)",
+          "oklch(60% 0.013 102)",
+          "oklch(71% 0.013 102)",
+          "oklch(83% 0.013 102)",
+          "oklch(95% 0.013 102)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#E2E1D8",
+        "tonalRamp": [
+          "oklch(15% 0.012 101.5)",
+          "oklch(26% 0.012 101.5)",
+          "oklch(37% 0.012 101.5)",
+          "oklch(48% 0.012 101.5)",
+          "oklch(60% 0.012 101.5)",
+          "oklch(71% 0.012 101.5)",
+          "oklch(83% 0.012 101.5)",
+          "oklch(95% 0.012 101.5)"
+        ]
+      },
+      "edge-strong": {
+        "role": "neutral",
+        "displayName": "Firm hairline",
+        "canonical": "#CFCEC3",
+        "tonalRamp": [
+          "oklch(15% 0.015 102.5)",
+          "oklch(26% 0.015 102.5)",
+          "oklch(37% 0.015 102.5)",
+          "oklch(48% 0.015 102.5)",
+          "oklch(60% 0.015 102.5)",
+          "oklch(71% 0.015 102.5)",
+          "oklch(83% 0.015 102.5)",
+          "oklch(95% 0.015 102.5)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#1C1C1C",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft ink",
+        "canonical": "#3A3A37",
+        "tonalRamp": [
+          "oklch(15% 0.005 106.7)",
+          "oklch(26% 0.005 106.7)",
+          "oklch(37% 0.005 106.7)",
+          "oklch(48% 0.005 106.7)",
+          "oklch(60% 0.005 106.7)",
+          "oklch(71% 0.005 106.7)",
+          "oklch(83% 0.005 106.7)",
+          "oklch(95% 0.005 106.7)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#5F5E57",
+        "tonalRamp": [
+          "oklch(15% 0.011 100.2)",
+          "oklch(26% 0.011 100.2)",
+          "oklch(37% 0.011 100.2)",
+          "oklch(48% 0.011 100.2)",
+          "oklch(60% 0.011 100.2)",
+          "oklch(71% 0.011 100.2)",
+          "oklch(83% 0.011 100.2)",
+          "oklch(95% 0.011 100.2)"
+        ]
+      },
+      "on-ink": {
+        "role": "neutral",
+        "displayName": "On ink",
+        "canonical": "#F7F6F0",
+        "tonalRamp": [
+          "oklch(15% 0.008 98.9)",
+          "oklch(26% 0.008 98.9)",
+          "oklch(37% 0.008 98.9)",
+          "oklch(48% 0.008 98.9)",
+          "oklch(60% 0.008 98.9)",
+          "oklch(71% 0.008 98.9)",
+          "oklch(83% 0.008 98.9)",
+          "oklch(95% 0.008 98.9)"
+        ]
+      },
+      "due-grey-bg": {
+        "role": "secondary",
+        "displayName": "Plain grey",
+        "canonical": "#E6E5DC",
+        "tonalRamp": [
+          "oklch(15% 0.012 101.5)",
+          "oklch(26% 0.012 101.5)",
+          "oklch(37% 0.012 101.5)",
+          "oklch(48% 0.012 101.5)",
+          "oklch(60% 0.012 101.5)",
+          "oklch(71% 0.012 101.5)",
+          "oklch(83% 0.012 101.5)",
+          "oklch(95% 0.012 101.5)"
+        ]
+      },
+      "due-grey-fg": {
+        "role": "secondary",
+        "displayName": "Due grey fg",
+        "canonical": "#33332F",
+        "tonalRamp": [
+          "oklch(15% 0.007 106.8)",
+          "oklch(26% 0.007 106.8)",
+          "oklch(37% 0.007 106.8)",
+          "oklch(48% 0.007 106.8)",
+          "oklch(60% 0.007 106.8)",
+          "oklch(71% 0.007 106.8)",
+          "oklch(83% 0.007 106.8)",
+          "oklch(95% 0.007 106.8)"
+        ]
+      },
+      "due-yellow-bg": {
+        "role": "secondary",
+        "displayName": "Signal yellow",
+        "canonical": "#F5DE6E",
+        "tonalRamp": [
+          "oklch(15% 0.134 97.9)",
+          "oklch(26% 0.134 97.9)",
+          "oklch(37% 0.134 97.9)",
+          "oklch(48% 0.134 97.9)",
+          "oklch(60% 0.134 97.9)",
+          "oklch(71% 0.134 97.9)",
+          "oklch(83% 0.134 97.9)",
+          "oklch(95% 0.134 97.9)"
+        ]
+      },
+      "due-yellow-fg": {
+        "role": "secondary",
+        "displayName": "Due yellow fg",
+        "canonical": "#3A2F00",
+        "tonalRamp": [
+          "oklch(15% 0.063 94.9)",
+          "oklch(26% 0.063 94.9)",
+          "oklch(37% 0.063 94.9)",
+          "oklch(48% 0.063 94.9)",
+          "oklch(60% 0.063 94.9)",
+          "oklch(71% 0.063 94.9)",
+          "oklch(83% 0.063 94.9)",
+          "oklch(95% 0.063 94.9)"
+        ]
+      },
+      "due-orange-bg": {
+        "role": "secondary",
+        "displayName": "Warm orange",
+        "canonical": "#F2A257",
+        "tonalRamp": [
+          "oklch(15% 0.131 61.9)",
+          "oklch(26% 0.131 61.9)",
+          "oklch(37% 0.131 61.9)",
+          "oklch(48% 0.131 61.9)",
+          "oklch(60% 0.131 61.9)",
+          "oklch(71% 0.131 61.9)",
+          "oklch(83% 0.131 61.9)",
+          "oklch(95% 0.131 61.9)"
+        ]
+      },
+      "due-orange-fg": {
+        "role": "secondary",
+        "displayName": "Due orange fg",
+        "canonical": "#3A1C00",
+        "tonalRamp": [
+          "oklch(15% 0.062 59.7)",
+          "oklch(26% 0.062 59.7)",
+          "oklch(37% 0.062 59.7)",
+          "oklch(48% 0.062 59.7)",
+          "oklch(60% 0.062 59.7)",
+          "oklch(71% 0.062 59.7)",
+          "oklch(83% 0.062 59.7)",
+          "oklch(95% 0.062 59.7)"
+        ]
+      },
+      "due-red-bg": {
+        "role": "secondary",
+        "displayName": "Alarm red",
+        "canonical": "#D93A3F",
+        "tonalRamp": [
+          "oklch(15% 0.195 24)",
+          "oklch(26% 0.195 24)",
+          "oklch(37% 0.195 24)",
+          "oklch(48% 0.195 24)",
+          "oklch(60% 0.195 24)",
+          "oklch(71% 0.195 24)",
+          "oklch(83% 0.195 24)",
+          "oklch(95% 0.195 24)"
+        ]
+      },
+      "due-red-fg": {
+        "role": "secondary",
+        "displayName": "Due red fg",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "overdue-ticket": {
+        "role": "secondary",
+        "displayName": "Overdue tint",
+        "canonical": "#FADCD9",
+        "tonalRamp": [
+          "oklch(15% 0.034 24.6)",
+          "oklch(26% 0.034 24.6)",
+          "oklch(37% 0.034 24.6)",
+          "oklch(48% 0.034 24.6)",
+          "oklch(60% 0.034 24.6)",
+          "oklch(71% 0.034 24.6)",
+          "oklch(83% 0.034 24.6)",
+          "oklch(95% 0.034 24.6)"
+        ]
+      },
+      "overdue-edge": {
+        "role": "secondary",
+        "displayName": "Overdue edge",
+        "canonical": "#EBA9A3",
+        "tonalRamp": [
+          "oklch(15% 0.079 24.8)",
+          "oklch(26% 0.079 24.8)",
+          "oklch(37% 0.079 24.8)",
+          "oklch(48% 0.079 24.8)",
+          "oklch(60% 0.079 24.8)",
+          "oklch(71% 0.079 24.8)",
+          "oklch(83% 0.079 24.8)",
+          "oklch(95% 0.079 24.8)"
+        ]
+      },
+      "overdue-pill-bg": {
+        "role": "secondary",
+        "displayName": "Overdue pill bg",
+        "canonical": "#1C1C1C",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "overdue-pill-fg": {
+        "role": "secondary",
+        "displayName": "Overdue pill fg",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "overdue-fg": {
+        "role": "secondary",
+        "displayName": "Overdue fg",
+        "canonical": "#5A1512",
+        "tonalRamp": [
+          "oklch(15% 0.101 27.2)",
+          "oklch(26% 0.101 27.2)",
+          "oklch(37% 0.101 27.2)",
+          "oklch(48% 0.101 27.2)",
+          "oklch(60% 0.101 27.2)",
+          "oklch(71% 0.101 27.2)",
+          "oklch(83% 0.101 27.2)",
+          "oklch(95% 0.101 27.2)"
+        ]
+      },
+      "src-avenue": {
+        "role": "tertiary",
+        "displayName": "Avenue sage",
+        "canonical": "#5E8F6B",
+        "tonalRamp": [
+          "oklch(15% 0.076 152)",
+          "oklch(26% 0.076 152)",
+          "oklch(37% 0.076 152)",
+          "oklch(48% 0.076 152)",
+          "oklch(60% 0.076 152)",
+          "oklch(71% 0.076 152)",
+          "oklch(83% 0.076 152)",
+          "oklch(95% 0.076 152)"
+        ]
+      },
+      "src-childsmath": {
+        "role": "tertiary",
+        "displayName": "Child's Math blue",
+        "canonical": "#3F6FC4",
+        "tonalRamp": [
+          "oklch(15% 0.142 260.9)",
+          "oklch(26% 0.142 260.9)",
+          "oklch(37% 0.142 260.9)",
+          "oklch(48% 0.142 260.9)",
+          "oklch(60% 0.142 260.9)",
+          "oklch(71% 0.142 260.9)",
+          "oklch(83% 0.142 260.9)",
+          "oklch(95% 0.142 260.9)"
+        ]
+      },
+      "src-loncapa": {
+        "role": "tertiary",
+        "displayName": "LON-CAPA violet",
+        "canonical": "#7C5CCB",
+        "tonalRamp": [
+          "oklch(15% 0.165 293.7)",
+          "oklch(26% 0.165 293.7)",
+          "oklch(37% 0.165 293.7)",
+          "oklch(48% 0.165 293.7)",
+          "oklch(60% 0.165 293.7)",
+          "oklch(71% 0.165 293.7)",
+          "oklch(83% 0.165 293.7)",
+          "oklch(95% 0.165 293.7)"
+        ]
+      },
+      "src-ai": {
+        "role": "tertiary",
+        "displayName": "Claude clay",
+        "canonical": "#B8613D",
+        "tonalRamp": [
+          "oklch(15% 0.123 42.4)",
+          "oklch(26% 0.123 42.4)",
+          "oklch(37% 0.123 42.4)",
+          "oklch(48% 0.123 42.4)",
+          "oklch(60% 0.123 42.4)",
+          "oklch(71% 0.123 42.4)",
+          "oklch(83% 0.123 42.4)",
+          "oklch(95% 0.123 42.4)"
+        ]
+      },
+      "src-manual": {
+        "role": "tertiary",
+        "displayName": "Manual grey",
+        "canonical": "#8C8B84",
+        "tonalRamp": [
+          "oklch(15% 0.01 100.1)",
+          "oklch(26% 0.01 100.1)",
+          "oklch(37% 0.01 100.1)",
+          "oklch(48% 0.01 100.1)",
+          "oklch(60% 0.01 100.1)",
+          "oklch(71% 0.01 100.1)",
+          "oklch(83% 0.01 100.1)",
+          "oklch(95% 0.01 100.1)"
+        ]
+      },
+      "src-echo": {
+        "role": "tertiary",
+        "displayName": "Echo360 teal",
+        "canonical": "#2F8C8C",
+        "tonalRamp": [
+          "oklch(15% 0.085 195.1)",
+          "oklch(26% 0.085 195.1)",
+          "oklch(37% 0.085 195.1)",
+          "oklch(48% 0.085 195.1)",
+          "oklch(60% 0.085 195.1)",
+          "oklch(71% 0.085 195.1)",
+          "oklch(83% 0.085 195.1)",
+          "oklch(95% 0.085 195.1)"
+        ]
+      },
+      "alert-bg": {
+        "role": "neutral",
+        "displayName": "Alert strip",
+        "canonical": "#1C1C1C",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "alert-fg": {
+        "role": "neutral",
+        "displayName": "Alert fg",
+        "canonical": "#F7F6F0",
+        "tonalRamp": [
+          "oklch(15% 0.008 98.9)",
+          "oklch(26% 0.008 98.9)",
+          "oklch(37% 0.008 98.9)",
+          "oklch(48% 0.008 98.9)",
+          "oklch(60% 0.008 98.9)",
+          "oklch(71% 0.008 98.9)",
+          "oklch(83% 0.008 98.9)",
+          "oklch(95% 0.008 98.9)"
+        ]
+      },
+      "error": {
+        "role": "neutral",
+        "displayName": "Error",
+        "canonical": "#A3221E",
+        "tonalRamp": [
+          "oklch(15% 0.166 27.7)",
+          "oklch(26% 0.166 27.7)",
+          "oklch(37% 0.166 27.7)",
+          "oklch(48% 0.166 27.7)",
+          "oklch(60% 0.166 27.7)",
+          "oklch(71% 0.166 27.7)",
+          "oklch(83% 0.166 27.7)",
+          "oklch(95% 0.166 27.7)"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Cream ground (dark)",
+        "canonical": "#0F0F10",
+        "tonalRamp": [
+          "oklch(15% 0.002 286.2)",
+          "oklch(26% 0.002 286.2)",
+          "oklch(37% 0.002 286.2)",
+          "oklch(48% 0.002 286.2)",
+          "oklch(60% 0.002 286.2)",
+          "oklch(71% 0.002 286.2)",
+          "oklch(83% 0.002 286.2)",
+          "oklch(95% 0.002 286.2)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Paper white (dark)",
+        "canonical": "#161617",
+        "tonalRamp": [
+          "oklch(15% 0.002 286.2)",
+          "oklch(26% 0.002 286.2)",
+          "oklch(37% 0.002 286.2)",
+          "oklch(48% 0.002 286.2)",
+          "oklch(60% 0.002 286.2)",
+          "oklch(71% 0.002 286.2)",
+          "oklch(83% 0.002 286.2)",
+          "oklch(95% 0.002 286.2)"
+        ]
+      },
+      "sunken-dark": {
+        "role": "neutral",
+        "displayName": "Sunken cream (dark)",
+        "canonical": "#1D1D1F",
+        "tonalRamp": [
+          "oklch(15% 0.004 286.1)",
+          "oklch(26% 0.004 286.1)",
+          "oklch(37% 0.004 286.1)",
+          "oklch(48% 0.004 286.1)",
+          "oklch(60% 0.004 286.1)",
+          "oklch(71% 0.004 286.1)",
+          "oklch(83% 0.004 286.1)",
+          "oklch(95% 0.004 286.1)"
+        ]
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "#262628",
+        "tonalRamp": [
+          "oklch(15% 0.004 286.2)",
+          "oklch(26% 0.004 286.2)",
+          "oklch(37% 0.004 286.2)",
+          "oklch(48% 0.004 286.2)",
+          "oklch(60% 0.004 286.2)",
+          "oklch(71% 0.004 286.2)",
+          "oklch(83% 0.004 286.2)",
+          "oklch(95% 0.004 286.2)"
+        ]
+      },
+      "edge-strong-dark": {
+        "role": "neutral",
+        "displayName": "Firm hairline (dark)",
+        "canonical": "#36363A",
+        "tonalRamp": [
+          "oklch(15% 0.007 286)",
+          "oklch(26% 0.007 286)",
+          "oklch(37% 0.007 286)",
+          "oklch(48% 0.007 286)",
+          "oklch(60% 0.007 286)",
+          "oklch(71% 0.007 286)",
+          "oklch(83% 0.007 286)",
+          "oklch(95% 0.007 286)"
+        ]
+      },
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Ink (dark)",
+        "canonical": "#EDEDE8",
+        "tonalRamp": [
+          "oklch(15% 0.007 106.5)",
+          "oklch(26% 0.007 106.5)",
+          "oklch(37% 0.007 106.5)",
+          "oklch(48% 0.007 106.5)",
+          "oklch(60% 0.007 106.5)",
+          "oklch(71% 0.007 106.5)",
+          "oklch(83% 0.007 106.5)",
+          "oklch(95% 0.007 106.5)"
+        ]
+      },
+      "ink-soft-dark": {
+        "role": "neutral",
+        "displayName": "Soft ink (dark)",
+        "canonical": "#D2D2CC",
+        "tonalRamp": [
+          "oklch(15% 0.008 106.6)",
+          "oklch(26% 0.008 106.6)",
+          "oklch(37% 0.008 106.6)",
+          "oklch(48% 0.008 106.6)",
+          "oklch(60% 0.008 106.6)",
+          "oklch(71% 0.008 106.6)",
+          "oklch(83% 0.008 106.6)",
+          "oklch(95% 0.008 106.6)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted (dark)",
+        "canonical": "#A2A19A",
+        "tonalRamp": [
+          "oklch(15% 0.01 100.1)",
+          "oklch(26% 0.01 100.1)",
+          "oklch(37% 0.01 100.1)",
+          "oklch(48% 0.01 100.1)",
+          "oklch(60% 0.01 100.1)",
+          "oklch(71% 0.01 100.1)",
+          "oklch(83% 0.01 100.1)",
+          "oklch(95% 0.01 100.1)"
+        ]
+      },
+      "on-ink-dark": {
+        "role": "neutral",
+        "displayName": "On ink (dark)",
+        "canonical": "#111112",
+        "tonalRamp": [
+          "oklch(15% 0.002 286.2)",
+          "oklch(26% 0.002 286.2)",
+          "oklch(37% 0.002 286.2)",
+          "oklch(48% 0.002 286.2)",
+          "oklch(60% 0.002 286.2)",
+          "oklch(71% 0.002 286.2)",
+          "oklch(83% 0.002 286.2)",
+          "oklch(95% 0.002 286.2)"
+        ]
+      },
+      "due-grey-bg-dark": {
+        "role": "secondary",
+        "displayName": "Plain grey (dark)",
+        "canonical": "#2A2A2D",
+        "tonalRamp": [
+          "oklch(15% 0.005 286.1)",
+          "oklch(26% 0.005 286.1)",
+          "oklch(37% 0.005 286.1)",
+          "oklch(48% 0.005 286.1)",
+          "oklch(60% 0.005 286.1)",
+          "oklch(71% 0.005 286.1)",
+          "oklch(83% 0.005 286.1)",
+          "oklch(95% 0.005 286.1)"
+        ]
+      },
+      "due-grey-fg-dark": {
+        "role": "secondary",
+        "displayName": "Due grey fg (dark)",
+        "canonical": "#DADAD4",
+        "tonalRamp": [
+          "oklch(15% 0.008 106.6)",
+          "oklch(26% 0.008 106.6)",
+          "oklch(37% 0.008 106.6)",
+          "oklch(48% 0.008 106.6)",
+          "oklch(60% 0.008 106.6)",
+          "oklch(71% 0.008 106.6)",
+          "oklch(83% 0.008 106.6)",
+          "oklch(95% 0.008 106.6)"
+        ]
+      },
+      "due-yellow-bg-dark": {
+        "role": "secondary",
+        "displayName": "Signal yellow (dark)",
+        "canonical": "#D4AF37",
+        "tonalRamp": [
+          "oklch(15% 0.139 91.1)",
+          "oklch(26% 0.139 91.1)",
+          "oklch(37% 0.139 91.1)",
+          "oklch(48% 0.139 91.1)",
+          "oklch(60% 0.139 91.1)",
+          "oklch(71% 0.139 91.1)",
+          "oklch(83% 0.139 91.1)",
+          "oklch(95% 0.139 91.1)"
+        ]
+      },
+      "due-yellow-fg-dark": {
+        "role": "secondary",
+        "displayName": "Due yellow fg (dark)",
+        "canonical": "#1F1800",
+        "tonalRamp": [
+          "oklch(15% 0.043 94.5)",
+          "oklch(26% 0.043 94.5)",
+          "oklch(37% 0.043 94.5)",
+          "oklch(48% 0.043 94.5)",
+          "oklch(60% 0.043 94.5)",
+          "oklch(71% 0.043 94.5)",
+          "oklch(83% 0.043 94.5)",
+          "oklch(95% 0.043 94.5)"
+        ]
+      },
+      "due-orange-bg-dark": {
+        "role": "secondary",
+        "displayName": "Warm orange (dark)",
+        "canonical": "#E07B32",
+        "tonalRamp": [
+          "oklch(15% 0.151 52.5)",
+          "oklch(26% 0.151 52.5)",
+          "oklch(37% 0.151 52.5)",
+          "oklch(48% 0.151 52.5)",
+          "oklch(60% 0.151 52.5)",
+          "oklch(71% 0.151 52.5)",
+          "oklch(83% 0.151 52.5)",
+          "oklch(95% 0.151 52.5)"
+        ]
+      },
+      "due-orange-fg-dark": {
+        "role": "secondary",
+        "displayName": "Due orange fg (dark)",
+        "canonical": "#1F0D00",
+        "tonalRamp": [
+          "oklch(15% 0.042 61.8)",
+          "oklch(26% 0.042 61.8)",
+          "oklch(37% 0.042 61.8)",
+          "oklch(48% 0.042 61.8)",
+          "oklch(60% 0.042 61.8)",
+          "oklch(71% 0.042 61.8)",
+          "oklch(83% 0.042 61.8)",
+          "oklch(95% 0.042 61.8)"
+        ]
+      },
+      "due-red-bg-dark": {
+        "role": "secondary",
+        "displayName": "Alarm red (dark)",
+        "canonical": "#C7343A",
+        "tonalRamp": [
+          "oklch(15% 0.183 23.6)",
+          "oklch(26% 0.183 23.6)",
+          "oklch(37% 0.183 23.6)",
+          "oklch(48% 0.183 23.6)",
+          "oklch(60% 0.183 23.6)",
+          "oklch(71% 0.183 23.6)",
+          "oklch(83% 0.183 23.6)",
+          "oklch(95% 0.183 23.6)"
+        ]
+      },
+      "due-red-fg-dark": {
+        "role": "secondary",
+        "displayName": "Due red fg (dark)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0 89.9)",
+          "oklch(26% 0 89.9)",
+          "oklch(37% 0 89.9)",
+          "oklch(48% 0 89.9)",
+          "oklch(60% 0 89.9)",
+          "oklch(71% 0 89.9)",
+          "oklch(83% 0 89.9)",
+          "oklch(95% 0 89.9)"
+        ]
+      },
+      "overdue-ticket-dark": {
+        "role": "secondary",
+        "displayName": "Overdue tint (dark)",
+        "canonical": "#2C1515",
+        "tonalRamp": [
+          "oklch(15% 0.038 20.4)",
+          "oklch(26% 0.038 20.4)",
+          "oklch(37% 0.038 20.4)",
+          "oklch(48% 0.038 20.4)",
+          "oklch(60% 0.038 20.4)",
+          "oklch(71% 0.038 20.4)",
+          "oklch(83% 0.038 20.4)",
+          "oklch(95% 0.038 20.4)"
+        ]
+      },
+      "overdue-edge-dark": {
+        "role": "secondary",
+        "displayName": "Overdue edge (dark)",
+        "canonical": "#5A2626",
+        "tonalRamp": [
+          "oklch(15% 0.077 22)",
+          "oklch(26% 0.077 22)",
+          "oklch(37% 0.077 22)",
+          "oklch(48% 0.077 22)",
+          "oklch(60% 0.077 22)",
+          "oklch(71% 0.077 22)",
+          "oklch(83% 0.077 22)",
+          "oklch(95% 0.077 22)"
+        ]
+      },
+      "overdue-pill-bg-dark": {
+        "role": "secondary",
+        "displayName": "Overdue pill bg (dark)",
+        "canonical": "#0F0F10",
+        "tonalRamp": [
+          "oklch(15% 0.002 286.2)",
+          "oklch(26% 0.002 286.2)",
+          "oklch(37% 0.002 286.2)",
+          "oklch(48% 0.002 286.2)",
+          "oklch(60% 0.002 286.2)",
+          "oklch(71% 0.002 286.2)",
+          "oklch(83% 0.002 286.2)",
+          "oklch(95% 0.002 286.2)"
+        ]
+      },
+      "overdue-pill-fg-dark": {
+        "role": "secondary",
+        "displayName": "Overdue pill fg (dark)",
+        "canonical": "#FFC9C4",
+        "tonalRamp": [
+          "oklch(15% 0.062 24.5)",
+          "oklch(26% 0.062 24.5)",
+          "oklch(37% 0.062 24.5)",
+          "oklch(48% 0.062 24.5)",
+          "oklch(60% 0.062 24.5)",
+          "oklch(71% 0.062 24.5)",
+          "oklch(83% 0.062 24.5)",
+          "oklch(95% 0.062 24.5)"
+        ]
+      },
+      "overdue-fg-dark": {
+        "role": "secondary",
+        "displayName": "Overdue fg (dark)",
+        "canonical": "#FFC9C4",
+        "tonalRamp": [
+          "oklch(15% 0.062 24.5)",
+          "oklch(26% 0.062 24.5)",
+          "oklch(37% 0.062 24.5)",
+          "oklch(48% 0.062 24.5)",
+          "oklch(60% 0.062 24.5)",
+          "oklch(71% 0.062 24.5)",
+          "oklch(83% 0.062 24.5)",
+          "oklch(95% 0.062 24.5)"
+        ]
+      },
+      "src-avenue-dark": {
+        "role": "tertiary",
+        "displayName": "Avenue sage (dark)",
+        "canonical": "#86B893",
+        "tonalRamp": [
+          "oklch(15% 0.075 152.3)",
+          "oklch(26% 0.075 152.3)",
+          "oklch(37% 0.075 152.3)",
+          "oklch(48% 0.075 152.3)",
+          "oklch(60% 0.075 152.3)",
+          "oklch(71% 0.075 152.3)",
+          "oklch(83% 0.075 152.3)",
+          "oklch(95% 0.075 152.3)"
+        ]
+      },
+      "src-childsmath-dark": {
+        "role": "tertiary",
+        "displayName": "Child's Math blue (dark)",
+        "canonical": "#7EA4EE",
+        "tonalRamp": [
+          "oklch(15% 0.116 263)",
+          "oklch(26% 0.116 263)",
+          "oklch(37% 0.116 263)",
+          "oklch(48% 0.116 263)",
+          "oklch(60% 0.116 263)",
+          "oklch(71% 0.116 263)",
+          "oklch(83% 0.116 263)",
+          "oklch(95% 0.116 263)"
+        ]
+      },
+      "src-loncapa-dark": {
+        "role": "tertiary",
+        "displayName": "LON-CAPA violet (dark)",
+        "canonical": "#A88DF0",
+        "tonalRamp": [
+          "oklch(15% 0.143 295)",
+          "oklch(26% 0.143 295)",
+          "oklch(37% 0.143 295)",
+          "oklch(48% 0.143 295)",
+          "oklch(60% 0.143 295)",
+          "oklch(71% 0.143 295)",
+          "oklch(83% 0.143 295)",
+          "oklch(95% 0.143 295)"
+        ]
+      },
+      "src-ai-dark": {
+        "role": "tertiary",
+        "displayName": "Claude clay (dark)",
+        "canonical": "#E18D66",
+        "tonalRamp": [
+          "oklch(15% 0.116 45.3)",
+          "oklch(26% 0.116 45.3)",
+          "oklch(37% 0.116 45.3)",
+          "oklch(48% 0.116 45.3)",
+          "oklch(60% 0.116 45.3)",
+          "oklch(71% 0.116 45.3)",
+          "oklch(83% 0.116 45.3)",
+          "oklch(95% 0.116 45.3)"
+        ]
+      },
+      "src-manual-dark": {
+        "role": "tertiary",
+        "displayName": "Manual grey (dark)",
+        "canonical": "#8F8E88",
+        "tonalRamp": [
+          "oklch(15% 0.009 99)",
+          "oklch(26% 0.009 99)",
+          "oklch(37% 0.009 99)",
+          "oklch(48% 0.009 99)",
+          "oklch(60% 0.009 99)",
+          "oklch(71% 0.009 99)",
+          "oklch(83% 0.009 99)",
+          "oklch(95% 0.009 99)"
+        ]
+      },
+      "src-echo-dark": {
+        "role": "tertiary",
+        "displayName": "Echo360 teal (dark)",
+        "canonical": "#5CC2C2",
+        "tonalRamp": [
+          "oklch(15% 0.095 195.3)",
+          "oklch(26% 0.095 195.3)",
+          "oklch(37% 0.095 195.3)",
+          "oklch(48% 0.095 195.3)",
+          "oklch(60% 0.095 195.3)",
+          "oklch(71% 0.095 195.3)",
+          "oklch(83% 0.095 195.3)",
+          "oklch(95% 0.095 195.3)"
+        ]
+      },
+      "alert-bg-dark": {
+        "role": "neutral",
+        "displayName": "Alert strip (dark)",
+        "canonical": "#F2F1EC",
+        "tonalRamp": [
+          "oklch(15% 0.007 97.4)",
+          "oklch(26% 0.007 97.4)",
+          "oklch(37% 0.007 97.4)",
+          "oklch(48% 0.007 97.4)",
+          "oklch(60% 0.007 97.4)",
+          "oklch(71% 0.007 97.4)",
+          "oklch(83% 0.007 97.4)",
+          "oklch(95% 0.007 97.4)"
+        ]
+      },
+      "alert-fg-dark": {
+        "role": "neutral",
+        "displayName": "Alert fg (dark)",
+        "canonical": "#141415",
+        "tonalRamp": [
+          "oklch(15% 0.002 286.2)",
+          "oklch(26% 0.002 286.2)",
+          "oklch(37% 0.002 286.2)",
+          "oklch(48% 0.002 286.2)",
+          "oklch(60% 0.002 286.2)",
+          "oklch(71% 0.002 286.2)",
+          "oklch(83% 0.002 286.2)",
+          "oklch(95% 0.002 286.2)"
+        ]
+      },
+      "error-dark": {
+        "role": "neutral",
+        "displayName": "Error (dark)",
+        "canonical": "#FF9B94",
+        "tonalRamp": [
+          "oklch(15% 0.121 24.5)",
+          "oklch(26% 0.121 24.5)",
+          "oklch(37% 0.121 24.5)",
+          "oklch(48% 0.121 24.5)",
+          "oklch(60% 0.121 24.5)",
+          "oklch(71% 0.121 24.5)",
+          "oklch(83% 0.121 24.5)",
+          "oklch(95% 0.121 24.5)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title, one per page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Ticket titles."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Column headings (13px, soft ink) and Settings group headings (14px)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; tabular numerals on globally."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Summaries, field labels, notes, log rows, toasts."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Pills, course lines, counts, timestamps."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Rail labels under icons."
+      }
+    },
+    "shadows": [
+      {
+        "name": "contact",
+        "value": "0 1px 2px rgba(28, 28, 28, 0.07)",
+        "purpose": "Tickets, Settings groups, add form, current rail button. Dark: 0 1px 2px rgba(0, 0, 0, 0.5)."
+      },
+      {
+        "name": "lift",
+        "value": "0 8px 24px -10px rgba(28, 28, 28, 0.35)",
+        "purpose": "The toast only. Dark: 0 10px 28px -10px rgba(0, 0, 0, 0.9)."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent)",
+        "purpose": "Text field and select focus, with the border going ink."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The single easing for every transition and entrance."
+      },
+      {
+        "name": "control",
+        "value": "160ms",
+        "purpose": "Colour and border changes on buttons, inputs, rail."
+      },
+      {
+        "name": "check",
+        "value": "180ms",
+        "purpose": "Check button hover and press."
+      },
+      {
+        "name": "ticket-switch",
+        "value": "200-220ms",
+        "purpose": "Ticket edge, switch track and knob."
+      },
+      {
+        "name": "drop",
+        "value": "240ms",
+        "purpose": "Add form drops in 6px."
+      },
+      {
+        "name": "rise",
+        "value": "260ms",
+        "purpose": "Toast rises in 8px."
+      },
+      {
+        "name": "breathe",
+        "value": "1.4s alternate",
+        "purpose": "Busy source dot."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All animation and transition removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "1000px"
+      },
+      {
+        "name": "single",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ink button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "The one filled primary action in a region.",
+      "html": "<button class=\"ds-ink-button\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add</button>",
+      "css": ".ds-ink-button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:0;border-radius:999px;background:var(--ink, #1C1C1C);color:var(--on-ink, #F7F6F0);font:600 14px/1 var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);cursor:pointer;transition:background-color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1)),transform 160ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-ink-button:hover{background:var(--ink-soft, #3A3A37)}.ds-ink-button:active{transform:translateY(1px)}.ds-ink-button:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}"
+    },
+    {
+      "name": "Chip button",
+      "kind": "button",
+      "refersTo": "button-chip",
+      "description": "Secondary action or toggle; fills ink when pressed.",
+      "html": "<button class=\"ds-chip-button\" aria-pressed=\"false\">Done <span class=\"ds-count\">17</span></button>",
+      "css": ".ds-chip-button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--edge-strong, #CFCEC3);border-radius:999px;background:var(--surface, #FFFFFF);color:var(--ink, #1C1C1C);font:500 14px/1 var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);cursor:pointer;transition:border-color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-chip-button:hover{border-color:var(--ink, #1C1C1C)}.ds-chip-button[aria-pressed=\"true\"]{background:var(--ink, #1C1C1C);color:var(--on-ink, #F7F6F0);border-color:var(--ink, #1C1C1C)}.ds-chip-button:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}.ds-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sunken, #E7E6DC);color:var(--ink-soft, #3A3A37);font-size:12px;font-weight:600}"
+    },
+    {
+      "name": "Text button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Quiet secondary or destructive action; underline fades in on hover.",
+      "html": "<button class=\"ds-text-button\">Dismiss</button>",
+      "css": ".ds-text-button{height:28px;padding:0 4px;border:0;background:none;color:var(--muted, #5F5E57);font:500 14px/1 var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;cursor:pointer;transition:color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-text-button:hover{color:var(--ink, #1C1C1C);text-decoration-color:currentColor}.ds-text-button:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px;border-radius:6px}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard field; focus darkens the border and adds a soft ink halo.",
+      "html": "<input class=\"ds-input\" placeholder=\"macid\">",
+      "css": ".ds-input{height:34px;padding:0 10px;border:1px solid var(--edge-strong, #CFCEC3);border-radius:9px;background:var(--surface, #FFFFFF);color:var(--ink, #1C1C1C);font:14px var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);transition:border-color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1)),box-shadow 160ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-input::placeholder{color:var(--muted, #5F5E57)}.ds-input:focus-visible{outline:none;border-color:var(--ink, #1C1C1C);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink, #1C1C1C) 14%,transparent)}"
+    },
+    {
+      "name": "Due pills",
+      "kind": "chip",
+      "refersTo": "pill-due-grey",
+      "description": "The urgency ladder: grey over 7 days, yellow 3-7, orange 1-3, red under 24 hours, dark when overdue.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill ds-grey\"><i></i>Dec 8, 9:00 AM</span><span class=\"ds-pill ds-yellow\"><i></i>Mon 9:00 AM</span><span class=\"ds-pill ds-orange\"><i></i>Tomorrow 9:00 AM</span><span class=\"ds-pill ds-red\"><i></i>Today 8:13 AM</span><span class=\"ds-pill ds-overdue\"><i></i>Overdue 2 days</span><span class=\"ds-pill ds-src\"><i></i>Avenue</span></div>",
+      "css": ".ds-pills{display:flex;flex-wrap:wrap;gap:5px}.ds-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid transparent;font:550 12px var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);white-space:nowrap}.ds-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-grey{background:#E6E5DC;color:#33332F}.ds-yellow{background:#F5DE6E;color:#3A2F00}.ds-orange{background:#F2A257;color:#3A1C00}.ds-red{background:#D93A3F;color:#FFFFFF}.ds-overdue{background:#1C1C1C;color:#FFFFFF;border-color:#EBA9A3}.ds-src{background:var(--surface, #FFFFFF);border-color:var(--edge, #E2E1D8);color:var(--ink-soft, #3A3A37)}.ds-src i{width:8px;height:8px;background:#5E8F6B}"
+    },
+    {
+      "name": "Ticket",
+      "kind": "card",
+      "refersTo": "ticket",
+      "description": "A deadline on the board: course line, title, pills, round check button.",
+      "html": "<article class=\"ds-ticket\"><div class=\"ds-body\"><span class=\"ds-course\">ENGINEER 1P13</span><h3 class=\"ds-title\">Project 3 design review submission</h3><div class=\"ds-pills\"><span class=\"ds-pill ds-red\"><i></i>Today 8:13 AM</span><span class=\"ds-pill ds-src\"><i></i>Avenue</span></div></div><button class=\"ds-check\" aria-label=\"Mark done\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12.5 4.2 4.2L19 7\"/></svg></button></article>",
+      "css": ".ds-ticket{display:flex;align-items:flex-start;gap:10px;max-width:360px;padding:12px 12px 12px 14px;border:1px solid var(--edge, #E2E1D8);border-radius:12px;background:var(--surface, #FFFFFF);box-shadow:var(--shadow, 0 1px 2px rgba(28,28,28,0.07));font-family:var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);transition:border-color 200ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-ticket:hover{border-color:var(--edge-strong, #CFCEC3)}.ds-body{display:grid;gap:6px;flex:1}.ds-course{color:var(--muted, #5F5E57);font-size:12px;font-weight:500}.ds-title{margin:0;color:var(--ink, #1C1C1C);font-size:14.5px;font-weight:600;line-height:1.3}.ds-pills{display:flex;gap:5px;flex-wrap:wrap}.ds-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:550}.ds-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-red{background:#D93A3F;color:#fff}.ds-src{background:var(--surface, #FFFFFF);border-color:var(--edge, #E2E1D8);color:var(--ink-soft, #3A3A37)}.ds-src i{width:8px;height:8px;background:#5E8F6B}.ds-check{display:grid;place-items:center;width:30px;height:30px;flex:none;padding:0;border:1.5px solid var(--edge-strong, #CFCEC3);border-radius:50%;background:var(--surface, #FFFFFF);color:transparent;cursor:pointer;transition:border-color 180ms var(--ease, cubic-bezier(0.16,1,0.3,1)),color 180ms var(--ease, cubic-bezier(0.16,1,0.3,1)),transform 180ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-check:hover{border-color:var(--ink, #1C1C1C);color:var(--ink, #1C1C1C)}.ds-check:active{transform:scale(0.92);background:var(--ink, #1C1C1C);color:var(--on-ink, #F7F6F0)}.ds-check:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}"
+    },
+    {
+      "name": "Overdue ticket",
+      "kind": "card",
+      "refersTo": "ticket-overdue",
+      "description": "Overdue tints the whole ticket and turns the due pill dark.",
+      "html": "<article class=\"ds-ticket-od\"><div class=\"ds-body\"><span class=\"ds-course\">MATH 1ZA3</span><h3 class=\"ds-title\">Assignment 9: Taylor series</h3><div class=\"ds-pills\"><span class=\"ds-pill ds-od\"><i></i>Overdue 2 days</span><span class=\"ds-pill ds-out\"><i class=\"ds-cm\"></i>Child's Math</span><span class=\"ds-pill ds-out\">6/9</span></div></div><button class=\"ds-check\" aria-label=\"Mark done\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12.5 4.2 4.2L19 7\"/></svg></button></article>",
+      "css": ".ds-ticket-od{display:flex;align-items:flex-start;gap:10px;max-width:360px;padding:12px 12px 12px 14px;border:1px solid #EBA9A3;border-radius:12px;background:#FADCD9;box-shadow:var(--shadow, 0 1px 2px rgba(28,28,28,0.07));font-family:var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif)}.ds-body{display:grid;gap:6px;flex:1}.ds-course,.ds-title{color:#5A1512}.ds-course{font-size:12px;font-weight:500}.ds-title{margin:0;font-size:14.5px;font-weight:600;line-height:1.3}.ds-pills{display:flex;gap:5px;flex-wrap:wrap}.ds-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid #EBA9A3;font-size:12px;font-weight:550}.ds-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}.ds-od{background:#1C1C1C;color:#fff}.ds-out{background:transparent;color:#5A1512}.ds-out i.ds-cm{width:8px;height:8px;background:#3F6FC4}.ds-check{display:grid;place-items:center;width:30px;height:30px;flex:none;padding:0;border:1.5px solid #EBA9A3;border-radius:50%;background:transparent;color:transparent;cursor:pointer}.ds-check:hover{border-color:#5A1512;color:#5A1512}.ds-check:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}"
+    },
+    {
+      "name": "Settings group",
+      "kind": "card",
+      "refersTo": "settings-group",
+      "description": "Grouped card of rows with compact right-edge controls.",
+      "html": "<section class=\"ds-group\"><h2>Sources</h2><label class=\"ds-row\"><span class=\"ds-dot\"></span><span class=\"ds-name\">Avenue files</span><span class=\"ds-min\"><input type=\"number\" value=\"120\"> min</span><span class=\"ds-switch\"><input type=\"checkbox\" checked><span></span></span></label><label class=\"ds-row\"><span class=\"ds-dot\" style=\"background:#7C5CCB\"></span><span class=\"ds-name\">LON-CAPA</span><span class=\"ds-min\"><input type=\"number\" value=\"15\"> min</span><span class=\"ds-switch\"><input type=\"checkbox\"><span></span></span></label></section>",
+      "css": ".ds-group{display:grid;gap:12px;max-width:560px;padding:16px 18px 18px;border:1px solid var(--edge, #E2E1D8);border-radius:12px;background:var(--surface, #FFFFFF);box-shadow:var(--shadow, 0 1px 2px rgba(28,28,28,0.07));font:14px/1.45 var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);color:var(--ink, #1C1C1C)}.ds-group h2{margin:0;font-size:14px;font-weight:650}.ds-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;border-top:1px solid var(--edge, #E2E1D8)}.ds-row:first-of-type{border-top:0}.ds-dot{width:8px;height:8px;border-radius:50%;background:#5E8F6B}.ds-name{flex:1;font-weight:500}.ds-min{display:inline-flex;align-items:center;gap:6px;color:var(--muted, #5F5E57);font-size:13px}.ds-min input{width:72px;height:30px;padding:0 10px;text-align:right;border:1px solid var(--edge-strong, #CFCEC3);border-radius:9px;background:var(--surface, #FFFFFF);color:var(--ink, #1C1C1C);font:inherit}.ds-min input:focus-visible{outline:none;border-color:var(--ink, #1C1C1C);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink, #1C1C1C) 14%,transparent)}.ds-switch{position:relative;width:38px;height:22px;flex:none}.ds-switch input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}.ds-switch span{position:absolute;inset:0;border-radius:999px;background:var(--edge-strong, #CFCEC3);transition:background-color 200ms var(--ease, cubic-bezier(0.16,1,0.3,1));pointer-events:none}.ds-switch span::after{content:\"\";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--surface, #FFFFFF);box-shadow:0 1px 2px rgba(0,0,0,0.25);transition:transform 220ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-switch input:checked+span{background:var(--ink, #1C1C1C)}.ds-switch input:checked+span::after{transform:translateX(16px)}.ds-switch input:focus-visible+span{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}"
+    },
+    {
+      "name": "Rail navigation",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Icon-over-label rail; current page is white with the contact shadow.",
+      "html": "<nav class=\"ds-rail\"><button aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.5\"/><rect x=\"10.5\" y=\"4\" width=\"5\" height=\"10\" rx=\"1.5\"/><path d=\"m17 9 1.6 1.8L21.5 6\"/></svg><span>Board</span></button><button><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12h4l3-7 4 14 3-7h4\"/></svg><span>Activity</span><i></i></button></nav>",
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:4px;width:76px;padding:8px;background:var(--ground, #EFEEE5);font-family:var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif)}.ds-rail button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border:0;border-radius:10px;background:transparent;color:var(--muted, #5F5E57);font-size:11px;font-weight:500;cursor:pointer;transition:background-color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1)),color 160ms var(--ease, cubic-bezier(0.16,1,0.3,1))}.ds-rail button:hover{color:var(--ink, #1C1C1C);background:var(--sunken, #E7E6DC)}.ds-rail button[aria-current=\"page\"]{color:var(--ink, #1C1C1C);background:var(--surface, #FFFFFF);box-shadow:var(--shadow, 0 1px 2px rgba(28,28,28,0.07))}.ds-rail button:focus-visible{outline:2px solid var(--ink, #1C1C1C);outline-offset:2px}.ds-rail i{position:absolute;top:6px;right:14px;width:7px;height:7px;border-radius:50%;background:#D93A3F}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "The only lifted element: an ink capsule at the bottom centre.",
+      "html": "<div class=\"ds-toast\">Saved</div>",
+      "css": ".ds-toast{display:inline-block;padding:10px 16px;border-radius:999px;background:var(--ink, #1C1C1C);color:var(--on-ink, #F7F6F0);font:500 13px var(--font, -apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif);box-shadow:var(--lift, 0 8px 24px -10px rgba(28,28,28,0.35))}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Printed Planning Wall",
+    "overview": "The window reads like a planning wall pinned with paper tickets: a cream ground, white tickets with hairline edges, ink type, and nothing coloured until a deadline closes in. It is an operating surface opened briefly to scan, so density is moderate, chrome is minimal, and every pixel of colour has to earn itself by meaning time or source. Light and dark themes are both first-class; dark swaps cream paper for near-black slate (`#0F0F10` ground, `#161617` tickets) and keeps every rule intact.\n\nStructure is flat paper on paper. Cards separate from the ground by a hairline edge and a 1px contact shadow, never by lift. Ink is the only \"accent\": it fills the one primary button in a region, the pressed chip, the selected switch, the toast, and the logo tile. The page carries a title and its tools and nothing else: no subtitles, no descriptions, no stat tiles.\n\nThe world explicitly refuses the dashboard-of-cards look, with stat tiles, accent chrome and coloured section headers everywhere.",
+    "keyCharacteristics": [
+      "Cream ground, white tickets, ink type; near-black slate in dark.",
+      "Colour appears only for urgency (the due pill ladder) and source identity (small dots).",
+      "Hairline edges plus a 1px contact shadow; only the toast lifts.",
+      "Full-round pills and buttons against gently curved 12px cards.",
+      "One system sans with tabular numerals; weight, not typeface, carries hierarchy."
+    ],
+    "rules": [
+      {
+        "name": "The Time Presses Rule",
+        "body": "Colour appears only where time presses. Every surface, heading, border and control is neutral; hue enters through the due pill ladder, the overdue ticket, and the red \"must act\" signals. If a new element wants colour and is not about time or source, it gets ink or grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ladder Rule",
+        "body": "The due pill fills by time left: grey over 7 days, yellow 3 to 7 days, orange 1 to 3 days, red under 24 hours. Overdue is its own state: the whole ticket tints and the pill goes dark, in both themes. The pill text always says the time in words (\"Tomorrow 9:00 AM\", \"Overdue 2 days\"), so colour is never the only signal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dot-Only Source Rule",
+        "body": "Source colours appear only as small round dots (8px in source pills and beside Settings source rows, 9px in the rail status grid). Never as fills, text, borders or icons.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Subtitle Rule",
+        "body": "A page head is the title plus its tools (and a transient status note). No subtitles, page descriptions, kickers or helper paragraphs; sentence case, Canadian spelling.",
+        "section": "typography"
+      },
+      {
+        "name": "The Contact Shadow Rule",
+        "body": "Cards are a border plus the 1px contact shadow, nothing more. The toast alone uses the lift shadow, because it is the only thing that floats above the wall.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every surface neutral and let colour enter only through the urgency ladder, overdue tint, red \"must act\" signals and source dots.",
+      "**Do** fill due pills grey over 7 days, yellow 3 to 7, orange 1 to 3, red under 24 hours, and tint the whole ticket with a dark pill when overdue, in both themes.",
+      "**Do** write the time in the pill in words so urgency never depends on colour alone.",
+      "**Do** give cards a 1px hairline edge plus the 1px contact shadow, and show hover by firming the edge.",
+      "**Do** build Settings as grouped cards of rows with compact controls on the right edge (72px number inputs, pill selects, 38px switches).",
+      "**Do** spend ink on one filled button per region; everything else is a chip or a text button.",
+      "**Do** define every colour for both light and dark through the same tokens and keep text contrast at 4.5:1 or better."
+    ],
+    "donts": [
+      "**Don't** use source colours anywhere except as small round dots.",
+      "**Don't** put the lift shadow on anything but the toast, or add hover lift to cards.",
+      "**Don't** add page subtitles, descriptions, kickers, eyebrows or helper paragraphs under titles.",
+      "**Don't** colour headings, borders, nav or section chrome outside the urgency and must-act states; no accent colour beyond ink.",
+      "**Don't** add stat tiles or dashboard summary cards.",
+      "**Don't** stretch Settings inputs full-width where a compact control fits."
+    ]
+  }
+}

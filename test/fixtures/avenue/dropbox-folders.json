@@ -1,0 +1,33 @@
+[
+  {
+    "Id": 359843,
+    "CategoryId": 28897,
+    "Name": "Graphics Lab 2",
+    "CustomInstructions": { "Text": "Please submit the part file (ipt) that you modelled in the demo.", "Html": "<p>Please submit the part file (ipt) that you modelled in the demo.</p>" },
+    "Attachments": [],
+    "TotalFiles": -1,
+    "UnreadFiles": -1,
+    "FlaggedFiles": -1,
+    "TotalUsers": -1,
+    "TotalUsersWithSubmissions": -1,
+    "TotalUsersWithFeedback": -1,
+    "Availability": { "StartDate": null, "EndDate": "2026-09-24T03:59:00.000Z", "StartDateAvailabilityType": null, "EndDateAvailabilityType": 0 },
+    "IsHidden": false,
+    "Assessment": { "ScoreDenominator": 1.0, "Rubrics": [] },
+    "DropboxType": 2,
+    "GroupTypeId": null,
+    "DueDate": "2026-09-23T21:30:00.000Z",
+    "DisplayInCalendar": false,
+    "NotificationEmail": null,
+    "LinkAttachments": [],
+    "ActivityId": "https://ids.brightspace.com/activities/dropbox/Mac-3642077",
+    "IsAnonymous": false,
+    "SubmissionType": 0,
+    "CompletionType": 0,
+    "AllowableFileType": 0,
+    "CustomAllowableFileTypes": null,
+    "GradeItemId": null,
+    "AllowOnlyUsersWithSpecialAccess": null,
+    "SubmissionsRule": 2
+  }
+]

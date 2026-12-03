@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#EFEEE5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F0F10" media="(prefers-color-scheme: dark)">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>OnTheSamePage</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="tickets.js" defer></script>
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <svg class="svg-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" class="logo-tile"/><rect x="20" y="24" width="13" height="48" rx="4" class="logo-mark"/><rect x="41" y="24" width="13" height="30" rx="4" class="logo-mark"/><polyline points="61,46 68,55 79,27" class="logo-tick"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10.5" y="4" width="5" height="10" rx="1.5"/><path d="m17 9 1.6 1.8L21.5 6"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.01"/><circle cx="12" cy="12" r="9"/></symbol>
+    <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  </svg>
+  <div class="app">
+    <nav class="rail" aria-label="Main navigation">
+      <a href="#board" class="rail-logo" aria-label="OnTheSamePage board"><svg><use href="#i-logo"/></svg></a>
+      <div class="rail-nav">
+        <button type="button" data-page="board" aria-current="page" aria-label="Board"><svg><use href="#i-board"/></svg><span>Board</span></button>
+        <button type="button" data-page="activity" aria-label="Activity"><svg><use href="#i-activity"/></svg><span>Activity</span></button>
+        <button type="button" data-page="settings" aria-label="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+      </div>
+    </nav>
+    <main id="app-main" class="main" tabindex="-1">
+      <section id="signin-banner" class="banner global-banner" aria-labelledby="signin-heading" hidden>
+        <h2 id="signin-heading" class="visually-hidden">Sign-in required</h2>
+        <div id="signin-rows" aria-live="polite"></div>
+      </section>
+      <section class="page board-page" data-view="board" aria-labelledby="board-title">
+        <header class="page-head">
+          <h1 id="board-title">Board</h1>
+          <div class="head-tools">
+            <select id="course-filter" class="quiet-select" aria-label="Course"></select>
+            <button type="button" id="done-toggle" class="chip-button" aria-pressed="false">Done <span id="count-done" class="count">0</span></button>
+            <button type="button" id="add-toggle" class="ink-button" aria-expanded="false" aria-controls="add-card"><svg><use href="#i-plus"/></svg>Add</button>
+          </div>
+        </header>
+        <div id="board-setup" class="row-actions" hidden>
+          <button type="button" id="board-connect" class="chip-button">Connect a course app</button>
+        </div>
+        <form id="add-card" class="add-card" novalidate hidden>
+          <input id="add-title" placeholder="Title" aria-label="Title" maxlength="200" autocomplete="off">
+          <select id="add-course" aria-label="Course"></select>
+          <input id="add-due" type="datetime-local" aria-label="Due date and time">
+          <button type="submit" class="ink-button">Add</button>
+          <button type="button" id="add-cancel" class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+        </form>
+        <div id="notify-banner" class="banner review" role="region" aria-label="Notifications" hidden>
+          <div class="review-row"><span class="banner-text">Get a notification before work is due?</span><button type="button" id="notify-yes" class="ink-button small">Turn on</button><button type="button" id="notify-no" class="text-button">Not now</button></div>
+        </div>
+        <div id="board" class="board">
+          <section class="column" aria-labelledby="col-week"><h2 id="col-week">Next 7 days <span id="count-week" class="count">0</span></h2><div id="list-week" class="stack"></div></section>
+          <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count">0</span></h2><div id="list-later" class="stack"></div></section>
+          <section class="column" aria-labelledby="col-notices"><h2 id="col-notices">Notices <span id="count-notices" class="count">0</span></h2><div id="list-notices" class="stack"></div></section>
+        </div>
+        <div id="done-view" class="done-view" hidden>
+          <section class="column wide" aria-labelledby="col-done"><h2 id="col-done">Done</h2><div id="list-done" class="stack grid"></div></section>
+        </div>
+      </section>
+      <section class="page" data-view="activity" aria-labelledby="activity-title" hidden>
+        <header class="page-head">
+          <h1 id="activity-title">Activity</h1>
+          <div class="row-actions"><span id="activity-last" class="row-value"></span><button type="button" class="chip-button" id="activity-sync">Sync now</button></div>
+        </header>
+        <div id="activity-log" class="feed" aria-live="off"></div>
+        <p id="activity-empty" class="empty">Nothing new yet</p>
+      </section>
+      <section class="page settings-page" data-view="settings" aria-labelledby="settings-title" hidden>
+        <header class="page-head"><h1 id="settings-title">Settings</h1><span id="settings-saved" class="saved-note" role="status"></span></header>
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Settings sections">
+            <button type="button" data-section="connectors" aria-current="true">Connectors</button>
+            <button type="button" data-section="notifications">Notifications</button>
+            <button type="button" data-section="general">General</button>
+          </nav>
+        <form id="settings-form" class="settings" novalidate>
+          <section class="group" data-section="connectors" aria-labelledby="g-connectors">
+            <header class="connector-heading">
+              <h2 id="g-connectors">Connectors</h2>
+              <button type="button" id="add-connector" class="ink-button" aria-haspopup="dialog">Add connector</button>
+            </header>
+            <div id="connected-list" class="connector-groups"></div>
+          </section>
+          <section class="group" data-section="notifications" aria-labelledby="g-notifications" hidden>
+            <h2 id="g-notifications">Notifications</h2>
+            <div class="rows">
+              <label class="row"><span class="row-name">Notify me before work is due</span><span class="switch"><input id="notify-enabled" type="checkbox" aria-label="Notify me before work is due"><span></span></span></label>
+              <div class="row"><span class="row-name">First reminder</span><span class="minutes"><input id="notify-0-value" type="number" min="1" max="999" inputmode="numeric" aria-label="First reminder, how long before"><select id="notify-0-unit" class="quiet-select" aria-label="First reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-0-enabled" type="checkbox" aria-label="First reminder"><span></span></span></div>
+              <div class="row"><span class="row-name">Second reminder</span><span class="minutes"><input id="notify-1-value" type="number" min="1" max="999" inputmode="numeric" aria-label="Second reminder, how long before"><select id="notify-1-unit" class="quiet-select" aria-label="Second reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-1-enabled" type="checkbox" aria-label="Second reminder"><span></span></span></div>
+            </div>
+            <p class="note">Only work that is still open and not yet overdue. Finished work never notifies.</p>
+            <div class="row-actions">
+              <button type="button" id="notify-test" class="chip-button">Send a test</button>
+              <button type="button" id="notify-open-os" class="text-button">System notification settings</button>
+            </div>
+          </section>
+          <section class="group" data-section="general" aria-labelledby="g-general" hidden>
+            <h2 id="g-general">General</h2>
+            <div class="rows">
+              <label class="row"><span class="row-name">Open at login</span><span class="switch"><input id="launch-at-login" type="checkbox" aria-label="Open at login"><span></span></span></label>
+              <label class="row"><span class="row-name">Theme</span><select id="theme" class="quiet-select" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
+            </div>
+          </section>
+          <!-- Kept for later: the link to other computers is managed separately. -->
+          <div class="hidden-settings" hidden>
+            <input id="link-enabled" type="checkbox"><span id="link-state"></span>
+            <input id="link-repo"><input id="link-name"><span id="link-token-saved"></span><input id="link-token" type="password">
+            <button type="button" id="link-token-save"></button><button type="button" id="link-check"></button><button type="button" id="link-token-remove"></button>
+            <span id="link-check-result"></span><div id="link-peers"></div>
+          </div>
+          <p id="settings-error" class="form-error" role="alert" hidden></p>
+        </form>
+        </div>
+      </section>
+    </main>
+  </div>
+  <dialog id="catalogue-dialog" class="setup-dialog" aria-labelledby="catalogue-title">
+    <div class="setup-inner">
+      <h1 id="catalogue-title" tabindex="-1">Add connector</h1>
+      <div id="connector-catalogue" class="connector-groups"></div>
+      <form method="dialog" class="row-actions dialog-actions"><button class="text-button">Close</button></form>
+    </div>
+  </dialog>
+  <dialog id="manage-dialog" class="setup-dialog" aria-labelledby="manage-title">
+    <div class="setup-inner">
+      <h1 id="manage-title" tabindex="-1"></h1>
+      <div id="manage-content" class="rows"></div>
+      <form method="dialog" class="row-actions dialog-actions"><button class="text-button">Close</button></form>
+    </div>
+  </dialog>
+  <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-title">
+    <div class="setup-inner">
+      <button type="button" id="setup-back" class="text-button">Back</button>
+      <h1 id="setup-title" tabindex="-1"></h1>
+      <div id="setup-content"></div>
+      <p id="setup-error" class="form-error" role="alert" hidden></p>
+      <div id="setup-actions" class="row-actions"></div>
+    </div>
+  </dialog>
+  <dialog id="credential-dialog" class="setup-dialog" aria-labelledby="credential-title">
+    <form class="setup-inner" id="credential-form">
+      <h1 id="credential-title"></h1>
+      <p class="note">Save your sign-in on this computer so it can reconnect during sync.</p>
+      <div class="field-grid">
+        <label for="credential-user" id="credential-user-label">Username</label><input id="credential-user" autocomplete="username" required maxlength="64">
+        <label for="credential-password">Password</label><input id="credential-password" type="password" autocomplete="current-password" required maxlength="256">
+      </div>
+      <p id="credential-error" class="form-error" role="alert" hidden></p>
+      <div class="row-actions">
+        <button type="submit" id="credential-submit" class="ink-button">Connect</button>
+        <button type="button" id="credential-provider" class="text-button">Open sign-in window</button>
+        <button type="button" id="credential-cancel" class="text-button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cloud-dialog" class="setup-dialog" aria-labelledby="cloud-title">
+    <div class="setup-inner">
+      <h1 id="cloud-title" tabindex="-1"></h1>
+      <div id="cloud-content" class="setup-choices"></div>
+      <p id="cloud-message" class="note" role="status"></p>
+      <div id="cloud-actions" class="row-actions"></div>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

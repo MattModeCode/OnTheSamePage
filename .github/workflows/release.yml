@@ -1,0 +1,71 @@
+name: release
+
+# Push a tag such as v0.1.0 to publish OnTheSamePage-darwin-arm64.zip, -darwin-x64.zip and -win32-x64.zip on a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "OnTheSamePage ${GITHUB_REF_NAME#v}" --generate-notes
+
+  mac:
+    name: mac (${{ matrix.arch }})
+    needs: create
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # No Apple identity here: the build is signed ad hoc (see README, "Mac").
+      - run: npm run package -- --platform darwin --arch ${{ matrix.arch }}
+        env:
+          OTS_SIGN_IDENTITY: '-'
+          OTS_GOOGLE_CLIENT_ID: ${{ vars.OTS_GOOGLE_CLIENT_ID }}
+          OTS_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.OTS_GOOGLE_DESKTOP_CLIENT_SECRET }}
+          OTS_MICROSOFT_CLIENT_ID: ${{ vars.OTS_MICROSOFT_CLIENT_ID }}
+          OTS_TEAMS_CLIENT_ID: ${{ vars.OTS_TEAMS_CLIENT_ID }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "release/OnTheSamePage-darwin-${{ matrix.arch }}.zip" --repo "$GITHUB_REPOSITORY"
+
+  windows:
+    needs: create
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- --platform win32
+        env:
+          OTS_GOOGLE_CLIENT_ID: ${{ vars.OTS_GOOGLE_CLIENT_ID }}
+          OTS_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.OTS_GOOGLE_DESKTOP_CLIENT_SECRET }}
+          OTS_MICROSOFT_CLIENT_ID: ${{ vars.OTS_MICROSOFT_CLIENT_ID }}
+          OTS_TEAMS_CLIENT_ID: ${{ vars.OTS_TEAMS_CLIENT_ID }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:GITHUB_REF_NAME" release/OnTheSamePage-win32-x64.zip --repo "$env:GITHUB_REPOSITORY"

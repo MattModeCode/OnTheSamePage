@@ -1,0 +1,32 @@
+[
+  {
+    "PinnedDate": null,
+    "Id": 1083110,
+    "IsHidden": false,
+    "Attachments": [
+      {
+        "FileId": 39463160,
+        "FileName": "Calculus_I__L3.pdf",
+        "Size": 262233
+      }
+    ],
+    "CreatedBy": 200001,
+    "CreatedDate": "2026-09-10T02:24:29.863Z",
+    "LastModifiedBy": null,
+    "LastModifiedDate": "2026-09-10T02:24:29.863Z",
+    "Title": "Logging in to the Computing Textbook",
+    "Body": {
+      "Text": "If you're having trouble, see Computing Textbook for new instructions on how to log in.",
+      "Html": "<p>If you&#39;re having trouble, see <a rel=\"noopener\" href=\"/d2l/common/dialogs/quickLink/quickLink.d2l?ou=786490&amp;type=content&amp;rcode=Mac-4530470\" target=\"_blank\">Computing Textbook</a> for new instructions on how to log in.</p>"
+    },
+    "StartDate": "2026-09-10T02:22:00.000Z",
+    "EndDate": null,
+    "IsGlobal": false,
+    "IsPublished": true,
+    "ShowOnlyInCourseOfferings": false,
+    "IsAuthorInfoShown": true,
+    "IsPinned": false,
+    "IsStartDateShown": true,
+    "SortOrder": 0
+  }
+]

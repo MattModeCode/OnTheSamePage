@@ -1,0 +1,412 @@
+<!-- https://www.childsmath.ca/childsa/forms/1zcStuff/student_admin.php -->
+<html lang="en"><head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script>
+// Oct 10, 2026 edit 1: renamed variable "window" to "start_page_required"
+function get_timer(id1,id2,i,time,start_page_required=false) {
+
+	document.getElementById('pre_' + id1).style.visibility = "visible";
+
+	var countDownDate = time*1000;
+	var startTime = new Date().getTime();
+
+	var x = setInterval(function() {
+
+	var now = new Date().getTime();
+	var timeElapsed = now - startTime;
+
+	var distance = countDownDate - timeElapsed + 1000;
+	var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+	var seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+	var url;
+
+		if (start_page_required) {
+		url = "start_page";
+		} else {
+		url = "onlineform_2";
+		}
+
+	document.getElementById(id1).innerHTML = minutes + "m " + seconds + "s ";
+
+		if (distance < 1000) {
+			clearInterval(x);
+			//document.getElementById('pre_' + id1).innerHTML = "";
+			document.getElementById('pre_' + id1).style.visibility = "hidden";
+			document.getElementById(id2).innerHTML = '<a href="' + url + '.php?assign=' + i + 	'">' + document.getElementById(id2).innerHTML + '</a>';
+		}
+
+	}, 1000);
+
+}
+
+</script>
+
+
+<style type="text/css">
+
+div.assignmentProgress {
+	display:flex;
+	align-items:center;
+	gap:5px;
+	margin-left:30px;
+	margin-top:-5px;
+	margin-bottom:10px;
+}
+
+div.assignmentProgressBar {
+	width:100px;
+	height:10px;
+	border:1px solid #999;
+	border-radius:6px;
+	overflow:hidden;
+	background:#eee;
+}
+
+div.assignmentProgressFill {
+	height:100%;
+}
+
+span.assignmentProgressText {
+	font:normal normal normal 10px verdana,sans-serif;
+	white-space:nowrap;
+}
+
+
+	ul.mobile1 {
+        padding-left:65px;
+    }
+
+
+    div.mobile1 {
+        width:780px;
+        text-align:left;
+    }
+
+    div.mobile2 {
+        width:790px;
+        margin:auto;
+    }
+
+    .mobile-layout {
+        display:flex;
+        align-items:flex-start;
+        width:100%;
+		
+    }
+
+    .left-column {
+        flex:0 0 15%;
+        white-space:nowrap;
+        padding-left:0;
+        padding-top:0;
+        margin-left:5px;
+        margin-right:10px;
+    }
+
+    .main-column {
+        flex:1;
+		min-width:0;
+        text-align:center;
+        font-size:16px;
+        font-weight:bold;
+padding-right:60px;		
+    }
+
+.course-link {
+    white-space:nowrap;
+}
+
+
+    .course-link a,
+    .course-link span.help {
+        display:inline-block;
+        min-height:24px;
+        line-height:24px;
+        min-width:24px;
+    }
+
+    
+	.assignment-link {
+   text-align:left;
+   margin-left:30px;
+    white-space:nowrap;
+    margin-bottom:8px;
+	}
+
+    .assignment-link a {
+        /*display:block;*/
+    }
+
+    .admin-column {
+	    align-self:flex-start;
+		margin-left:20px;
+	}
+		
+   
+
+@media only screen and (max-width: 830px) {
+
+    div.mobile1 {
+        width:auto;
+    }
+
+	.main-column {
+        padding-right:10px;
+    }
+
+    div.mobile2 {
+        width:auto;
+    }
+
+}
+
+@media only screen and (max-width: 737px) {
+
+
+	.assignment-link {
+   margin-left:10px;
+    
+	}
+
+
+    .main-column {
+        font-size:15px;
+        margin-top:20px;
+    }
+
+    .course-link {
+        font-size:13px;
+    }
+
+}
+
+@media only screen and (max-width: 680px) {
+
+    .main-column {
+        font-size:14px;
+    }
+
+    .assignment-link {
+        white-space:normal;
+    }
+
+}
+
+
+@media only screen and (max-width:593px) {
+
+    div.mobile2,
+    div.mobile1 {
+        width:auto;
+    }
+
+    .main-column {
+        font-size:13px;
+        margin-top:20px;
+        padding-left:0;
+		padding-right:0;
+    }
+
+    .left-column {
+        white-space:normal;
+        margin-left:0;
+        margin-right:0;
+    }
+
+    ul.mobile1 {
+        padding-left:15px;
+    }
+
+    .course-link {
+        padding:3px;
+        font-size:13px;
+    }
+
+}
+@media only screen and (max-width: 374px) {
+
+    .main-column {
+        font-size:11px;
+        margin-top:20px;
+    }
+
+}
+
+
+</style>
+
+
+
+
+
+
+<title>Student Admin Page</title>
+
+<script type="text/javascript" src="https://www.childsmath.ca/childsa/forms/FORMfields/src/cm1.js"></script>
+<link rel="stylesheet" type="text/css" href="https://www.childsmath.ca/childsa/forms/FORMfields/src/cm9.css">
+
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#990003">
+<meta name="msapplication-TileColor" content="#00aba9">
+<meta name="theme-color" content="#f1f1f1">
+
+
+
+
+
+
+
+
+</head>
+<body class="FORMfields">
+
+
+<div class="mobile2">
+
+	<div style="display:flex"><div style="border:1px solid #D8D8D8;margin:auto;padding:8px;font:normal normal normal 11px verdana,sans-serif;">
+<div class="mobile1">
+
+
+	<div role="banner"><div style="background:#f1f1f1;width:100%;text-align:left"><div style="display:flex;align-items:flex-start;width:100%;padding:2px"><div style="font-family:helvetica;font-weight:bold;color:#990033"><div style="font-size:30px;color:#990033">childsmath</div><div style="font-size:16px;white-space:nowrap;padding-top:3px;color:#990033">Student Admin Page</div></div><div style="margin-left:8px;margin-right:8px"><img class="stokes" alt="Stokes Theorem" style="width:109px;height:45px;padding-left:10px" src="https://www.childsmath.ca/childsmath/images/stokes.png"><img class="half_stokes" alt="Left hand side of Stokes Theorem" style="width:36px;height:45px;padding-left:10px" src="https://www.childsmath.ca/childsmath/images/half_stokes.png"></div><div style="flex:1"></div><div style="padding-right:8px;padding-top:4px;align-self:flex-start"><div class="dropdown"><span id="accountlogo" tabindex="0" class="dropbtn" style="padding-bottom:5px;padding-right:5px;padding-left:5px;color:#666666;font-family:verdana;font-size:11px" onclick="dropdown()"><img alt="User Account" class="dropbtn" style="padding-bottom:2px" width="35" src="https://www.childsmath.ca/childsmath/images/account.png">student</span><div id="myDropdown" class="dropdown-content"><span style="font-size:15px;padding-top:10px;white-space:nowrap;">Student Name</span><span style="padding-top:0px;padding-bottom:12px;">student</span><span style="padding-top:2px">Institution:<img alt="McMaster logo" style="width:90px;height:50px;padding-right:5px;padding-bottom:4px;padding-top:5px" src="https://www.childsmath.ca/childsa/forms/FORMfields/../ControlPanels/gifs/maclogopms.gif"></span><a style="font-size:13px;white-space:nowrap" href="https://www.childsmath.ca/notifications.php"><img alt="" style="vertical-align:middle;padding-right:4px;margin-left:-5px" width="22" src="https://www.childsmath.ca/childsmath/images/notifications.png">Notifications</a><a style="font-size:13px;border-bottom-left-radius:7px;border-bottom-right-radius:7px" href="https://www.childsmath.ca/childsa/forms/main_logout.php"><img alt="" style="vertical-align:middle;padding-right:6px;margin-left:-5px" width="19" src="https://www.childsmath.ca/childsmath/images/exit.png">Log Out</a></div></div></div></div></div><hr></div>
+<br>
+
+<div class="mobile-layout"><div class="left-column">
+
+
+<div style="text-align:left;margin-left:5px;margin-right:10px">
+
+
+
+<div><span style="font-size:12px;font-weight:bold;color:green">Open Resources:</span></div>
+	
+<div class="course-link"><span class="help" style="padding-left:0px;"><a href="https://www.childsmath.ca/childsa/forms/1zjStuff/student_admin.php?Term=0">Pre-Calc Review</a></span></div>
+
+			
+<div class="course-link"><span class="help" style="padding-left:0px;"><a href="https://www.childsmath.ca/childsa/forms/1zjStuff/student_admin.php?Term=1">Calculus Warm-Up</a></span></div>
+
+			<div style="padding-bottom:20px"></div>
+
+<div><span style="font-size:12px; font-weight:bold">Your Courses:</span></div>
+	
+<div class="course-link"><span class="help" style="padding-left:0px;"><a href="https://www.childsmath.ca/childsa/forms/1zStuff/student_admin.php">Math 1A03/1ZA3 F26</a></span></div>
+
+				
+<div class="course-link"><span class="help" style="padding-left:0px; color:#666666">Math 1ZC3 F26</span></div>
+
+				
+
+ 	
+</div>
+
+</div><div class="main-column">
+
+
+<div>
+
+	
+<h1 style="font-size:16px;margin:0px;padding:0px;display:inline">Math 1ZC3 F26</h1><br><br></div>
+
+<div><h2 style="font-size:16px;margin:0px;padding:0px;display:inline">Announcements</h2><br><div class="ffForm" style="text-align:left;font-size:13px;font-weight:normal"><ul class="mobile1">
+
+<li style="margin-bottom:0.8em"><b>October 27, 2026 </b><br>Test #1 is BACK!<br>Your scanned answers, and the answer key is visible here on Childsmath.<br>Your entire scanned test booklet is available through the link next to the grade!<br><br>For students&nbsp;...&nbsp;<a href="announce.php">more</a></li><li style="margin-bottom:0.8em"><b>September 17, 2026 </b><br><br>Check out the new extended due date on assignment #1.<br>See course announcements on A2L and MSTeams for details!</li><li> ... <a href="announce.php">more announcements</a></li>
+</ul></div><br></div>
+
+
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=1">Assignment #1</a> (with<span style="color:green"> answers</span>, and <span style="color:#C81414">marks</span>)</div>							
+				
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=2">Matlab Lab #1</a> (with<span style="color:green"> answers</span>, and <span style="color:#C81414">marks</span>)</div>							
+				
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=3">Assignment #2</a> (with<span style="color:green"> answers</span>, and <span style="color:#C81414">marks</span>)</div>							
+				
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=4">Matlab Lab #2</a> (with<span style="color:green"> answers</span>, and <span style="color:#C81414">marks</span>)</div>							
+				
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=5">Assignment #3</a><span style="font-size:0.95em;color:black"> (Due date: 11:59pm on Saturday October 31)</span><br></div><div class="assignmentProgress">
+	<div class="assignmentProgressBar">
+		<div class="assignmentProgressFill" style="width:0%;background:#C81414;"></div>
+	</div>
+	<span class="assignmentProgressText">0/10</span>
+</div>							
+				
+<!-- Oct 10, 2026 edit 3: changed "window_test" to "start_page_required" on lines 1058 and 1071   -->
+							<div class="assignment-link" style="text-align:left"><a href="onlineform_2.php?assign=6">Matlab Lab #3</a><span style="font-size:0.95em;color:black"> (Due date: 11:59pm on Saturday November 7)</span><br></div><div class="assignmentProgress">
+	<div class="assignmentProgressBar">
+		<div class="assignmentProgressFill" style="width:25%;background:#5B9BD5;"></div>
+	</div>
+	<span class="assignmentProgressText">1/4</span>
+</div>							
+				
+							<div id="assign_7" class="assignment-link" style="text-align:left;color:#B8B8B8;">Assignment #4							
+							
+
+			
+</div>
+		
+				
+							<div id="assign_8" class="assignment-link" style="text-align:left;color:#B8B8B8;">Matlab Lab #4							
+							
+
+			
+</div>
+		
+				
+							<div id="assign_9" class="assignment-link" style="text-align:left;color:#B8B8B8;">Assignment #5							
+							
+
+			
+</div>
+		
+				
+							<div id="assign_10" class="assignment-link" style="text-align:left;color:#B8B8B8;">Matlab Lab #5							
+							
+
+			
+</div>
+		
+				
+							<div id="assign_11" class="assignment-link" style="text-align:left;color:#B8B8B8;">Assignment #6							
+							
+
+			
+</div>
+		
+				<div><br><a href="marks.php">Math 1ZC3 F26 Marks</a></div><div><br><a href="early_write.php">Request An Alternate Write</a><br><a style="font-weight:normal; color:black">(for people with a test conflict)</a></div>
+
+
+
+ 
+
+
+	
+<div><br><br><a href="https://www.childsmath.ca/childsa/forms/main_intro.php">Back to Intro Page</a></div>
+
+	
+
+	
+
+</div>
+</div>
+
+
+
+
+	
+</div>
+	</div></div>
+</div>
+
+
+
+
+</body></html>

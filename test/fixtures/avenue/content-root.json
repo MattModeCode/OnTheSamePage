@@ -1,0 +1,36 @@
+[
+  {
+    "Description": { "Text": "Welcome to the content area! This is the \"Resources\" folder.", "Html": "<p>Welcome to the content area! This is the &quot;Resources&quot; folder.</p>" },
+    "ParentModuleId": null,
+    "ModuleDueDate": null,
+    "Structure": [
+      { "Id": 5673164, "Title": "Lecture Recordings", "ShortTitle": "", "Type": 1, "LastModifiedDate": "2026-07-23T18:27:46.237Z" },
+      { "Id": 5673167, "Title": "Course Info", "ShortTitle": "", "Type": 0, "LastModifiedDate": "2025-08-27T19:21:52.003Z" },
+      { "Id": 5673168, "Title": "Readings and Guides", "ShortTitle": "", "Type": 0, "LastModifiedDate": "2025-08-27T19:45:49.533Z" }
+    ],
+    "ModuleStartDate": null,
+    "ModuleEndDate": null,
+    "IsHidden": false,
+    "IsLocked": false,
+    "Id": 5673160,
+    "Title": "Resources",
+    "ShortTitle": "",
+    "Type": 0,
+    "LastModifiedDate": "2025-09-03T15:03:00.450Z"
+  },
+  {
+    "Description": { "Text": "", "Html": "" },
+    "ParentModuleId": null,
+    "ModuleDueDate": null,
+    "Structure": [],
+    "ModuleStartDate": null,
+    "ModuleEndDate": null,
+    "IsHidden": false,
+    "IsLocked": false,
+    "Id": 5673161,
+    "Title": "Content Tab",
+    "ShortTitle": "",
+    "Type": 0,
+    "LastModifiedDate": "2026-02-03T14:36:13.307Z"
+  }
+]

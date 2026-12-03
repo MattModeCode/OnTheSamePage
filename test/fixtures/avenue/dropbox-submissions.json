@@ -1,0 +1,20 @@
+[
+  {
+    "Entity": { "DisplayName": "Example Student", "EntityId": 100001, "EntityType": "User", "Active": true },
+    "Status": 1,
+    "Feedback": null,
+    "Submissions": [
+      {
+        "Id": 11197417,
+        "SubmittedBy": { "Identifier": "100001", "DisplayName": "Example Student" },
+        "SubmissionDate": "2026-09-14T20:32:26.397Z",
+        "Comment": { "Text": "", "Html": "" },
+        "Files": [
+          { "IsRead": false, "IsFlagged": false, "IsDeleted": false, "FileId": 39473472, "FileName": "student_Workshop#1A_Activity1.docx", "Size": 26850 },
+          { "IsRead": false, "IsFlagged": false, "IsDeleted": false, "FileId": 39473473, "FileName": "student_Workshop#1A_Activity2.xlsx", "Size": 24465 }
+        ]
+      }
+    ],
+    "CompletionDate": "2026-09-14T20:32:26.397Z"
+  }
+]

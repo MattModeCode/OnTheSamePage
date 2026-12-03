@@ -1,0 +1,56 @@
+[
+  {
+    "ActivityId": "https://ids.brightspace.com/activities/lti/Mac-4498571",
+    "Description": { "Text": "", "Html": "" },
+    "ParentModuleId": 5673160,
+    "OpenAsExternalResource": false,
+    "TopicType": 3,
+    "Url": "/d2l/common/dialogs/quickLink/quickLink.d2l?ou=786490&type=lti&rcode=Mac-4034546&srcou=786490",
+    "IsHidden": false,
+    "IsLocked": false,
+    "IsBroken": false,
+    "ActivityType": 7,
+    "ToolId": 390000,
+    "ToolItemId": 144,
+    "Id": 5673164,
+    "Title": "Lecture Recordings",
+    "ShortTitle": "",
+    "Type": 1,
+    "LastModifiedDate": "2026-07-23T18:27:46.237Z"
+  },
+  {
+    "Description": { "Text": "See the documents on the left for the course outline.", "Html": "<p>See the documents on the left for the course outline.</p>" },
+    "ParentModuleId": 5673160,
+    "ModuleDueDate": null,
+    "Structure": [
+      { "Id": 5761751, "Title": "1 - 1P13 Course Outline (2026-27)", "ShortTitle": "", "Type": 1, "LastModifiedDate": "2026-09-04T21:35:15.200Z" },
+      { "Id": 5673176, "Title": "Marking Concerns Form", "ShortTitle": "", "Type": 1, "LastModifiedDate": "2026-09-18T13:31:27.097Z" }
+    ],
+    "ModuleStartDate": null,
+    "ModuleEndDate": null,
+    "IsHidden": false,
+    "IsLocked": false,
+    "Id": 5673167,
+    "Title": "Course Info",
+    "ShortTitle": "",
+    "Type": 0,
+    "LastModifiedDate": "2025-08-27T19:21:52.003Z"
+  },
+  {
+    "Description": { "Text": "Textbooks, guides, and other reading material.", "Html": "<p>Textbooks, guides, and other reading material.</p>" },
+    "ParentModuleId": 5673160,
+    "ModuleDueDate": null,
+    "Structure": [
+      { "Id": 5719664, "Title": "Computing Textbook", "ShortTitle": "", "Type": 1, "LastModifiedDate": "2026-09-14T15:13:04.390Z" }
+    ],
+    "ModuleStartDate": null,
+    "ModuleEndDate": null,
+    "IsHidden": false,
+    "IsLocked": false,
+    "Id": 5673168,
+    "Title": "Readings and Guides",
+    "ShortTitle": "",
+    "Type": 0,
+    "LastModifiedDate": "2025-08-27T19:45:49.533Z"
+  }
+]
