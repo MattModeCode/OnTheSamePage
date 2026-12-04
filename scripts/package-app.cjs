@@ -15,6 +15,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { packager } = require('@electron/packager');
 const { CLIENT_KEYS } = require('../src/connectors/providers.cjs');
+const { buildWidget, writePlist } = require('./build-widget.cjs');
 
 const root = path.join(__dirname, '..');
 const CALENDAR_TEXT = 'OnTheSamePage puts assignment and midterm due dates into your course calendars.';
@@ -56,6 +57,14 @@ function connectorResources() {
   return [file];
 }
 
+// The app shares the board with the desktop widget through an App Group, so its own signature must carry the group.
+function appEntitlements(groupId) {
+  const file = path.join(root, 'build', 'app.entitlements');
+  const base = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(root, 'helpers', 'entitlements.plist')], { encoding: 'utf8' }));
+  writePlist(file, { ...base, 'com.apple.security.application-groups': [groupId] });
+  return file;
+}
+
 async function packageDarwin() {
   const arch = requestedArch();
   const identity = process.env.OTS_SIGN_IDENTITY || findIdentity();
@@ -63,6 +72,11 @@ async function packageDarwin() {
   process.env.OTS_ARCH = arch;
   execFileSync('node', [path.join(__dirname, 'build-core.cjs')], { stdio: 'inherit' });
   execFileSync('node', [path.join(__dirname, 'build-helper.cjs')], { stdio: 'inherit', env: process.env });
+  fs.rmSync(path.join(root, 'build', 'widget-group.txt'), { force: true });
+  // Widgets are optional: a failure here must not stop the app from being packaged.
+  let widget = null;
+  try { widget = buildWidget(identity); } catch (error) { console.warn(`Widgets skipped: ${error.message}`); }
+  const entitlements = widget ? appEntitlements(widget.groupId) : path.join(root, 'helpers', 'entitlements.plist');
 
   const [appPath] = await packager({
     dir: root,
@@ -75,7 +89,13 @@ async function packageDarwin() {
     icon: path.join(root, 'assets', 'icon'),
     overwrite: true,
     prune: true,
-    extraResource: [path.join(root, 'build', 'calendar-helper'), ...connectorResources()],
+    extraResource: [path.join(root, 'build', 'calendar-helper'), ...(widget ? [widget.groupFile, widget.writer] : []), ...connectorResources()],
+    // The extension goes in before signing, so the one signing pass seals it inside the app.
+    afterCopy: widget ? [async ({ buildPath }) => {
+      const plugIns = path.join(buildPath, '..', '..', 'PlugIns');
+      fs.mkdirSync(plugIns, { recursive: true });
+      fs.cpSync(widget.appex, path.join(plugIns, path.basename(widget.appex)), { recursive: true, verbatimSymlinks: true });
+    }] : [],
     extendInfo: {
       NSCalendarsFullAccessUsageDescription: CALENDAR_TEXT,
       NSCalendarsUsageDescription: CALENDAR_TEXT,
@@ -83,7 +103,8 @@ async function packageDarwin() {
     },
     ignore: IGNORE,
     // Hardened runtime refuses Calendar access silently unless the entitlement is signed in, for the app and its helper alike.
-    osxSign: { identity, identityValidation: false, optionsForFile: () => ({ entitlements: path.join(root, 'helpers', 'entitlements.plist') }) },
+    // The widget is sandboxed and keeps its own entitlements, so it is signed with its own.
+    osxSign: { identity, identityValidation: false, optionsForFile: (file) => ({ entitlements: widget && file.includes('.appex') ? widget.entitlements : entitlements }) },
   });
   const zipFile = path.join(root, 'release', `OnTheSamePage-darwin-${arch}.zip`);
   fs.rmSync(zipFile, { force: true });

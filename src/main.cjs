@@ -38,6 +38,7 @@ const { dueReminders } = require('./reminders/reminders.cjs');
 const activityEvents = require('./activity/events.cjs');
 const { createSentStore } = require('./reminders/sent-store.cjs');
 const { CLIENT_KEYS } = require('./connectors/providers.cjs');
+const { buildSnapshot, publishSnapshot, readGroupId } = require('./widgets/snapshot.cjs');
 const { createConnectorService } = require('./connectors/service.cjs');
 const { isTeamsUrl } = require('./connectors/sync.cjs');
 const { openActivityLog } = require('./activity-log.cjs');
@@ -300,7 +301,36 @@ const loadConfig = () => {
     calendarDestination: settings?.appleCalendarDestination };
 };
 
-function publishBoard() { send('app:board', board.lanes()); }
+function publishBoard() {
+  send('app:board', board.lanes());
+  publishWidget();
+}
+
+// The desktop widget reads this file from the App Group; a build without a widget has no group id and skips it.
+// Cards slide into the Next 7 days with time alone, so the file is also refreshed on a timer.
+const WIDGET_REFRESH_MS = 15 * 60_000;
+const widgetGroup = isMac && app.isPackaged ? readGroupId(process.resourcesPath) : null;
+// A burst of changes (a sync, the replicator) becomes one write, and writes never overlap, so an older snapshot cannot land last.
+const WIDGET_DEBOUNCE_MS = 1500;
+let widgetTimer = null;
+let widgetWriting = false;
+let widgetAgain = false;
+function publishWidget() {
+  if (!widgetGroup) return;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(flushWidget, WIDGET_DEBOUNCE_MS);
+  widgetTimer.unref();
+}
+async function flushWidget() {
+  if (widgetWriting) { widgetAgain = true; return; }
+  widgetWriting = true;
+  try { await publishSnapshot(process.resourcesPath, widgetGroup, buildSnapshot(board.list())); }
+  catch (error) { log(`Widget: ${error.message}`, 'error'); }
+  finally {
+    widgetWriting = false;
+    if (widgetAgain) { widgetAgain = false; publishWidget(); }
+  }
+}
 
 // Cards that arrived or moved get their calendar events; a calendar problem is logged, never fatal.
 // Sync jobs, the API and the window can all report changes at once; one pass at a time keeps a card from getting two events.
@@ -939,7 +969,7 @@ async function createWindow() {
   applyLoginItem();
   applyKeepAwake();
   log('Ready');
-  if (!smokeTest) { setInterval(syncCloud, 5 * 60_000).unref(); syncCloud(); void sessions.start(); void scheduler.start(); if (isMac && settings.appleCalendar) void afterCardChanges(board.list().map(({ id }) => id)); }
+  if (!smokeTest) { setInterval(syncCloud, 5 * 60_000).unref(); syncCloud(); publishWidget(); setInterval(publishWidget, WIDGET_REFRESH_MS).unref(); void sessions.start(); void scheduler.start(); if (isMac && settings.appleCalendar) void afterCardChanges(board.list().map(({ id }) => id)); }
   if (settingsError) log(settingsError, 'error');
 }
 

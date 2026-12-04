@@ -90,6 +90,12 @@ npm run build:helper
 npm run setup:calendar
 ```
 
+### Desktop widgets (Mac)
+
+Two widgets show the board on the desktop: **Next due** (small) and the **Next 7 days** list (medium shows 3 cards, large shows 7). Right-click the desktop, choose Edit Widgets and search for OnTheSamePage. The pills use the same colours and wording as the board.
+
+The app writes the next 8 open dated cards to an App Group container every time the board changes and every 15 minutes; the widgets only read that file. `npm run install:app` builds the extension (`scripts/build-widget.cjs`), signs it with your Apple Development identity and embeds it in the app. The App Group id is `<your Team ID>.app.onthesamepage.widgets`, read from the signing certificate at build time. Builds signed ad hoc (`OTS_SIGN_IDENTITY=-`, including the public release zips) skip the widgets.
+
 ## Local API and `ots`
 
 The board is served on `127.0.0.1:8770` (`apiPort` in settings). Every request needs `Authorization: Bearer <token>` from `api-token` in the app data folder (`~/Library/Application Support/OnTheSamePage/` on the Mac, `%APPDATA%\OnTheSamePage\` on Windows).
@@ -134,6 +140,7 @@ npm run test:electron
 - `src/sync/`: one folder per site, the scheduler, deadline mode, path fitting.
 - `src/board/`: the board store, auto check-off, calendar sync, the local API.
 - `src/replica/`: merge rules, the GitHub remote, the replicator, `/status`.
+- `src/widgets/`: the desktop widget snapshot; `helpers/widget/`: the Swift widget and its writer.
 - `src/notices/`: course announcements and explicit deadlines. `src/reminders/`: due-date notifications. `src/activity/`: Activity events.
 - `src/renderer/`: the window (Board, Activity, Settings). Design rules are in `DESIGN.md`.
 - `src/sync/avenue/core.cjs` and `src/sync/echo/core.cjs` are generated from `vendor/` by `npm run build:core`; edit the TypeScript, rebuild, commit both.
