@@ -2,10 +2,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { openNotices } = require('../src/notices/store.cjs');
 
 // Loads the real UI, walks every page at a wide and a narrow desktop window, and fails on
 // a missing element or horizontal overflow. Run with `npm run test:electron`.
-const PAGES = ['board', 'activity', 'settings'];
+const PAGES = ['board', 'settings'];
 const SIZES = [[1240, 900], [760, 560]];
 const SETTINGS_SECTIONS = ['connectors', 'notifications', 'general'];
 
@@ -35,7 +36,7 @@ const CONTRAST_AUDIT = `(() => {
 const SAMPLE_SITES = JSON.stringify([
   { id: 'avenue', title: 'Avenue', auth: { state: 'waiting-mfa', detail: 'Enter 42 in Microsoft Authenticator.', mfaNumber: '42', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
   { id: 'childsmath', title: "Child's Math", auth: { state: 'signed-out', actionRequired: true, detail: 'Approval not answered', mfaNumber: '', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: 1, lastError: 'Not signed in' } },
-  { id: 'loncapa', title: 'LON-CAPA', auth: { state: 'blocked', detail: 'LON-CAPA sign-in said: LON-CAPA did not accept the username or password.', mfaNumber: '', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
+  { id: 'loncapa', title: 'LON-CAPA', auth: { state: 'blocked', passwordPaused: true, detail: 'LON-CAPA did not accept the username or password.', mfaNumber: '', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
 ]);
 
 // A linked computer waiting on a phone approval, and one of its sites needing a sign-in.
@@ -176,6 +177,110 @@ module.exports = async function smoke(window, app) {
     })()`);
     if (onboarding) throw new Error('onboarding flow: ' + onboarding);
 
+    const chrome = await run('Activity fallback and tour', `(async () => {
+      showPage('settings');
+      location.hash = 'activity';
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const fallback = state.page === 'board' && location.hash === '#board'
+        && document.querySelector('[data-page="activity"]').hidden && document.querySelector('[data-view="activity"]').hidden;
+      showPage('settings');
+      showPage('activity');
+      const direct = state.page === 'board';
+      window.tour.replay();
+      const coach = document.querySelector('.tour-coach[open]');
+      const top = coach?.getBoundingClientRect().top;
+      const steps = [];
+      for (let i = 0; coach?.open && i < 5; i += 1) {
+        const count = coach.querySelector('.tour-step-count').textContent;
+        steps.push(count);
+        coach.querySelector('.tour-primary').click();
+        if (count.startsWith('Step 4') && count.endsWith(' of 4')) break;
+      }
+      document.querySelector('.tour-completion:popover-open')?.hidePopover();
+      return { fallback, direct, top, steps };
+    })()`);
+    if (!chrome.fallback || !chrome.direct || chrome.top !== 30 || chrome.steps.join() !== 'Step 1 of 4,Step 2 of 4,Step 3 of 4,Step 4 of 4') {
+      failures.push(`Activity fallback or tour: ${JSON.stringify(chrome)}`);
+    }
+
+    const entry = await run('Board entry animation', `(async () => {
+      showPage('settings');
+      const board = document.querySelector('[data-page="board"]');
+      board.focus();
+      board.click();
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const skeleton = !!document.querySelector('.board-entry-skeleton');
+      await new Promise((resolve) => setTimeout(resolve, 140));
+      const reveal = !!document.querySelector('.board-entry-up');
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      renderBoard();
+      renderNotices();
+      showPage('board');
+      const replayed = !!document.querySelector('.board-entry-skeleton, .board-entry-up');
+      return { reduced, skeleton, reveal, replayed, focus: document.activeElement === board };
+    })()`);
+    if (entry.skeleton === entry.reduced || entry.reveal === entry.reduced || entry.replayed || !entry.focus) {
+      failures.push(`Board entry animation: ${JSON.stringify(entry)}`);
+    }
+
+    const recovery = await run('paused sign-in actions', `(() => {
+      renderStatus(${SAMPLE_SITES});
+      const banner = document.getElementById('signin-banner');
+      banner.querySelector('[aria-label="Update password for LON-CAPA"]')?.click();
+      const dialog = document.getElementById('credential-dialog');
+      const opened = dialog.open && dialog.getBoundingClientRect().top >= 30;
+      if (dialog.open) dialog.close();
+      const settings = state.settings;
+      try {
+        state.settings = { ...settings, enabled: { ...settings.enabled, loncapa: true } };
+        showPage('settings');
+        showSection('connectors');
+        const row = document.querySelector('[data-connector="loncapa"]');
+        return { opened, reason: banner.textContent.includes('Automatic sign-in paused.') && banner.textContent.includes('did not accept'),
+          settings: row?.textContent.includes('Automatic sign-in paused.') && row?.querySelector('button')?.textContent === 'Update password' };
+      } finally {
+        state.settings = settings;
+        renderConnectors();
+      }
+    })()`);
+    if (!recovery.opened || !recovery.reason || !recovery.settings) failures.push(`paused sign-in actions: ${JSON.stringify(recovery)}`);
+
+    const signinScript = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'signin-panel.js'), 'utf8');
+    const retry = await run('interactive password rejection', `(async () => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      let receive;
+      let opens = 0;
+      const mockWindow = {
+        tickets: window.tickets,
+        matchMedia: window.matchMedia.bind(window),
+        ots: {
+          signInOpen: async () => ({ attempt: String(++opens) }),
+          signInCancel: async () => {},
+          onSignInStep: (callback) => { receive = callback; return () => {}; },
+        },
+      };
+      ((window) => {
+        ${signinScript}
+      })(mockWindow);
+      const panel = mockWindow.signinPanel.mount(container, { site: 'avenue' });
+      try {
+        const email = 'demo@example.invalid';
+        const send = (step, stepId, extra) => receive({ site: 'avenue', attempt: String(opens), step, stepId, ...extra });
+        await Promise.resolve();
+        send('password', 1, { email });
+        send('failed', 2, { email, field: 'password', error: 'This password was refused.', recoverable: true });
+        const failedField = container.querySelector('.signin-fields.shake input[aria-invalid="true"]');
+        const tryAgain = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Try again');
+        const feedback = !!failedField && container.textContent.includes('This password was refused.') && document.activeElement === tryAgain;
+        tryAgain?.click();
+        await Promise.resolve();
+        send('email', 1);
+        return { feedback, retained: opens === 2 && container.querySelector('input')?.value === email };
+      } finally { panel.destroy(); container.remove(); }
+    })()`);
+    if (!retry.feedback || !retry.retained) failures.push(`interactive password rejection: ${JSON.stringify(retry)}`);
+
     const courseChooser = await run('course chooser', `(() => {
       showCourses();
       const dialog = document.getElementById('setup-dialog');
@@ -192,11 +297,19 @@ module.exports = async function smoke(window, app) {
           await new Promise((resolve) => setTimeout(resolve, 120));
           const visible = [...document.querySelectorAll('[data-view]')].filter((section) => !section.hidden).map((section) => section.dataset.view);
           const banner = document.getElementById('signin-banner');
-          return { visible, overflow: document.documentElement.scrollWidth > window.innerWidth + 1, globalBanner: banner.parentElement.id === 'app-main' };
+          const bar = document.querySelector('.window-bar');
+          const shell = document.querySelector('.app').getBoundingClientRect();
+          return {
+            visible, overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            globalBanner: banner.parentElement.id === 'app-main',
+            fits: bar.getBoundingClientRect().height === 30 && shell.top === 30 && shell.bottom === window.innerHeight
+              && ['app-region', '-webkit-app-region'].some((property) => getComputedStyle(bar).getPropertyValue(property) === 'drag'),
+          };
         })()`);
         if (result.visible.length !== 1 || result.visible[0] !== page) failures.push(`${width}px ${page}: shows ${result.visible.join(',') || 'nothing'}`);
         if (result.overflow) failures.push(`${width}px ${page}: horizontal overflow`);
         if (!result.globalBanner) failures.push(`${page}: sign-in prompt is not global`);
+        if (!result.fits) failures.push(`${width}px ${page}: window bar or app shell size is wrong`);
         // Set OTS_CAPTURE to a folder to save a screenshot of each page for visual review.
         if (process.env.OTS_CAPTURE) {
           const image = await window.webContents.capturePage();
@@ -233,6 +346,24 @@ module.exports = async function smoke(window, app) {
       return { links: list.querySelectorAll('.title-link').length, open: [...list.querySelectorAll('button')].filter((b) => b.textContent === 'Open on Avenue').length, legacyText: list.textContent.includes('Hello'), marks: list.querySelectorAll('.summary-by').length };
     })()`);
     if (notice.links !== 1 || notice.open !== 1 || !notice.legacyText || notice.marks) failures.push(`notice links: ${JSON.stringify(notice)}`);
+    const noticeStore = openNotices(path.join(app.getPath('userData'), 'notices.db'));
+    try {
+      noticeStore.upsertFromSource({ sourceKey: 'smoke:unread', course: 'Fixture A', title: 'New notice' });
+      const read = noticeStore.upsertFromSource({ sourceKey: 'smoke:read', course: 'Fixture B', title: 'Read notice' }).notice;
+      noticeStore.markRead(read.id);
+    } finally { noticeStore.close(); }
+    const clear = await run('Clear all notices', `(async () => {
+      showPage('board', { animate: false });
+      renderNotices((await window.ots.initial()).notices);
+      const button = document.getElementById('notices-clear');
+      const available = !button.hidden && button.getAttribute('aria-label') === 'Dismiss all notices';
+      button.focus();
+      button.click();
+      for (let i = 0; !button.hidden && i < 50; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+      return { available, cleared: button.hidden && (await window.ots.initial()).notices.length === 0,
+        focus: document.activeElement.id === 'col-notices' };
+    })()`);
+    if (!clear.available || !clear.cleared || !clear.focus) failures.push(`Clear all notices: ${JSON.stringify(clear)}`);
     // Activity displays only student-facing events.
     const feed = await run('activity feed', `(() => {
       state.events = [];
@@ -261,7 +392,7 @@ module.exports = async function smoke(window, app) {
     for (const [page, section] of darkViews) {
       await run(`navigate to dark ${page}`, `location.hash = '${page}'`);
       if (section) await run(`show dark settings/${section}`, `showSection('${section}')`);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 450));
       const name = section ? `${page}/${section}` : page;
       const weak = await run(`dark ${name} contrast`, CONTRAST_AUDIT);
       if (weak.length) failures.push(`dark ${name}: low contrast: ${weak.join(' | ')}`);

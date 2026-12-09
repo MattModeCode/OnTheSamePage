@@ -802,15 +802,68 @@ test('a run stopped before the password went in types nothing and blocks nothing
   assert.ok(!w.savedPending.some((markers) => 'mcmaster' in markers), 'no marker was ever set');
 });
 
-test('the unclear rules say how to resume; a recognised rejection still says to check the password', async () => {
+test('a saved password failure exposes paused status and a reason', async () => {
   const w = world({ server: { avenue: 'out' }, script: () => PASSWORD_THEN({ url: MS }) });
   await w.manager.ensure('avenue');
-  assert.match(w.manager.status('avenue').detail, /^McMaster sign-in did not finish after the password went in\. Automatic sign-in is paused\. Save your password again in Settings \(even if unchanged\) to resume, or press Sign in to sign in yourself\.$/);
+  assert.equal(w.manager.status('avenue').passwordPaused, true);
+  assert.match(w.manager.status('avenue').detail, /did not finish after the password went in.*Choose Update password/);
   assert.deepEqual(w.notes, [PAUSED]);
 
   const said = world({ server: { avenue: 'out' }, script: () => [{ url: MS, msPassword: true, error: 'Your password is incorrect.' }] });
   await said.manager.ensure('avenue');
+  assert.equal(said.manager.status('avenue').passwordPaused, true);
+  assert.match(said.manager.status('avenue').detail, /saved password may be incorrect/);
   assert.deepEqual(said.notes, ['Check your password in OnTheSamePage settings.']);
+});
+
+test('updating a blocked password saves only after a candidate is submitted and the site confirms sign-in', async () => {
+  const rejected = { mcmaster: 'The saved password was refused.' };
+  const w = world({
+    server: { avenue: 'out' },
+    rejected,
+    script: (_site, attempt) => attempt === 0
+      ? [{ url: MS, msPassword: true, identity: 'fixture@mcmaster.ca' }, { url: MS, msPassword: true, error: 'Fixture did not accept the password.' }]
+      : AVENUE_SIGN_IN,
+  });
+  await w.manager.ensure('avenue');
+  const saved = [];
+  const account = { email: 'fixture@mcmaster.ca', password: 'candidate-password' };
+  await assert.rejects(w.manager.connectWithCredentials('avenue', account, () => saved.push('rejected')), /not accepted/);
+  assert.deepEqual(saved, []);
+  assert.equal(w.manager.status('avenue').passwordPaused, true);
+  assert.equal(w.manager.status('avenue').detail, rejected.mcmaster);
+  await w.manager.connectWithCredentials('avenue', account, () => saved.push('verified'));
+  assert.deepEqual(saved, ['verified']);
+  assert.equal(w.manager.status('avenue').state, 'signed-in');
+  assert.equal(w.saved.at(-1).mcmaster, '');
+  for (const window of w.windows) assert.equal(window.calls.filter(({ argument }) => argument?.value === account.password).length, 1);
+  assert.ok(!JSON.stringify([w.logs, w.changes, w.saved, w.savedPending]).includes(account.password));
+});
+
+test('an existing session cannot verify an unsubmitted candidate password', async () => {
+  const w = world({ script: () => [{ url: 'https://avenue.cllmcmaster.ca/d2l/home' }] });
+  await assert.rejects(w.manager.connectWithCredentials('avenue', {
+    email: 'fixture@mcmaster.ca', password: 'candidate-password',
+  }, () => assert.fail('unverified password was saved')), /already signed in/);
+  assert.equal(w.windows[0].calls.length, 0);
+});
+
+test('a candidate password is never submitted to a different cached account', async () => {
+  const w = world({
+    server: { avenue: 'out' },
+    script: () => [{ url: MS, msPassword: true, identity: 'different@mcmaster.ca' }],
+  });
+  await assert.rejects(w.manager.connectWithCredentials('avenue', {
+    email: 'fixture@mcmaster.ca', password: 'candidate-password',
+  }, () => assert.fail('password for another account was saved')), /different or unidentified account/);
+  assert.equal(w.windows[0].calls.length, 0);
+  assert.deepEqual(w.savedPending, []);
+});
+
+test('confirming an interactive session fails without opening another sign-in window', async () => {
+  const w = world({ server: { avenue: 'out' } });
+  assert.equal(await w.manager.connect('avenue', { showWindow: false }), false);
+  assert.equal(w.windows.length, 0);
 });
 
 test('signing in by hand after a block shows the site signed in while the session lasts, and keeps the block', async () => {

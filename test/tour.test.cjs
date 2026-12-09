@@ -11,18 +11,22 @@ const settings = '.rail-nav button[data-page="settings"]';
 const resolve = (...visible) => resolveStops((selector) => visible.find((target) => target === selector));
 const targets = (...visible) => resolve(...visible).map((stop) => stop.target);
 
-test('tour resolves all five stops in order, preferring a ticket and the new Add button', () => {
+test('tour resolves four stops in order, preferring a ticket and the new Add button', () => {
   assert.deepEqual(
     targets(settings, '#add-toggle', '#board > .column', '#add-menu-button', ticket, activity, header),
-    [header, ticket, '#add-menu-button', activity, settings],
+    [header, ticket, '#add-menu-button', settings],
   );
 });
 
 test('tour falls back to a column and the current Add control, skipping unavailable stops', () => {
   assert.deepEqual(targets('#board > .column', '#add-toggle', settings), ['#board > .column', '#add-toggle', settings]);
   assert.deepEqual(targets('#done-view > .column'), ['#done-view > .column']);
-  assert.deepEqual(resolve(activity).map((stop) => stop.order), [3]);
+  assert.deepEqual(resolve(activity), []);
   assert.deepEqual(targets(), []);
+});
+
+test('the Activity tour stop is available when the feature is enabled', () => {
+  assert.deepEqual(resolveStops((selector) => selector === activity && activity, true).map((stop) => stop.target), [activity]);
 });
 
 const panel = { width: 320, height: 160 };

@@ -28,11 +28,11 @@ const CHECK_PASSWORD = 'Check your password in OnTheSamePage settings.';
 const MCMASTER_ADDRESS = /@mcmaster\.ca$/i;
 const ACCOUNT_TEXT = Object.freeze({
   mcmaster: {
-    setup: 'Add your MacID in Settings.', said: 'Microsoft sign-in said', title: 'McMaster sign-in stopped',
+    setup: 'Add your MacID in Settings.', title: 'McMaster sign-in stopped',
     unfinished: `McMaster sign-in did not finish after the password went in. ${PAUSED}`,
   },
   loncapa: {
-    setup: 'Add your LON-CAPA username in Settings.', said: 'LON-CAPA sign-in said', title: 'LON-CAPA sign-in stopped',
+    setup: 'Add your LON-CAPA username in Settings.', title: 'LON-CAPA sign-in stopped',
     unfinished: `LON-CAPA sign-in did not finish after the password went in. ${PAUSED}`,
   },
 });
@@ -179,13 +179,18 @@ class SignIn {
   // { ssoOnly }: finish on the existing Microsoft sign-in. A password page or an error ends the run with nothing
   // typed and no block. An approval page still counts: Microsoft has sent the push by the time it shows, so the
   // number is shown rather than left orphaned.
-  ensure(site, { ssoOnly = false } = {}) {
+  ensure(site, { ssoOnly = false, credentials } = {}) {
     const interactive = [...this.interactive.values()].find((run) => accountFor(run.site) === accountFor(site));
     if (interactive) {
+      if (credentials) {
+        if (interactive.terminal) return interactive.run.then(() => this.ensure(site, { credentials }));
+        this.setStatus(site, 'error', 'Close the other sign-in before checking your password.');
+        return Promise.resolve(false);
+      }
       return interactive.site === site ? interactive.run : interactive.run.then((ok) => ok && this.ensure(site, { ssoOnly: true }));
     }
     if (!this.running.has(site)) {
-      const run = this.loop(site, ssoOnly).finally(() => this.running.delete(site));
+      const run = this.loop(site, ssoOnly, undefined, undefined, credentials).finally(() => this.running.delete(site));
       this.running.set(site, run);
     }
     return this.running.get(site);
@@ -261,8 +266,9 @@ class SignIn {
     this.emit(run, step, details);
   }
 
-  safeText(run, text) {
-    let result = typeof text === 'string' ? text.trim().slice(0, 300) : '';
+  safeText(run, text, { error = false } = {}) {
+    const lookahead = Math.max(0, ...run.secrets.values());
+    let result = typeof text === 'string' ? text.trim().slice(0, 300 + lookahead) : '';
     // Retain digests only for redacting a submitted secret if the provider echoes it into visible copy.
     for (const [digest, length] of run.secrets) {
       for (let i = 0; i + length <= result.length; i += 1) {
@@ -271,7 +277,8 @@ class SignIn {
         i += length - 1;
       }
     }
-    return result;
+    if (error) result = result.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[email address]');
+    return result.replace(/\s+/g, ' ').slice(0, 300);
   }
 
   async acceptPassword(run) {
@@ -299,7 +306,7 @@ class SignIn {
   async prompt(run, step, page, credentials, execute) {
     const { site } = run;
     const field = step.field;
-    const error = this.safeText(run, page.error);
+    const error = this.safeText(run, page.error, { error: true });
     const codeFailed = () => {
       const message = error || 'Verification did not finish after three code submissions.';
       this.setStatus(site, 'error', 'Verification did not finish.');
@@ -365,10 +372,13 @@ class SignIn {
     if (isSecret(step)) {
       run.passwordPending = true;
       if (answer.remember) run.remember = answer.value;
-      if (answer.username) run.identity = { loncapaUser: answer.username };
+      if (answer.username) {
+        credentials.email = answer.username;
+        run.identity = { loncapaUser: answer.username };
+      }
       const tried = await this.perform(site, { ...step, type: 'fill' }, page, {
         ...credentials, email: answer.username || credentials.email, password: answer.value,
-      }, execute, null, run);
+      }, execute, null, { interactive: run });
       if (!tried) {
         run.passwordPending = false;
         run.remember = null;
@@ -407,21 +417,22 @@ class SignIn {
     return this.blockAndReport(site, account, ACCOUNT_TEXT[account].unfinished, PAUSED);
   }
 
-  async loop(site, ssoOnly = false, interactive, driver) {
+  async loop(site, ssoOnly = false, interactive, driver, candidate) {
     const execute = driver?.execute || this.execute;
     const navigate = driver?.navigate || this.navigate;
     const account = accountFor(site);
     const text = ACCOUNT_TEXT[account];
     // Whether this run handed the password to the site, read by the session manager when the run ends.
     this.submitted = { ...this.submitted, [site]: false };
-    if (!interactive && this.blocked[account]) { this.setStatus(site, 'error', this.blocked[account]); return false; }
+    if (!interactive && !candidate && this.blocked[account]) { this.setStatus(site, 'error', this.blocked[account]); return false; }
     const credentials = interactive
       ? { ...await interactive.readIdentity?.(site), interactive: true }
-      : await this.getCredentials(site);
+      : candidate || await this.getCredentials(site);
     if (!interactive && !credentials.email) { this.setStatus(site, 'needs-setup', text.setup); return false; }
     const started = interactive?.started ?? this.now();
     const last = { key: '', at: 0 };
     let passwordTried = false;
+    let candidateIdentified = false;
     let triedAt = 0;
     let mfaNotified = false;
     let checkedAt = 0;
@@ -437,13 +448,17 @@ class SignIn {
       if (step.type !== 'done' && ['wait', 'navigate'].includes(step.type) && !onHost(page?.url, MICROSOFT_HOST)
         && this.now() - checkedAt >= SERVER_CHECK_MS) {
         checkedAt = this.now();
-        if (await this.serverSaysSignedIn(site)) {
+        if (!candidate && await this.serverSaysSignedIn(site)) {
           if (interactive?.terminal) break;
           await this.finishPassword(site, account, interactive);
           return true;
         }
       }
       if (step.type === 'done') {
+        if (candidate && !passwordTried) {
+          this.setStatus(site, 'error', 'The provider is already signed in. Sign out there before checking a new password.');
+          return false;
+        }
         if (driver?.verify && !(await this.serverSaysSignedIn(site))) {
           await this.acceptPassword(interactive);
           await this.sleep(POLL_MS);
@@ -459,7 +474,7 @@ class SignIn {
           interactive.answer = null;
         }
         if (step.type === 'error') {
-          const error = this.safeText(interactive, step.message);
+          const error = this.safeText(interactive, step.message, { error: true });
           // A typo here is not a saved password going bad: the attempt just ends, with no lasting block or alert.
           if (passwordTried && interactive.passwordPending) {
             interactive.passwordPending = false;
@@ -472,7 +487,8 @@ class SignIn {
           }
           this.end(interactive, 'failed', {
             title: this.safeText(interactive, page.title), message: error, error, field: step.field, recoverable: true,
-            ...(step.field === 'password' && { email: this.safeText(interactive, page.identity || credentials.email) }),
+            ...(step.field === 'password' && { email: this.safeText(interactive, credentials.email || page.identity) }),
+            ...(step.field === 'loncapa' && { username: this.safeText(interactive, credentials.email) }),
           });
           return false;
         }
@@ -494,7 +510,18 @@ class SignIn {
         this.setStatus(site, 'error', 'Microsoft asked to sign in again.');
         return false;
       }
-      if (step.type === 'error') return this.blockAndReport(site, account, `${text.said}: ${step.message}`, step.unclear ? PAUSED : CHECK_PASSWORD);
+      if (step.type === 'error') {
+        if (candidate) {
+          this.setStatus(site, 'error', 'Those sign-in details were not accepted. Check them and try again.');
+          await this.clearPending(account);
+          return false;
+        }
+        // Provider errors may echo credentials or personal data. Persist only app-authored reasons.
+        const message = step.unclear || step.missingPassword ? step.message : account === 'loncapa'
+          ? 'LON-CAPA did not accept the username or password.'
+          : 'Microsoft sign-in did not accept the details. The saved password may be incorrect.';
+        return this.blockAndReport(site, account, message, step.unclear ? PAUSED : CHECK_PASSWORD);
+      }
       if (step.type === 'mfa' && !mfaNotified) {
         mfaNotified = true;
         // MFA means the password was accepted: a run cut short from here may try it again.
@@ -505,13 +532,34 @@ class SignIn {
       const fresh = key !== last.key || this.now() - last.at > REPEAT_GUARD_MS;
       if (fresh && ['navigate', 'fill', 'click', 'pick-account'].includes(step.type)) {
         last.key = key; last.at = this.now();
-        if (await this.perform(site, step, page, credentials, execute, navigate, interactive)) { passwordTried = true; triedAt = this.now(); }
+        if (candidate && step.field === 'password') {
+          const address = page.identity?.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0];
+          const identified = address ? address.toLowerCase() === candidate.email.toLowerCase() : candidateIdentified;
+          if (!identified) {
+            this.setStatus(site, 'error', 'The provider opened a different or unidentified account. Choose your account in the sign-in window and try again.');
+            return false;
+          }
+        }
+        if (candidate && (step.type === 'pick-account' || step.field === 'email')) {
+          const picking = step.type === 'pick-account';
+          const action = picking ? { ...step, exact: true, allowOther: true, host: MICROSOFT_HOST } : step;
+          const result = await this.act(site, action, page, credentials, execute).catch(() => false);
+          candidateIdentified = result === (picking ? 'matched' : true);
+        } else if (await this.perform(site, step, page, credentials, execute, navigate, { interactive, checkingPassword: Boolean(candidate) })) {
+          passwordTried = true;
+          triedAt = this.now();
+        }
       }
       await this.sleep(POLL_MS);
     }
     if (interactive) {
       if (interactive.passwordPending) await this.blockUnfinished(site);
       else this.setStatus(site, 'error', interactive.terminal === 'cancelled' ? 'Sign-in cancelled.' : TIMEOUT);
+      return false;
+    }
+    if (candidate) {
+      if (passwordTried) await this.clearPending(account);
+      this.setStatus(site, 'error', 'Sign-in did not finish within 3 minutes.');
       return false;
     }
     // A password went in and neither MFA nor the site followed: whatever happened, it is not tried again.
@@ -549,7 +597,7 @@ class SignIn {
   // counts as submitted from the moment the fill starts: a fill that throws or times out once the script
   // may have run could have pressed the button. Only a plain false (the script never ran: page loading,
   // run stopped, wrong host, no field) takes that back.
-  async perform(site, step, page, credentials, execute, navigate, interactive) {
+  async perform(site, step, page, credentials, execute, navigate, { interactive, checkingPassword } = {}) {
     if (!isSecret(step)) { await this.act(site, step, page, credentials, execute, navigate); return false; }
     const account = accountFor(site);
     const before = Boolean(this.submitted[site]);
@@ -560,7 +608,14 @@ class SignIn {
     }
     if (interactive?.terminal) { await this.clearPending(account); return false; }
     this.submitted = { ...this.submitted, [site]: true };
-    const result = await this.act(site, step, page, credentials, execute, navigate);
+    let result;
+    try {
+      result = await this.act(site, step, page, credentials, execute, navigate);
+    } catch (error) {
+      if (!interactive && !checkingPassword) throw error;
+      // A navigation can destroy the script context after the click. Poll the new page without submitting again.
+      return true;
+    }
     if (result !== false) return true;
     this.submitted = { ...this.submitted, [site]: before };
     if (!before) await this.clearPending(account);
@@ -570,7 +625,9 @@ class SignIn {
   async act(site, step, page, credentials, execute = this.execute, navigate = this.navigate) {
     if (step.type === 'navigate') return navigate(site, step.url);
     if (step.type === 'click') return execute(site, clickSelector, step.host ? { selector: step.selector, host: step.host } : step.selector, step.host ? { host: step.host } : undefined);
-    if (step.type === 'pick-account') return execute(site, pickAccount, step.allowOther ? { email: step.email, host: step.host } : step.email, step.host ? { host: step.host } : undefined);
+    if (step.type === 'pick-account') return execute(site, pickAccount,
+      step.allowOther ? { email: step.email, host: step.host, ...(step.exact && { exact: true }) } : step.email,
+      step.host ? { host: step.host } : undefined);
     // Anything typed goes only into its own sign-in page. page.url is from the last inspection, so the
     // window checks its live URL again just before running the script, and the script checks once more.
     if (step.field === 'loncapa') {

@@ -18,13 +18,15 @@
 
 .tour-offer {
   width: min(480px, calc(100% - 24px));
-  max-height: calc(100% - 24px);
+  top: var(--window-bar-height);
+  max-height: calc(100% - var(--window-bar-height) - 24px);
   border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--lift);
 }
 
 .tour-offer::backdrop {
+  clip-path: inset(var(--window-bar-height) 0 0);
   background: var(--tour-scrim);
   transition: opacity 400ms;
 }
@@ -93,9 +95,9 @@
 
 .tour-coach {
   position: fixed;
-  inset: 0;
+  inset: var(--window-bar-height) 0 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--window-bar-height));
   max-width: none;
   max-height: none;
   margin: 0;

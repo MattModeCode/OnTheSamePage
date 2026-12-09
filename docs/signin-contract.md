@@ -32,7 +32,7 @@ step for when the page gave none. All of these are plain strings, capped at 300 
 | `failed` | `message`, `recoverable: boolean` | none. Terminal. |
 | `cancelled` | none | none. Terminal. |
 
-A wrong password or code is the same step again with a new `stepId` and `error` set. That is what makes the panel shake.
+A rejected password ends the attempt with a recoverable `failed` step. A rejected code gets a new step with the error until the attempt reaches the submission limit. The panel shakes the rejected field and keeps the account name available for retry.
 
 ## Rules that keep the account safe
 
@@ -67,3 +67,4 @@ on demand, so they ship as "fixture-verified, not verified live".
 
 - `code` steps also carry `canSwitch: boolean` and accept `{ switch: true }`, matching `approve`.
 - `failed` packets for rejected credentials or three wrong codes also carry `field`, `error`, `title`, and (for `password` or `code`) `email` or `kind` so `signinPanel` renders the rejected field with `.shake` and a "Try again" button instead of re-emitting the input step.
+- When automatic sign-in pauses because of the saved password, **Update password** on the Board and in Settings opens the credential dialog. The app checks the candidate with the provider before saving it to secure storage.

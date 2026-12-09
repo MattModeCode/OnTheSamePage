@@ -10,12 +10,12 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'se
 
 function renderer(api, settings) {
   const fields = new Map([['theme', { querySelector: () => ({ dataset: { theme: 'light' } }) }]]);
-  const state = { settings };
+  const state = { settings, sites: [] };
   const rendered = [];
   const context = {
     api, state, rendered,
     $: (id) => {
-      if (!fields.has(id)) fields.set(id, {});
+      if (!fields.has(id)) fields.set(id, { dataset: {} });
       return fields.get(id);
     },
   };
@@ -117,9 +117,62 @@ test('interactive sign-in still refreshes the username when the connection check
 
   const dialog = $('credential-dialog');
   dialog.showModal = () => {};
+  $('credential-password').removeAttribute = () => {};
+  dialog.classList = { remove() {} };
   $('credential-form').querySelectorAll = () => [];
   const credentials = run('connectSchoolWithCredentials("loncapa")');
   assert.equal($('credential-user').value, 'example-user');
   dialog.onclose();
   await credentials;
+});
+
+test('a refused password shakes the credential dialog, retains the username and allows a single retry', async () => {
+  const candidate = Promise.withResolvers();
+  const saved = { macId: 'fixture-user' };
+  const calls = [];
+  const { $, state, run } = renderer({
+    connect(id, details) {
+      calls.push({ id, ...details });
+      return calls.length === 1 ? candidate.promise : Promise.resolve(saved);
+    },
+  }, saved);
+  const dialog = $('credential-dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; dialog.onclose(); };
+  dialog.classList = new Set();
+  dialog.classList.remove = (name) => dialog.classList.delete(name);
+  const password = $('credential-password');
+  password.setAttribute = (key, value) => { password[key] = value; };
+  password.removeAttribute = (key) => { delete password[key]; };
+  password.focus = () => { password.focused = true; };
+  const form = $('credential-form');
+  const buttons = [{}, {}];
+  form.querySelectorAll = () => buttons;
+  const error = $('credential-error');
+  run('globalThis.window = { addMenu: { shake: (element) => element.classList.add("shake") } }');
+  const connected = run('connectSchoolWithCredentials("avenue", { update: true })');
+  const event = { preventDefault() {} };
+  password.value = 'sample-rejected';
+  form.onsubmit(event);
+  form.onsubmit(event);
+  assert.equal(calls.length, 1);
+  assert.equal(password.value, '');
+  assert.ok(buttons.every((button) => button.disabled));
+  state.sites = [{ id: 'avenue', auth: { state: 'waiting-mfa', detail: 'Enter 42 in Microsoft Authenticator.' } }];
+  run('renderCredentialProgress()');
+  assert.equal($('credential-progress').textContent, 'Enter 42 in Microsoft Authenticator.');
+  candidate.reject(new Error('Those sign-in details were not accepted.'));
+  await new Promise(setImmediate);
+  assert.equal(dialog.open, true);
+  assert.equal(error.hidden, false);
+  assert.match(error.textContent, /not accepted/);
+  assert.equal(dialog.classList.has('shake'), true);
+  assert.equal(password['aria-invalid'], 'true');
+  assert.equal(password.focused, true);
+  assert.equal($('credential-user').value, 'fixture-user');
+  password.value = 'sample-accepted';
+  form.onsubmit(event);
+  assert.equal(await connected, saved);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(calls.map(({ password }) => password), ['sample-rejected', 'sample-accepted']);
 });

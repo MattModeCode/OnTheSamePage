@@ -23,6 +23,8 @@
     let exitTimer;
     let latest = 0;
     let queued;
+    let retryEmail = '';
+    let retryUsername = '';
     const early = [];
 
     function button(label, style, action) {
@@ -139,7 +141,10 @@
         controls.forEach((control) => { control.disabled = true; });
         clearInputs();
         try {
-          if (await api.signInAnswer({ site, attempt, stepId: packet.stepId, ...answer })) return;
+          const sentAnswer = api.signInAnswer({ site, attempt, stepId: packet.stepId, ...answer });
+          delete answer.password;
+          delete answer.value;
+          if (await sentAnswer) return;
           if (disposed || packet.stepId !== latest) return;
           actionError.textContent = 'The sign-in page changed. Wait a moment and try again.';
         } catch {
@@ -202,12 +207,13 @@
 
         const form = el('form', 'signin-form');
         const group = el('div', `signin-fields${packet.error ? ' shake' : ''}`);
-        const user = fieldStep === 'loncapa' && field('Username', 'text', 'username', packet.username);
+        const user = fieldStep === 'loncapa' && field('Username', 'text', 'username', retryUsername || packet.username);
         if (user) group.append(user.wrapper);
         const entry = fieldStep === 'code' ? codeField(packet.error) : field(
           fieldStep === 'email' ? 'Email, phone, or Skype' : 'Password',
           fieldStep === 'email' ? 'text' : 'password',
           fieldStep === 'email' ? 'username' : 'current-password',
+          fieldStep === 'email' ? retryEmail : '',
         );
         if (fieldStep === 'email') entry.input.placeholder = 'macid@mcmaster.ca';
         if (fieldStep === 'password' && step !== 'failed') {
@@ -248,18 +254,21 @@
         }
         next.append(form);
       }
+      let retry;
       if (step === 'failed' && packet.recoverable) {
-        next.append(button('Try again', 'ink-button', () => {
-          latest = 0;
+        retry = button('Try again', 'ink-button', () => {
+          retryEmail = failedPassword ? packet.email || retryEmail : retryEmail;
+          retryUsername = failedLoncapa ? packet.username || retryUsername : retryUsername;
           open();
-        }));
+        });
+        next.append(retry);
       }
       if (packet.error && ['approve', 'options', 'stay'].includes(step)) next.append(alert(packet.error));
       next.append(actionError);
       actionError.classList.add('signin-action-error');
       root.replaceChildren(next);
       screen = next;
-      heading.focus();
+      (retry || heading).focus();
     }
 
     function receive(packet) {
@@ -267,6 +276,13 @@
       if (!attempt) { early.push(packet); return; }
       if (packet.attempt !== attempt || packet.stepId <= latest) return;
       latest = packet.stepId;
+      if (packet.step === 'failed') {
+        clearTimeout(exitTimer);
+        exitTimer = null;
+        clearInputs();
+        render(packet);
+        return;
+      }
       if (!screen) { render(packet); return; }
       queued = packet;
       if (exitTimer) return;
@@ -286,6 +302,7 @@
     const unsubscribe = api.onSignInStep(receive);
     function open() {
       attempt = null;
+      latest = 0;
       screen = null;
       const loading = el('section', 'signin-screen screen-in');
       const heading = el('h1', 'signin-title', 'Opening sign-in');

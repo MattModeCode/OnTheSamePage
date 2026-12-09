@@ -39,7 +39,7 @@ function isSignedIn(site, url) {
 // unrecognised error never turns into a second submission.
 const MICROSOFT_REJECT_MS = 15 * 1000;
 // The way out of a block the app inferred, rather than read from the site: the password may be fine.
-const PAUSED = 'Automatic sign-in is paused. Save your password again in Settings (even if unchanged) to resume, or press Sign in to sign in yourself.';
+const PAUSED = 'Automatic sign-in is paused. Choose Update password to resume.';
 const MICROSOFT_REJECTED = `Microsoft did not accept the password, or the page changed. ${PAUSED}`;
 const LONCAPA_REJECTED = `LON-CAPA did not accept the username or password, or the page changed. ${PAUSED}`;
 
@@ -52,7 +52,7 @@ function microsoftStep(page, { email, password, passwordTried, triedFor = 0 }) {
   if (page.kmsi) return { type: 'click', selector: '#idSIButton9', label: 'stay-signed-in' };
   if (page.picker) return { type: 'pick-account', email };
   if (page.msPassword) {
-    if (!password) return { type: 'error', message: 'No saved password. Enter it in Settings, or sign in here by hand.' };
+    if (!password) return { type: 'error', missingPassword: true, message: 'No saved password. Enter it in Settings, or sign in here by hand.' };
     // One submission per attempt: a wrong password must never be retried automatically.
     if (passwordTried) return { type: 'wait' };
     return { type: 'fill', field: 'password', selector: 'input[name="passwd"]', submit: '#idSIButton9' };
@@ -62,9 +62,12 @@ function microsoftStep(page, { email, password, passwordTried, triedFor = 0 }) {
 }
 
 function microsoftChallenge(page, credentials) {
+  if (credentials.passwordTried && page.passwordError) {
+    return { type: 'error', field: 'password', message: page.passwordError };
+  }
   if (page.msPassword) {
     if (credentials.passwordTried && (page.error || credentials.triedFor > MICROSOFT_REJECT_MS)) {
-      return { type: 'error', field: 'password', message: page.error || MICROSOFT_REJECTED };
+      return { type: 'error', field: 'password', message: page.error || 'That password was not accepted. Try again.' };
     }
     if (credentials.passwordTried) return { type: 'wait' };
     return { type: 'prompt', field: 'password', selector: 'input[name="passwd"]', submit: '#idSIButton9' };
@@ -73,7 +76,7 @@ function microsoftChallenge(page, credentials) {
   if (page.options?.length) return { type: 'prompt', field: 'options' };
   if (page.codeKind) return { type: 'prompt', field: 'code' };
   if (page.approve || page.mfaNumber) return { type: 'prompt', field: 'approve' };
-  if (page.msEmail) return { ...microsoftStep({ msEmail: true }, credentials), type: 'prompt' };
+  if (page.msEmail && (!credentials.passwordTried || !page.error)) return { ...microsoftStep({ msEmail: true }, credentials), type: 'prompt' };
   if (page.error) return { type: 'error', field: credentials.passwordTried ? 'password' : '', message: page.error };
   if (page.picker) return credentials.email
     ? { type: 'pick-account', email: credentials.email, allowOther: true, host: MICROSOFT_HOST }
@@ -109,7 +112,7 @@ function loncapaStep(parsed, page, { interactive, password, passwordTried, tried
   if (page.lcError) return { type: 'error', ...(interactive && { field: 'loncapa' }), message: page.lcError };
   if (!page.lcLogin) return page.ready ? { type: 'done' } : { type: 'wait' };
   if (passwordTried) return triedFor > LONCAPA_REJECT_MS ? { type: 'error', message: LONCAPA_REJECTED, unclear: true, ...(interactive && { field: 'loncapa' }) } : { type: 'wait' };
-  if (!password) return { type: 'error', message: 'No saved LON-CAPA password. Enter it in Settings.' };
+  if (!password) return { type: 'error', missingPassword: true, message: 'No saved LON-CAPA password. Enter it in Settings.' };
   return { type: 'fill', field: 'loncapa' };
 }
 

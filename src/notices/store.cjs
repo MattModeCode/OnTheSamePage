@@ -109,7 +109,7 @@ function openNotices(file, { now = () => new Date(), deviceId = crypto.randomUUI
 
   function setStatus(id, status) {
     const notice = must(id);
-    if (notice.status === status) return notice;
+    if (notice.status === status || notice.status === 'dismissed') return notice;
     const stamp = stampNow('user');
     write({ ...notice, status, updatedAt: stamp.at, stamps: { ...notice.stamps, status: stamp } });
     return one(id);
@@ -136,6 +136,12 @@ function openNotices(file, { now = () => new Date(), deviceId = crypto.randomUUI
 
     markRead: (id) => setStatus(id, 'read'),
     dismiss: (id) => setStatus(id, 'dismissed'),
+    dismissAll() {
+      const stamp = stampNow('user');
+      return Number(db.prepare(`UPDATE notices SET status = 'dismissed', updated_at = ?,
+        stamps = json_set(CASE WHEN json_valid(stamps) THEN stamps ELSE '{}' END, '$.status', json(?))
+        WHERE status <> 'dismissed'`).run(stamp.at, JSON.stringify(stamp)).changes);
+    },
 
     // One notice per source item. Identical content writes nothing, so a repeat sync never changes the
     // replica. A changed post rewrites the content group only; the reader's status is left alone.

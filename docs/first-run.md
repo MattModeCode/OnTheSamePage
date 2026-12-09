@@ -1,6 +1,6 @@
 # First run
 
-A new install starts with a full-screen setup flow (`src/renderer/onboarding.js`) followed by an optional five-stop tour of the Board (`src/renderer/tour.js`).
+A new install starts with a full-screen setup flow (`src/renderer/onboarding.js`) followed by an optional four-stop tour of the Board (`src/renderer/tour.js`). The Activity screen is switched off for now.
 
 ## How first run works
 
@@ -43,7 +43,7 @@ In `src/storage.cjs`, `SettingsStore.load()` seeds `setupStep: 0` and `tourState
 ## Resume setup and Replay the tour
 
 - **Resume setup**: on the Board, `#board-setup` is shown whenever `setupStep < 6` or no course site (`avenue`, `childsmath`, `loncapa`) is enabled. While `setupStep < 6`, the button reads **Resume setup**; clicking it calls `window.onboarding.run()`, which opens at the step matching `setupStep` (`welcome` for `0`, `connect` for `1`, `prefs` for `2`–`5`).
-- **Replay the tour**: in **Settings > General > Product tour**, clicking **Replay the tour** calls `window.tour.replay()` (an alias for `start()`). It switches to the Board if another page is active and opens the five-stop coach-mark tour (Board header, a ticket, the **Add** button, **Activity**, and **Settings**) regardless of `tourState`, without modifying `tourState`. Dismissing the tour or the opt-in dialog also displays a completion popover with a **Replay** button.
+- **Replay the tour**: in **Settings > General > Product tour**, clicking **Replay the tour** calls `window.tour.replay()` (an alias for `start()`). It switches to the Board if another page is active and opens the four-stop coach-mark tour (Board header, a ticket, the **Add** button, and **Settings**) regardless of `tourState`, without modifying `tourState`. Dismissing the tour or the opt-in dialog also displays a completion popover with a **Replay** button.
 
 ## Reduced-motion behaviour
 

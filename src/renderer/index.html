@@ -42,12 +42,13 @@
     <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
   </svg>
+  <div class="window-bar"></div>
   <div class="app">
     <nav class="rail" aria-label="Main navigation">
       <a href="#board" class="rail-logo" aria-label="OnTheSamePage board"><svg><use href="#i-logo"/></svg></a>
       <div class="rail-nav">
         <button type="button" data-page="board" aria-current="page" aria-label="Board"><svg><use href="#i-board"/></svg><span>Board</span></button>
-        <button type="button" data-page="activity" aria-label="Activity"><svg><use href="#i-activity"/></svg><span>Activity</span></button>
+        <button type="button" data-page="activity" aria-label="Activity" hidden><svg><use href="#i-activity"/></svg><span>Activity</span></button>
         <button type="button" data-page="settings" aria-label="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
       </div>
     </nav>
@@ -95,7 +96,8 @@
 <div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
           <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count">0</span></h2><div id="list-later" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
 <div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
-          <section class="column" aria-labelledby="col-notices"><h2 id="col-notices">Notices <span id="count-notices" class="count">0</span></h2><div id="list-notices" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
+          <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count">0</span></h2>
+            <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
 <div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
         </div>
         <div id="done-view" class="done-view" hidden>
@@ -197,9 +199,10 @@
       <p class="note">Save your sign-in on this computer so it can reconnect during sync.</p>
       <div class="field-grid">
         <label for="credential-user" id="credential-user-label">Username</label><input id="credential-user" autocomplete="username" required maxlength="64">
-        <label for="credential-password">Password</label><input id="credential-password" type="password" autocomplete="current-password" required maxlength="256">
+        <label for="credential-password">Password</label><input id="credential-password" type="password" autocomplete="current-password" aria-describedby="credential-error" required maxlength="256">
       </div>
       <p id="credential-error" class="form-error" role="alert" hidden></p>
+      <p id="credential-progress" class="note" role="status"></p>
       <div class="row-actions">
         <button type="submit" id="credential-submit" class="ink-button">Connect</button>
         <button type="button" id="credential-provider" class="text-button">Open sign-in window</button>
