@@ -242,3 +242,10 @@ test('the course folder refuses network shares, .. segments, a drive root and th
   assert.equal(validateSettings({ courseRoot: '/Volumes/Data/Year 1' }, mac).courseRoot, '/Volumes/Data/Year 1');
   assert.equal(validateSettings({ courseRoot: 'D:\\School' }, win).courseRoot, 'D:\\School');
 });
+
+test('tourState: unseen is kept, anything else and the missing field read as done', () => {
+  assert.equal(validateSettings({ tourState: 'unseen' }).tourState, 'unseen');
+  assert.equal(validateSettings({ tourState: 'skipped' }).tourState, 'skipped');
+  assert.equal(validateSettings({}).tourState, 'done', 'an install from before the tour never sees the offer');
+  assert.equal(validateSettings({ tourState: 'bogus' }).tourState, 'done');
+});

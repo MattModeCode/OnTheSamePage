@@ -3,6 +3,7 @@
 const os = require('node:os');
 const nodePath = require('node:path');
 const MAX_NOTIFY_MINUTES = 7 * 24 * 60;
+const TOUR_STATES = ['unseen', 'done', 'skipped'];
 const THEMES = Object.freeze(['system', 'light', 'dark']);
 const SITES = Object.freeze(['avenue', 'echo', 'childsmath', 'loncapa']);
 // Minutes between background syncs, per site.
@@ -159,6 +160,8 @@ function validateSettings(input = {}, { platform = process.platform, home = os.h
     rememberPassword: input.rememberPassword !== false,
     notifications: validateNotifications(input.notifications, defaults.notifications),
     launchAtLogin: input.launchAtLogin !== false,
+    // 'unseen' until the tour is offered; an existing install that never had the field is treated as done.
+    tourState: TOUR_STATES.includes(input.tourState) ? input.tourState : 'done',
     theme,
     intervals, enabled,
     link: validateLink(input.link),
