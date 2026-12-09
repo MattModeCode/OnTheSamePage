@@ -354,7 +354,7 @@
     root.classList.add('onb--leave');
     await wait(LEAVE_MS);
     teardown();
-    window.tour.offer().catch(() => {});
+    window.tour.offer();
   }
 
   function teardown() {
