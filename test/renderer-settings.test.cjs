@@ -14,6 +14,7 @@ function renderer(api, settings) {
   const rendered = [];
   const context = {
     api, state, rendered,
+    loading: { during: (_region, work) => work() },
     $: (id) => {
       if (!fields.has(id)) fields.set(id, { dataset: {} });
       return fields.get(id);

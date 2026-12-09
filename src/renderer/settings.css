@@ -29,8 +29,8 @@
 
 .settings-page .group .row { min-height: 52px; }
 
-.settings-page .group > .note,
-.settings-page .group > .row-actions { margin-top: 6px; }
+.settings-load-content > .note,
+.settings-load-content > .row-actions { margin-top: 6px; }
 
 .settings-page .connector-groups { gap: 14px; }
 
@@ -79,3 +79,20 @@ body > svg[width="0"][height="0"] { position: absolute; width: 0; height: 0; }
   .settings-page .settings-reminder .row-name { flex-basis: 100%; }
   .settings-page .settings-reminder .switch { margin-inline-start: auto; }
 }
+
+
+.settings-load-group { position: relative; }
+.settings-load-content[inert] { visibility: hidden; }
+.settings-placeholder-rows { position: absolute; inset: 36px 18px auto; }
+.settings-switch-skeleton { width: 44px; height: 26px; border-radius: 999px; }
+.settings-reminder-skeleton { width: 136px; height: 30px; }
+.settings-save-skeleton { display: inline-block; width: 40px; height: 12px; }
+
+@media (max-width: 520px) {
+  .settings-placeholder-rows { inset-inline: 12px; }
+}
+
+.connection-row .note { position: relative; }
+.connection-row .note.is-loading .connector-status-text { opacity: 0; }
+.connector-status-text { display: inline-block; }
+.connector-sync-skeleton { position: absolute; inset: 3px auto 3px 0; width: min(80px, 100%); }

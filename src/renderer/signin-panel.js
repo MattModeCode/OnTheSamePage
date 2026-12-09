@@ -11,6 +11,14 @@
   };
   const stayBody = 'Do this to reduce the number of times you are asked to sign in.';
 
+  function placeholder() {
+    const { el } = window.tickets;
+    const form = el('div', 'signin-placeholder');
+    form.append(el('span', 'skeleton signin-placeholder-label'), el('span', 'skeleton signin-placeholder-field'),
+      el('span', 'skeleton signin-placeholder-button'));
+    return form;
+  }
+
   function mount(container, { site, onDone = () => {}, onCancel = () => {} }) {
     const { el, icon } = window.tickets;
     const api = window.ots;
@@ -20,9 +28,8 @@
     let disposed = false;
     let finished = false;
     let screen;
-    let exitTimer;
+    let opening = 0;
     let latest = 0;
-    let queued;
     let retryEmail = '';
     let retryUsername = '';
     const early = [];
@@ -95,7 +102,8 @@
       if (disposed) return;
       disposed = true;
       unsubscribe();
-      clearTimeout(exitTimer);
+      window.loading.cancel(root);
+      if (screen) window.loading.cancel(screen);
       clearInputs();
       root.remove();
       if (cancelAttempt && attempt && !finished) void api.signInCancel(site, attempt).catch(() => {});
@@ -122,7 +130,7 @@
       const failedLoncapa = step === 'failed' && packet.field === 'loncapa';
       const failedCode = step === 'failed' && packet.field === 'code';
       const fieldStep = failedPassword ? 'password' : failedLoncapa ? 'loncapa' : failedCode ? 'code' : step;
-      const next = el('section', 'signin-screen screen-in');
+      const next = el('section', 'signin-screen');
       const heading = el('h1', 'signin-title', packet.title || titles[fieldStep]);
       heading.tabIndex = -1;
       const back = button(step === 'email' ? 'Back' : 'Cancel', 'text-button signin-back', cancel);
@@ -140,6 +148,7 @@
         const controls = [...next.querySelectorAll('form button, form input, .signin-action')];
         controls.forEach((control) => { control.disabled = true; });
         clearInputs();
+        const finish = window.loading.begin(next, { placeholder, label: 'Loading next sign-in step' });
         try {
           const sentAnswer = api.signInAnswer({ site, attempt, stepId: packet.stepId, ...answer });
           delete answer.password;
@@ -153,22 +162,19 @@
         } finally {
           for (const key of ['password', 'value']) delete answer[key];
         }
+        finish();
         sent = false;
         controls.forEach((control) => { control.disabled = false; });
       };
 
       const body = (copy) => el('p', 'signin-body', copy);
       if (fieldStep === 'approve') {
-        const dots = el('span', 'dots');
-        dots.setAttribute('role', 'status');
-        dots.setAttribute('aria-label', 'Waiting for approval');
-        dots.append(el('i'), el('i'), el('i'));
         const card = el('div', 'signin-approval');
         if (packet.number) card.append(el('span', 'signin-number', packet.number));
         const instructions = el('div', 'signin-approval-copy');
         instructions.append(el('span', '', packet.body || (packet.number
           ? 'Open your Authenticator app, and enter the number shown to sign in.'
-          : 'Open your Authenticator app and approve the request.')), dots);
+          : 'Open your Authenticator app and approve the request.')));
         card.append(instructions);
         next.append(card);
         if (packet.number) next.append(el('p', 'signin-note', 'No numbers in your app? Make sure to upgrade to the latest version.'));
@@ -266,9 +272,12 @@
       if (packet.error && ['approve', 'options', 'stay'].includes(step)) next.append(alert(packet.error));
       next.append(actionError);
       actionError.classList.add('signin-action-error');
+      const active = document.activeElement;
+      const keepFocus = root.contains(active) || active === document.body;
       root.replaceChildren(next);
       screen = next;
-      (retry || heading).focus();
+      window.loading.enter([next], 'screen-in');
+      if (keepFocus) (retry || heading).focus();
     }
 
     function receive(packet) {
@@ -276,24 +285,10 @@
       if (!attempt) { early.push(packet); return; }
       if (packet.attempt !== attempt || packet.stepId <= latest) return;
       latest = packet.stepId;
-      if (packet.step === 'failed') {
-        clearTimeout(exitTimer);
-        exitTimer = null;
-        clearInputs();
-        render(packet);
-        return;
-      }
-      if (!screen) { render(packet); return; }
-      queued = packet;
-      if (exitTimer) return;
+      window.loading.cancel(root);
+      if (screen) window.loading.cancel(screen);
       clearInputs();
-      screen.inert = true;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { render(queued); return; }
-      screen.classList.replace('screen-in', 'screen-out');
-      exitTimer = setTimeout(() => {
-        exitTimer = null;
-        render(queued);
-      }, 260);
+      render(packet);
     }
 
     root.addEventListener('keydown', (event) => {
@@ -304,26 +299,26 @@
       attempt = null;
       latest = 0;
       screen = null;
-      const loading = el('section', 'signin-screen screen-in');
+      const mine = ++opening;
+      const shell = el('section', 'signin-screen');
       const heading = el('h1', 'signin-title', 'Opening sign-in');
       heading.tabIndex = -1;
-      const dots = el('span', 'dots');
-      dots.setAttribute('role', 'status');
-      dots.setAttribute('aria-label', 'Waiting for the sign-in page');
-      dots.append(el('i'), el('i'), el('i'));
-      loading.append(button('Cancel', 'text-button signin-back', cancel), heading, dots);
-      root.replaceChildren(loading);
-      heading.focus();
+      shell.append(button('Cancel', 'text-button signin-back', cancel), heading);
+      root.replaceChildren(shell);
+      const finish = window.loading.begin(root, { placeholder, label: 'Loading sign-in' });
       api.signInOpen(site).then((result) => {
+        if (disposed || mine !== opening) { void api.signInCancel(site, result.attempt).catch(() => {}); return; }
         attempt = result.attempt;
-        if (disposed) { void api.signInCancel(site, attempt).catch(() => {}); return; }
         for (const packet of early.splice(0)) receive(packet);
-      }).catch(() => render({ step: 'failed', message: 'Could not open the sign-in page.', recoverable: true }));
+      }).catch(() => {
+        finish();
+        if (mine === opening) render({ step: 'failed', message: 'Could not open the sign-in page.', recoverable: true });
+      });
     }
     open();
 
     return Object.freeze({ destroy: () => close(true), cancel });
   }
 
-  window.signinPanel = Object.freeze({ mount });
+  window.signinPanel = Object.freeze({ mount, placeholder });
 })();

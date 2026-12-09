@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="add-menu.css">
   <link rel="stylesheet" href="onboarding.css">
   <script src="tickets.js" defer></script>
+  <script src="loading.js" defer></script>
   <script src="settings.js" defer></script>
   <script src="connector-catalog.js" defer></script>
   <script src="signin-panel.js" defer></script>
@@ -62,7 +63,7 @@
           <h1 id="board-title">Board</h1>
           <div class="head-tools">
             <select id="course-filter" class="quiet-select" aria-label="Course"></select>
-            <button type="button" id="done-toggle" class="chip-button" aria-pressed="false">Done <span id="count-done" class="count">0</span></button>
+            <button type="button" id="done-toggle" class="chip-button" aria-pressed="false">Done <span id="count-done" class="count"></span></button>
             <div class="add-wrap">
               <button type="button" id="add-menu-button" class="ink-button spring" aria-haspopup="menu" aria-expanded="false" aria-controls="add-menu" aria-label="Add a ticket"><svg><use href="#i-plus"/></svg>Add</button>
               <div id="add-menu" class="add-menu" role="menu" aria-label="Add a ticket" hidden>
@@ -85,20 +86,17 @@
           <input id="add-title" placeholder="Title" aria-label="Title" maxlength="200" autocomplete="off">
           <select id="add-course" aria-label="Course"></select>
           <input id="add-due" type="datetime-local" aria-label="Due date and time">
-          <button type="submit" class="ink-button">Add</button>
+          <button type="submit" id="add-submit" class="ink-button">Add</button>
           <button type="button" id="add-cancel" class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
         </form>
         <div id="notify-banner" class="banner review" role="region" aria-label="Notifications" hidden>
           <div class="review-row"><span class="banner-text">Get a notification before work is due?</span><button type="button" id="notify-yes" class="ink-button small">Turn on</button><button type="button" id="notify-no" class="text-button">Not now</button></div>
         </div>
         <div id="board" class="board">
-          <section class="column" aria-labelledby="col-week"><h2 id="col-week">Next 7 days <span id="count-week" class="count">0</span></h2><div id="list-week" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
-<div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
-          <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count">0</span></h2><div id="list-later" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
-<div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
-          <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count">0</span></h2>
-            <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack" aria-busy="true"><div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div>
-<div class="skeleton-ticket" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton-pills"><span class="skeleton"></span><span class="skeleton"></span></span></div></div></section>
+          <section class="column" aria-labelledby="col-week"><h2 id="col-week">Next 7 days <span id="count-week" class="count"></span></h2><div id="list-week" class="stack"></div></section>
+          <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count"></span></h2><div id="list-later" class="stack"></div></section>
+          <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count"></span></h2>
+            <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack"></div></section>
         </div>
         <div id="done-view" class="done-view" hidden>
           <section class="column wide" aria-labelledby="col-done"><h2 id="col-done">Done</h2><div id="list-done" class="stack grid"></div></section>
@@ -109,10 +107,7 @@
           <h1 id="activity-title">Activity</h1>
           <div class="row-actions"><span id="activity-last" class="row-value"></span><button type="button" class="chip-button" id="activity-sync">Sync now</button></div>
         </header>
-        <div id="activity-log" class="feed" aria-live="off" aria-busy="true"><div class="skeleton-feed" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></div>
-<div class="skeleton-feed" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></div>
-<div class="skeleton-feed" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></div>
-<div class="skeleton-feed" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></div></div>
+        <div id="activity-log" class="feed" aria-live="off"></div>
         <p id="activity-empty" class="empty" hidden>Nothing new yet</p>
       </section>
       <section class="page settings-page" data-view="settings" aria-labelledby="settings-title" hidden>
@@ -129,33 +124,36 @@
           </nav>
           <form id="settings-form" class="settings" novalidate>
             <section id="settings-connectors" data-settings-section="connectors" aria-label="Connectors">
-              <p id="connector-loading" class="visually-hidden" role="status"></p>
               <div id="connected-list" class="connector-groups"></div>
             </section>
-            <section class="group up" inert id="settings-notifications" data-settings-section="notifications" aria-labelledby="g-notifications" hidden>
+            <section class="group settings-load-group" id="settings-notifications" data-settings-section="notifications" aria-labelledby="g-notifications" hidden>
               <h2 id="g-notifications">Notifications</h2>
-              <div class="rows">
-                <label class="row"><span class="row-name">Notify me before work is due</span><span class="switch"><input id="notify-enabled" type="checkbox" aria-label="Notify me before work is due"><span></span></span></label>
-                <div class="row settings-reminder"><span class="row-name">First reminder</span><span class="minutes"><input id="notify-0-value" type="number" min="1" max="999" inputmode="numeric" aria-label="First reminder, how long before"><select id="notify-0-unit" class="quiet-select" aria-label="First reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-0-enabled" type="checkbox" aria-label="First reminder"><span></span></span></div>
-                <div class="row settings-reminder"><span class="row-name">Second reminder</span><span class="minutes"><input id="notify-1-value" type="number" min="1" max="999" inputmode="numeric" aria-label="Second reminder, how long before"><select id="notify-1-unit" class="quiet-select" aria-label="Second reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-1-enabled" type="checkbox" aria-label="Second reminder"><span></span></span></div>
-              </div>
-              <p class="note">Only work that is still open and not yet overdue. Finished work never notifies.</p>
-              <div class="row-actions">
-                <button type="button" id="notify-test" class="chip-button">Send a test</button>
-                <button type="button" id="notify-open-os" class="text-button">System notification settings</button>
+              <div class="settings-load-content" inert>
+                <div class="rows">
+                  <label class="row"><span class="row-name">Notify me before work is due</span><span class="switch"><input id="notify-enabled" type="checkbox" aria-label="Notify me before work is due"><span></span></span></label>
+                  <div class="row settings-reminder"><span class="row-name">First reminder</span><span class="minutes"><input id="notify-0-value" type="number" min="1" max="999" inputmode="numeric" aria-label="First reminder, how long before"><select id="notify-0-unit" class="quiet-select" aria-label="First reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-0-enabled" type="checkbox" aria-label="First reminder"><span></span></span></div>
+                  <div class="row settings-reminder"><span class="row-name">Second reminder</span><span class="minutes"><input id="notify-1-value" type="number" min="1" max="999" inputmode="numeric" aria-label="Second reminder, how long before"><select id="notify-1-unit" class="quiet-select" aria-label="Second reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-1-enabled" type="checkbox" aria-label="Second reminder"><span></span></span></div>
+                </div>
+                <p class="note">Only work that is still open and not yet overdue. Finished work never notifies.</p>
+                <div class="row-actions">
+                  <button type="button" id="notify-test" class="chip-button">Send a test</button>
+                  <button type="button" id="notify-open-os" class="text-button">System notification settings</button>
+                </div>
               </div>
             </section>
-            <section class="group up" inert id="settings-general" data-settings-section="general" aria-labelledby="g-general" hidden>
+            <section class="group settings-load-group" id="settings-general" data-settings-section="general" aria-labelledby="g-general" hidden>
               <h2 id="g-general">General</h2>
-              <div class="rows">
-                <label class="row"><span class="row-name">Open at login</span><span class="switch"><input id="launch-at-login" type="checkbox" aria-label="Open at login"><span></span></span></label>
-                <div class="row"><span class="row-name" id="settings-theme-label">Theme</span><div id="theme" class="settings-theme" role="group" aria-labelledby="settings-theme-label">
-                  <button type="button" class="chip-button" data-theme="system" aria-pressed="false">System</button>
-                  <button type="button" class="chip-button" data-theme="light" aria-pressed="false">Light</button>
-                  <button type="button" class="chip-button" data-theme="dark" aria-pressed="false">Dark</button>
-                </div></div>
-                <div class="row"><span class="row-name">Product tour</span><button type="button" id="settings-replay-tour" class="chip-button">Replay the tour</button></div>
-                <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
+              <div class="settings-load-content" inert>
+                <div class="rows">
+                  <label class="row"><span class="row-name">Open at login</span><span class="switch"><input id="launch-at-login" type="checkbox" aria-label="Open at login"><span></span></span></label>
+                  <div class="row"><span class="row-name" id="settings-theme-label">Theme</span><div id="theme" class="settings-theme" role="group" aria-labelledby="settings-theme-label">
+                    <button type="button" class="chip-button" data-theme="system" aria-pressed="false">System</button>
+                    <button type="button" class="chip-button" data-theme="light" aria-pressed="false">Light</button>
+                    <button type="button" class="chip-button" data-theme="dark" aria-pressed="false">Dark</button>
+                  </div></div>
+                  <div class="row"><span class="row-name">Product tour</span><button type="button" id="settings-replay-tour" class="chip-button">Replay the tour</button></div>
+                  <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
+                </div>
               </div>
             </section>
             <!-- Kept for later: the link to other computers is managed separately. -->
@@ -188,7 +186,7 @@
   <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-title">
     <div class="setup-inner">
       <h1 id="setup-title" tabindex="-1"></h1>
-      <div id="setup-content"></div>
+      <div id="setup-content" class="choice-content"></div>
       <p id="setup-error" class="form-error" role="alert" hidden></p>
       <div id="setup-actions" class="row-actions"></div>
     </div>
@@ -213,7 +211,7 @@
   <dialog id="cloud-dialog" class="setup-dialog" aria-labelledby="cloud-title">
     <div class="setup-inner">
       <h1 id="cloud-title" tabindex="-1"></h1>
-      <div id="cloud-content" class="setup-choices"></div>
+      <div id="cloud-content" class="setup-choices choice-content"></div>
       <p id="cloud-message" class="note" role="status"></p>
       <div id="cloud-actions" class="row-actions"></div>
     </div>
@@ -221,18 +219,15 @@
   <dialog id="import-dialog" class="setup-dialog" aria-labelledby="import-title">
     <form class="setup-inner" id="import-form" novalidate>
       <h1 id="import-title">Describe it</h1>
-      <div id="import-input" class="import-input">
-        <label for="import-text">Tasks, written however you like</label>
-        <textarea id="import-text" rows="8" maxlength="8000" placeholder="calc assignment friday&#10;physics lab report dec 12 5pm"></textarea>
-        <label for="import-provider">Read with</label>
-        <select id="import-provider"></select>
+      <div id="import-workspace">
+        <div id="import-input" class="import-input">
+          <label for="import-text">Tasks, written however you like</label>
+          <textarea id="import-text" rows="8" maxlength="8000" placeholder="calc assignment friday&#10;physics lab report dec 12 5pm"></textarea>
+          <label for="import-provider">Read with</label>
+          <div id="import-model"><select id="import-provider" disabled></select></div>
+        </div>
+        <ul id="import-preview" class="import-preview" aria-label="Tickets to add" hidden></ul>
       </div>
-      <div id="import-reading" class="import-reading" role="status" aria-label="Reading your tasks" hidden>
-        <span class="skeleton"></span>
-        <div class="skeleton-row"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-        <div class="skeleton-row"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-      </div>
-      <ul id="import-preview" class="import-preview" aria-label="Tickets to add" hidden></ul>
       <p id="import-message" class="note" role="status"></p>
       <div class="row-actions">
         <button type="submit" id="import-submit" class="ink-button">Make tickets</button>

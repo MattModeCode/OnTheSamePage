@@ -125,7 +125,7 @@ module.exports = async function smoke(window, app) {
         }
         click(welcome, 'Get started');
         const connect = await step('Connect your courses');
-        await until('connector rows to replace the skeleton', () => button(connect, 'Continue'));
+        expect(button(connect, 'Continue') && !connect.querySelector('.skeleton'), 'Cached connector rows should be ready on entry');
         const groups = [...connect.querySelectorAll('.onb-group')];
         const titles = groups.map((group) => group.querySelector('h2').textContent);
         expect(titles.join(',') === 'Course sites,Calendars,Chat', 'Unexpected connector groups: ' + titles.join(','));
@@ -189,6 +189,7 @@ module.exports = async function smoke(window, app) {
       window.tour.replay();
       const coach = document.querySelector('.tour-coach[open]');
       const top = coach?.getBoundingClientRect().top;
+      const entrance = coach?.querySelector('.tour-popover.up') !== null;
       const steps = [];
       for (let i = 0; coach?.open && i < 5; i += 1) {
         const count = coach.querySelector('.tour-step-count').textContent;
@@ -196,31 +197,35 @@ module.exports = async function smoke(window, app) {
         coach.querySelector('.tour-primary').click();
         if (count.startsWith('Step 4') && count.endsWith(' of 4')) break;
       }
-      document.querySelector('.tour-completion:popover-open')?.hidePopover();
-      return { fallback, direct, top, steps };
+      const completion = document.querySelector('.tour-completion.up:popover-open');
+      completion?.hidePopover();
+      return { fallback, direct, top, steps, entrance, completion: !!completion };
     })()`);
-    if (!chrome.fallback || !chrome.direct || chrome.top !== 30 || chrome.steps.join() !== 'Step 1 of 4,Step 2 of 4,Step 3 of 4,Step 4 of 4') {
+    if (!chrome.fallback || !chrome.direct || !chrome.entrance || !chrome.completion || chrome.top !== 30 || chrome.steps.join() !== 'Step 1 of 4,Step 2 of 4,Step 3 of 4,Step 4 of 4') {
       failures.push(`Activity fallback or tour: ${JSON.stringify(chrome)}`);
     }
 
-    const entry = await run('Board entry animation', `(async () => {
+    const entry = await run('Board and Settings entry animation', `(async () => {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       showPage('settings');
+      const settingsEntry = !!document.querySelector('[data-view="settings"].screen-in');
       const board = document.querySelector('[data-page="board"]');
       board.focus();
       board.click();
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const skeleton = !!document.querySelector('.board-entry-skeleton');
-      await new Promise((resolve) => setTimeout(resolve, 140));
-      const reveal = !!document.querySelector('.board-entry-up');
-      await new Promise((resolve) => setTimeout(resolve, 320));
+      const page = document.querySelector('[data-view="board"]');
+      const boardEntry = page.classList.contains('screen-in');
+      const skeleton = !!page.querySelector('.skeleton');
+      const reveal = !!page.querySelector('.board-entry-up');
+      await new Promise((resolve) => setTimeout(resolve, 700));
       renderBoard();
       renderNotices();
       showPage('board');
-      const replayed = !!document.querySelector('.board-entry-skeleton, .board-entry-up');
-      return { reduced, skeleton, reveal, replayed, focus: document.activeElement === board };
+      const replayed = page.classList.contains('screen-in') || !!page.querySelector('.board-entry-up');
+      return { reduced, settingsEntry, boardEntry, skeleton, reveal, replayed, focus: document.activeElement === board };
     })()`);
-    if (entry.skeleton === entry.reduced || entry.reveal === entry.reduced || entry.replayed || !entry.focus) {
-      failures.push(`Board entry animation: ${JSON.stringify(entry)}`);
+    if (entry.settingsEntry === entry.reduced || entry.boardEntry === entry.reduced
+      || entry.reveal === entry.reduced || entry.skeleton || entry.replayed || !entry.focus) {
+      failures.push(`Board and Settings entry animation: ${JSON.stringify(entry)}`);
     }
 
     const recovery = await run('paused sign-in actions', `(() => {
@@ -253,7 +258,7 @@ module.exports = async function smoke(window, app) {
       let opens = 0;
       const mockWindow = {
         tickets: window.tickets,
-        matchMedia: window.matchMedia.bind(window),
+        loading: window.loading,
         ots: {
           signInOpen: async () => ({ attempt: String(++opens) }),
           signInCancel: async () => {},
@@ -267,7 +272,9 @@ module.exports = async function smoke(window, app) {
       try {
         const email = 'demo@example.invalid';
         const send = (step, stepId, extra) => receive({ site: 'avenue', attempt: String(opens), step, stepId, ...extra });
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        const waiting = !!container.querySelector('.signin-panel[aria-busy="true"] .signin-placeholder');
+        container.querySelector('.signin-back').focus();
         send('password', 1, { email });
         send('failed', 2, { email, field: 'password', error: 'This password was refused.', recoverable: true });
         const failedField = container.querySelector('.signin-fields.shake input[aria-invalid="true"]');
@@ -276,10 +283,10 @@ module.exports = async function smoke(window, app) {
         tryAgain?.click();
         await Promise.resolve();
         send('email', 1);
-        return { feedback, retained: opens === 2 && container.querySelector('input')?.value === email };
+        return { waiting, feedback, retained: opens === 2 && container.querySelector('input')?.value === email };
       } finally { panel.destroy(); container.remove(); }
     })()`);
-    if (!retry.feedback || !retry.retained) failures.push(`interactive password rejection: ${JSON.stringify(retry)}`);
+    if (!retry.waiting || !retry.feedback || !retry.retained) failures.push(`interactive password rejection: ${JSON.stringify(retry)}`);
 
     const courseChooser = await run('course chooser', `(() => {
       showCourses();

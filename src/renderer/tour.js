@@ -240,7 +240,7 @@
     const { dialog, signal, end } = modal('tour-coach', 'tour-step-title');
     const spotlight = el('div', 'tour-spotlight');
     spotlight.setAttribute('aria-hidden', 'true');
-    const popover = el('div', 'tour-popover');
+    const popover = el('div', 'tour-popover up');
     const count = el('span', 'tour-step-count');
     const skip = button('text-button tour-text', 'Skip');
     skip.setAttribute('aria-label', 'Skip tour. Escape also closes it.');
