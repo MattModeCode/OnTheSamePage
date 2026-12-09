@@ -50,20 +50,26 @@ const SAMPLE_LINK = JSON.stringify({
 
 module.exports = async function smoke(window, app) {
   const failures = [];
-  const run = (code) => window.webContents.executeJavaScript(code, true);
+  const run = async (label, code) => {
+    try {
+      return await window.webContents.executeJavaScript(code, true);
+    } catch (error) {
+      throw new Error(label + ': ' + error.message, { cause: error });
+    }
+  };
   try {
-    await run(`new Promise((resolve) => { const check = () => document.body.dataset.ready ? resolve() : setTimeout(check, 50); check(); })`);
-    await run(`window.ots.initial().then(({ settings }) => window.ots.save({ ...settings, theme: 'light' }))`);
+    await run('renderer startup', `new Promise((resolve) => { const check = () => document.body.dataset.ready ? resolve() : setTimeout(check, 50); check(); })`);
+    await run('save light theme', `window.ots.initial().then(({ settings }) => window.ots.save({ ...settings, theme: 'light' }))`);
     await new Promise((resolve) => setTimeout(resolve, 200));
-    if (await run(`matchMedia('(prefers-color-scheme: dark)').matches`)) failures.push('light theme was not applied');
+    if (await run('light theme', `matchMedia('(prefers-color-scheme: dark)').matches`)) failures.push('light theme was not applied');
     // The real status arrives over IPC; the sample states replace it so every banner row is drawn.
-    const status = await run(`window.ots.status().then((value) => value.sites.map((site) => site.id).join(','), (error) => error.message)`);
+    const status = await run('site status', `window.ots.status().then((value) => value.sites.map((site) => site.id).join(','), (error) => error.message)`);
     if (status !== 'avenue,childsmath,loncapa') failures.push(`app:status lists ${status}`);
-    await run(`renderStatus(${SAMPLE_SITES})`);
-    const banner = await run(`({ shown: !document.getElementById('signin-banner').hidden, rows: document.querySelectorAll('#signin-banner .review-row').length, dots: document.querySelectorAll('.source-dots').length, number: document.getElementById('signin-banner').textContent.includes('42') })`);
+    await run('render sample sign-ins', `renderStatus(${SAMPLE_SITES})`);
+    const banner = await run('sign-in banner', `({ shown: !document.getElementById('signin-banner').hidden, rows: document.querySelectorAll('#signin-banner .review-row').length, dots: document.querySelectorAll('.source-dots').length, number: document.getElementById('signin-banner').textContent.includes('42') })`);
     if (!banner.shown || banner.rows !== 3 || banner.dots !== 0 || !banner.number) failures.push(`sign-in banner: ${JSON.stringify(banner)}`);
     // Link: the section is there, the window never holds a token, and checks without one stay off the network.
-    const link = await run(`(async () => {
+    const link = await run('Link settings', `(async () => {
       const ids = ['link-enabled', 'link-repo', 'link-name', 'link-token', 'link-token-save', 'link-token-remove', 'link-check', 'link-check-result', 'link-peers'];
       const missing = ids.filter((id) => !document.getElementById(id));
       const initial = await window.ots.initial();
@@ -76,55 +82,112 @@ module.exports = async function smoke(window, app) {
     if (link.check !== 'no-token') failures.push(`check link without a token: ${link.check}`);
     if (!/GitHub token/.test(link.refused)) failures.push(`bad token: ${link.refused}`);
     if (link.tokenType !== 'password') failures.push(`token field is ${link.tokenType}`);
-    await run(`renderLink(${SAMPLE_LINK}); document.getElementById('link-repo').value = 'a-rather-long-owner-name/an-equally-long-repository-name-for-sync'; showCheck('GitHub did not accept the token.', true)`);
-    const relay = await run(`({ rows: document.querySelectorAll('#signin-banner .review-row').length, text: document.getElementById('signin-banner').textContent, peers: document.getElementById('link-peers').textContent })`);
+    await run('render sample Link relay', `renderLink(${SAMPLE_LINK}); document.getElementById('link-repo').value = 'a-rather-long-owner-name/an-equally-long-repository-name-for-sync'; showCheck('GitHub did not accept the token.', true)`);
+    const relay = await run('Link relay', `({ rows: document.querySelectorAll('#signin-banner .review-row').length, text: document.getElementById('signin-banner').textContent, peers: document.getElementById('link-peers').textContent })`);
     if (relay.rows !== 5 || !relay.text.includes('Avenue: Approve sign-in on your phone: 42 (from Desk in the residence study room)') || !relay.peers.includes('Desk in the residence study room')) failures.push(`link relay: ${JSON.stringify(relay)}`);
-    const welcome = await run(`document.getElementById('setup-dialog').open && document.getElementById('setup-title').textContent`);
-    if (welcome !== 'Welcome to OnTheSamePage') failures.push(`first-run welcome: ${welcome}`);
-    const setupProviders = await run(`(() => {
-      const original = state.cloudConnectors;
-      showSetup(3);
-      const available = document.getElementById('setup-content').textContent;
-      const unavailable = original.filter(({ status }) => status === 'unavailable').map(({ name }) => name);
-      state.cloudConnectors = original.map((item) => ({ ...item, status: 'ready' }));
-      showSetup(3);
-      const calendar = document.getElementById('setup-content').textContent;
-      showSetup(4);
-      const school = document.getElementById('setup-content').textContent;
-      const finish = document.getElementById('setup-actions').textContent;
-      showSetup(0);
-      return { available, unavailable, calendar, school, finish };
-    })()`);
-    if (setupProviders.unavailable.some((name) => setupProviders.available.includes(name))) failures.push('Setup offered unavailable calendar connectors.');
-    if (!['Google Calendar', 'Outlook Calendar', 'Apple Calendar'].every((name) => setupProviders.calendar.includes(name))) failures.push('Missing first-run calendar choices.');
-    if (!['Microsoft Teams', 'Child’s Math', 'LON-CAPA'].every((name) => setupProviders.school.includes(name)) || setupProviders.finish !== 'Open board') failures.push('Missing first-run course apps or board action.');
-    const setupFlow = await run(`(async () => {
-      const expectStep = async (step) => {
-        for (let wait = 0; wait < 100; wait++) {
-          if (state.settings.setupStep === step) return;
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        throw new Error('Setup never reached step ' + step);
+    const onboarding = await run('onboarding flow', `(async () => {
+      const expect = (condition, message) => {
+        if (!condition) throw new Error(message);
       };
-      const button = (label) => [...document.querySelectorAll('#setup-actions button')].find(({ textContent }) => textContent === label);
-      button('Get started').click();
-      await expectStep(1);
-      document.getElementById('setup-dialog').close();
-      document.getElementById('board-connect').click();
-      const resumed = document.getElementById('setup-title').textContent;
-      button('Skip for now').click();
-      await expectStep(3);
-      button('Skip for now').click();
-      await expectStep(4);
-      button('Open board').click();
-      await expectStep(6);
-      return { resumed, saved: (await window.ots.initial()).settings.setupStep, closed: !document.getElementById('setup-dialog').open, page: state.page };
+      const until = async (description, check) => {
+        const deadline = performance.now() + 12000;
+        do {
+          const result = check();
+          if (result) return result;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        } while (performance.now() < deadline);
+        throw new Error('Timed out waiting for ' + description);
+      };
+      const button = (root, label) => [...root.querySelectorAll('button')].find((item) => item.textContent.trim() === label);
+      const click = (root, label) => {
+        const control = button(root, label);
+        expect(control && !control.disabled, 'Missing available button: ' + label);
+        control.click();
+      };
+      const step = (heading) => until(heading, () => {
+        const dialog = document.querySelector('.onb[role="dialog"]');
+        return dialog?.querySelector('h1')?.textContent === heading && dialog;
+      });
+      const waitForBoard = () => until('onboarding to close on the board', () =>
+        !document.querySelector('.onb, .app[inert]') && state.page === 'board');
+
+      const cloudConnectors = state.cloudConnectors;
+      try {
+        const { settings } = await window.ots.initial();
+        expect(settings.setupStep === 0 && settings.tourState === 'unseen', 'Expected a fresh onboarding profile');
+        const welcome = await step('One board for every deadline.');
+        expect(button(welcome, 'Skip setup'), 'Missing Skip setup on the welcome screen');
+
+        // Teams can be unavailable in CI. Render its Add row without configuring OAuth.
+        if (!cloudConnectors.some(({ id, status }) => id === 'teams' && status !== 'unavailable')) {
+          state.cloudConnectors = [...cloudConnectors.filter(({ id }) => id !== 'teams'), { id: 'teams', status: 'ready' }];
+        }
+        click(welcome, 'Get started');
+        const connect = await step('Connect your courses');
+        await until('connector rows to replace the skeleton', () => button(connect, 'Continue'));
+        const groups = [...connect.querySelectorAll('.onb-group')];
+        const titles = groups.map((group) => group.querySelector('h2').textContent);
+        expect(titles.join(',') === 'Course sites,Calendars,Chat', 'Unexpected connector groups: ' + titles.join(','));
+        const courseNames = [...groups[0].querySelectorAll('.onb-row-name')].map((name) => name.textContent);
+        expect(courseNames.join(',') === 'Avenue,Child’s Math,LON-CAPA', 'Unexpected course sites: ' + courseNames.join(','));
+        for (const group of groups) {
+          for (const row of group.querySelectorAll('.onb-row')) {
+            expect(button(row, 'Add'), 'Missing Add for ' + row.querySelector('.onb-row-name').textContent);
+          }
+        }
+        click(connect, 'Skip for now');
+
+        const prefs = await step('Before you start');
+        for (const label of ['Notify me before work is due', 'Open at login']) {
+          expect(prefs.querySelector('input[type="checkbox"][aria-label="' + label + '"]'), 'Missing preference switch: ' + label);
+        }
+        const theme = prefs.querySelector('[role="group"][aria-label="Theme"]');
+        expect(theme && ['System', 'Light', 'Dark'].every((label) => button(theme, label)), 'Missing theme choices');
+        expect(button(prefs, 'Back'), 'Missing Back on the preferences screen');
+        click(prefs, 'Finish');
+        await waitForBoard();
+        expect((await window.ots.initial()).settings.setupStep === 6, 'Onboarding completion was not saved');
+
+        const offer = await until('tour offer', () => document.querySelector('dialog.tour-offer[open]'));
+        click(offer, 'Not now');
+        await until('tour dismissal to save', () => !offer.isConnected && state.settings.tourState === 'skipped');
+        expect((await window.ots.initial()).settings.tourState === 'skipped', 'Tour dismissal was not saved');
+        document.querySelector('.tour-completion:popover-open')?.hidePopover();
+
+        // The raw IPC save returns settings without updating the renderer.
+        state.settings = await window.ots.save({ setupStep: 1 });
+        renderSettings();
+        const resume = document.getElementById('board-connect');
+        expect(resume.textContent === 'Resume setup', 'Missing Resume setup on the board');
+        resume.click();
+        const resumed = await step('Connect your courses');
+        await until('resumed connector rows', () => button(resumed, 'Skip for now'));
+        click(resumed, 'Skip for now');
+        click(await step('Before you start'), 'Finish');
+        await waitForBoard();
+        expect((await window.ots.initial()).settings.setupStep === 6, 'Resumed onboarding completion was not saved');
+        expect(!document.querySelector('.tour-offer[open]'), 'Tour offer reopened after dismissal');
+        return null;
+      } catch (error) {
+        return error.message;
+      } finally {
+        state.cloudConnectors = cloudConnectors;
+      }
     })()`);
-    if (setupFlow.resumed !== 'Connect Brightspace' || setupFlow.saved !== 6 || !setupFlow.closed || setupFlow.page !== 'board') failures.push(`onboarding flow: ${JSON.stringify(setupFlow)}`);
+    if (onboarding) throw new Error('onboarding flow: ' + onboarding);
+
+    const courseChooser = await run('course chooser', `(() => {
+      showCourses();
+      const dialog = document.getElementById('setup-dialog');
+      const title = dialog.open && document.getElementById('setup-title').textContent;
+      dialog.close();
+      return title;
+    })()`);
+    if (courseChooser !== 'Choose your courses') failures.push(`course chooser: ${courseChooser}`);
     for (const [width, height] of SIZES) {
       window.setContentSize(width, height);
       for (const page of PAGES) {
-        const result = await run(`(async () => {
+        const result = await run(`${width}px ${page} layout`, `(async () => {
           location.hash = '${page}';
           await new Promise((resolve) => setTimeout(resolve, 120));
           const visible = [...document.querySelectorAll('[data-view]')].filter((section) => !section.hidden).map((section) => section.dataset.view);
@@ -145,15 +208,14 @@ module.exports = async function smoke(window, app) {
     for (const [width, height] of SIZES) {
       window.setContentSize(width, height);
       for (const section of SETTINGS_SECTIONS) {
-        const result = await run(`(async () => {
-          location.hash = 'settings';
-          showSection('${section}');
+        const result = await run(`${width}px settings/${section}`, `(async () => {
+          showPage('settings');
+          document.querySelector('.settings-nav [data-section="${section}"]').click();
           await new Promise((resolve) => setTimeout(resolve, 80));
-          const shown = [...document.querySelectorAll('.group[data-section]')].filter((group) => !group.hidden).map((group) => group.dataset.section);
+          const shown = [...document.querySelectorAll('[data-settings-section]:not([hidden])')].map((group) => group.dataset.settingsSection);
           return { shown, overflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
         })()`);
-        const expected = section;
-        if (result.shown.join(',') !== expected) failures.push(`${width}px settings/${section}: shows ${result.shown.join(',') || 'nothing'}`);
+        if (result.shown.length !== 1 || result.shown[0] !== section) failures.push(`${width}px settings/${section}: shows ${result.shown.join(',') || 'nothing'}`);
         if (result.overflow) failures.push(`${width}px settings/${section}: horizontal overflow`);
         if (process.env.OTS_CAPTURE) {
           const image = await window.webContents.capturePage();
@@ -162,7 +224,7 @@ module.exports = async function smoke(window, app) {
       }
     }
     // Notices link to their source and preserve the text in legacy notices.
-    const notice = await run(`(() => {
+    const notice = await run('notice links', `(() => {
       renderNotices([
         { id: 'n1', course: 'MATH 1ZA3', title: 'Midterm room change', summary: 'The room moved.', readFull: false, url: 'https://avenue.cllmcmaster.ca/d2l/le/news/1/2/view', status: 'unread', summaryBy: 'text' },
         { id: 'n2', course: 'PHYSICS 1D03', title: 'No link here', summary: 'Hello', readFull: true, url: null, status: 'read', priority: 'low', summaryBy: 'ai' },
@@ -172,7 +234,7 @@ module.exports = async function smoke(window, app) {
     })()`);
     if (notice.links !== 1 || notice.open !== 1 || !notice.legacyText || notice.marks) failures.push(`notice links: ${JSON.stringify(notice)}`);
     // Activity displays only student-facing events.
-    const feed = await run(`(() => {
+    const feed = await run('activity feed', `(() => {
       state.events = [];
       appendEvent({ id: 'a', time: Date.now(), message: 'Assignment 6 is due Thu.', kind: 'success', audience: 'user', category: 'new', course: 'PHYSICS 1D03' });
       appendEvent({ id: 'b', time: Date.now(), message: 'Avenue: 3 of 5 courses are in scope.', kind: 'info', audience: 'detail' });
@@ -184,42 +246,42 @@ module.exports = async function smoke(window, app) {
       return { first, heading: document.querySelector('.feed-day')?.textContent };
     })()`);
     if (feed.first !== 2 || feed.heading !== 'Today') failures.push(`activity feed: ${JSON.stringify(feed)}`);
-    const obsolete = await run(`['ai-features', 'ai-provider', 'downloads-avenue', 'course-root'].filter((id) => document.getElementById(id)).join(',')`);
+    const obsolete = await run('obsolete controls', `['ai-features', 'ai-provider', 'downloads-avenue', 'course-root'].filter((id) => document.getElementById(id)).join(',')`);
     if (obsolete) failures.push(`obsolete controls: ${obsolete}`);
     // The dark theme: the same pages, with the page really dark and every piece of text readable.
-    await run(`window.ots.save({ theme: 'dark' })`);
+    await run('save dark theme', `window.ots.save({ theme: 'dark' })`);
     window.setContentSize(1240, 900);
     await new Promise((resolve) => setTimeout(resolve, 300));
     // Saving pushes the real status again, so the samples go back on for the contrast audit.
-    await run(`renderStatus(${SAMPLE_SITES})`);
-    const darkPage = await run(`({ dark: matchMedia('(prefers-color-scheme: dark)').matches, background: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color })`);
+    await run('render dark sign-in samples', `renderStatus(${SAMPLE_SITES})`);
+    const darkPage = await run('dark theme', `({ dark: matchMedia('(prefers-color-scheme: dark)').matches, background: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color })`);
     if (!darkPage.dark) failures.push('dark theme: the page does not report a dark colour scheme');
     // Settings is audited section by section, since only one is on screen at a time.
     const darkViews = PAGES.flatMap((page) => (page === 'settings' ? SETTINGS_SECTIONS.map((section) => [page, section]) : [[page, null]]));
     for (const [page, section] of darkViews) {
-      await run(`location.hash = '${page}'`);
-      if (section) await run(`showSection('${section}')`);
+      await run(`navigate to dark ${page}`, `location.hash = '${page}'`);
+      if (section) await run(`show dark settings/${section}`, `showSection('${section}')`);
       await new Promise((resolve) => setTimeout(resolve, 200));
       const name = section ? `${page}/${section}` : page;
-      const weak = await run(CONTRAST_AUDIT);
+      const weak = await run(`dark ${name} contrast`, CONTRAST_AUDIT);
       if (weak.length) failures.push(`dark ${name}: low contrast: ${weak.join(' | ')}`);
       if (process.env.OTS_CAPTURE) {
         const image = await window.webContents.capturePage();
         require('node:fs').writeFileSync(require('node:path').join(process.env.OTS_CAPTURE, `${section || page}-1240-dark.png`), image.toPNG());
       }
     }
-    await run(`window.ots.save({ theme: 'system' })`);
+    await run('restore system theme', `window.ots.save({ theme: 'system' })`);
     // The site pages are gone: an old link to one lands on the board.
-    const fallback = await run(`(async () => { location.hash = 'avenue'; await new Promise((resolve) => setTimeout(resolve, 120)); return [...document.querySelectorAll('[data-view]')].filter((section) => !section.hidden).map((section) => section.dataset.view).join(','); })()`);
+    const fallback = await run('legacy site navigation', `(async () => { location.hash = 'avenue'; await new Promise((resolve) => setTimeout(resolve, 120)); return [...document.querySelectorAll('[data-view]')].filter((section) => !section.hidden).map((section) => section.dataset.view).join(','); })()`);
     if (fallback !== 'board') failures.push(`#avenue shows ${fallback}`);
     // An unknown site is refused by the main process.
-    const refused = await run(`window.ots.showSignIn('nowhere').then(() => 'accepted', (error) => error.message)`);
+    const refused = await run('unknown site sign-in', `window.ots.showSignIn('nowhere').then(() => 'accepted', (error) => error.message)`);
     if (refused !== 'Unknown site.') failures.push(`app:show-signin with a bad site: ${refused}`);
     // A real IPC round trip after the hash has changed.
-    const saved = await run(`window.ots.save({}).then(() => 'ok', (error) => error.message)`);
+    const saved = await run('save after navigation', `window.ots.save({}).then(() => 'ok', (error) => error.message)`);
     if (saved !== 'ok') failures.push(`save after navigation: ${saved}`);
     // Board round trip through the real IPC: add a card, see it in the right lane, finish it.
-    const board = await run(`(async () => {
+    const board = await run('board lanes', `(async () => {
       const soon = new Date(Date.now() + 2 * 86400000).toISOString();
       const later = new Date(Date.now() + 30 * 86400000).toISOString();
       await window.ots.addCard({ title: 'Smoke soon', dueAt: soon });
@@ -233,73 +295,134 @@ module.exports = async function smoke(window, app) {
     })()`);
     if (board.soon !== 'next7' || board.later !== 'later' || board.done !== 'done') failures.push(`board lanes: ${JSON.stringify(board)}`);
     if (!board.week.includes('Smoke soon')) failures.push('board: new card not rendered in Next 7 days');
-    // Paste tasks: the dialog opens, and adding the same list twice through the real IPC adds it once.
-    const pasted = await run(`(async () => {
-      document.getElementById('import-open').click();
-      const open = document.getElementById('import-dialog').open;
-      document.getElementById('import-close').click();
+    // Pasted tasks round trip: reject an invalid list, then add the same valid list twice through real IPC.
+    const pasted = await run('paste tasks IPC', `(async () => {
       const list = [{ title: 'Pasted task', course: '', kind: 'other', dueAt: null }];
       const rejected = await window.ots.addCards([...list, { title: 'Invalid task', course: {} }]).then(() => false, () => true);
       const results = await Promise.all([window.ots.addCards(list), window.ots.addCards(list)]);
       const added = results.reduce((sum, result) => sum + result.added, 0);
       const skipped = results.reduce((sum, result) => sum + result.skipped, 0);
-      return { open, closed: !document.getElementById('import-dialog').open, rejected, added, skipped };
+      return { rejected, added, skipped };
     })()`);
-    if (!pasted.open || !pasted.closed || !pasted.rejected || pasted.added !== 1 || pasted.skipped !== 1) failures.push(`paste tasks: ${JSON.stringify(pasted)}`);
-    // Exercise provider selection in a copy of the dialog with no real model calls.
+    if (!pasted.rejected || pasted.added !== 1 || pasted.skipped !== 1) failures.push(`paste tasks: ${JSON.stringify(pasted)}`);
+    // Use the real Add menu with a copy of the Describe it dialog and mocked provider discovery.
     const importScript = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'import.js'), 'utf8');
-    const selection = await run(`(async () => {
+    const selection = await run('Add menu and Describe it provider selection', `(async () => {
+      const add = document.getElementById('add-menu-button');
+      const menu = document.getElementById('add-menu');
+      const fill = menu.querySelector('[data-action="fill"]');
+      const describe = menu.querySelector('[data-action="describe"]');
+      const manual = document.getElementById('add-card');
+      const cancel = document.getElementById('add-cancel');
       const fixture = document.createElement('div');
-      fixture.append(document.getElementById('import-open').cloneNode(true), document.getElementById('import-dialog').cloneNode(true));
+      const dialog = document.getElementById('import-dialog').cloneNode(true);
+      fixture.append(dialog);
       document.body.append(fixture);
       const getElementById = (id) => fixture.querySelector('#' + id);
       const pending = [];
       const ots = { aiProviders: () => new Promise((resolve) => pending.push(resolve)) };
-      ((window, document, localStorage) => {
-        ${importScript}
-      })({ ots, tickets: window.tickets }, { getElementById }, { getItem: () => 'ollama:removed' });
-      const open = getElementById('import-open');
-      const select = getElementById('import-provider');
+      const originalImport = window.importTasks;
       try {
-        open.click();
+        const mockWindow = { ots, tickets: window.tickets };
+        ((window, document, localStorage) => {
+          ${importScript}
+        })(mockWindow, { getElementById }, { getItem: () => 'ollama:removed' });
+        window.importTasks = mockWindow.importTasks;
+
+        add.click();
+        const menuShown = !menu.hidden;
+        const labels = [...menu.querySelectorAll('.add-menu-title')].map(({ textContent }) => textContent);
+        fill.click();
+        const manualOpened = !manual.hidden && menu.hidden;
+        cancel.click();
+        const manualClosed = manual.hidden;
+
+        add.click();
+        describe.click();
+        const opened = dialog.open && menu.hidden;
         getElementById('import-close').click();
-        open.click();
+        const closed = !dialog.open;
+        if (!opened || !closed) return { menuShown, labels, manualOpened, manualClosed, opened, closed };
+        mockWindow.importTasks.open();
         const [old, current] = pending;
         current([{ id: 'claude', label: 'Claude' }]);
         await Promise.resolve();
+        const select = getElementById('import-provider');
         const cloudUnselected = select.value === '' && getElementById('import-submit').disabled;
         old([{ id: 'ollama:old', label: 'Ollama (local)' }]);
         await Promise.resolve();
-        return { cloudUnselected, staleIgnored: select.options.length === 2 && select.options[1].value === 'claude' };
-      } finally { fixture.remove(); }
+        const staleIgnored = select.options.length === 2 && select.options[1].value === 'claude';
+        return { menuShown, labels, manualOpened, manualClosed, opened, closed, cloudUnselected, staleIgnored };
+      } finally {
+        window.importTasks = originalImport;
+        dialog.close();
+        fixture.remove();
+      }
     })()`);
-    if (!selection.cloudUnselected || !selection.staleIgnored) failures.push(`paste tasks provider selection: ${JSON.stringify(selection)}`);
+    if (!selection.menuShown || selection.labels.join(',') !== 'Describe it,Fill it in' || !selection.manualOpened || !selection.manualClosed || !selection.opened || !selection.closed) failures.push(`Add menu and forms: ${JSON.stringify(selection)}`);
+    if (!selection.cloudUnselected || !selection.staleIgnored) failures.push(`Describe it provider selection: ${JSON.stringify(selection)}`);
     // The Mac hides the power preference.
-    const computer = await run(`(async () => {
-      const ids = ['keep-awake', 'connected-list', 'connector-catalogue'];
+    const computer = await run('computer settings rows', `(async () => {
+      const ids = ['keep-awake', 'connected-list', 'settings-connectors'];
       const missing = ids.filter((id) => !document.getElementById(id));
       const isMac = navigator.userAgent.includes('Mac');
-      const hidden = (id) => getComputedStyle(document.getElementById(id).closest('.row')).display === 'none';
-      return { missing, awakeHidden: hidden('keep-awake'), isMac };
+      const awake = document.getElementById('keep-awake')?.closest('.row');
+      return { missing, awakeHidden: awake && getComputedStyle(awake).display === 'none', isMac };
     })()`);
     if (computer.missing.length) failures.push(`settings rows missing ${computer.missing.join(',')}`);
     if (computer.awakeHidden !== computer.isMac) failures.push(`not-mac rows: ${JSON.stringify(computer)}`);
-    const catalogue = await run(`(() => {
-      showPage('settings');
-      showSection('connectors');
-      const add = document.getElementById('add-connector');
-      add.click();
-      const section = document.getElementById('connector-catalogue');
-      return {
-        shown: document.getElementById('catalogue-dialog').open,
-        headings: [...section.querySelectorAll('h3')].map(({ textContent }) => textContent),
-        names: section.textContent,
-        oldPanels: document.querySelectorAll('.group[data-section="accounts"], .group[data-section="sources"], #ai-model').length,
-      };
+    const expectedProviders = [
+      { id: 'avenue', name: 'Avenue', group: 'Course sites' },
+      { id: 'google', name: 'Google Calendar', group: 'Calendars' },
+      { id: 'outlook', name: 'Outlook Calendar', group: 'Calendars' },
+      { id: 'teams', name: 'Microsoft Teams', group: 'Chat' },
+    ];
+    const catalogue = await run('connector settings', `(async () => {
+      const cloudConnectors = state.cloudConnectors;
+      // Render the supported providers even when the build has no OAuth client IDs.
+      const ids = ${JSON.stringify(expectedProviders.map(({ id }) => id))};
+      const providers = ids.filter((id) => id !== 'avenue');
+      state.cloudConnectors = [
+        ...cloudConnectors.filter(({ id }) => !providers.includes(id)),
+        ...providers.map((id) => ({ id, status: 'ready', selection: [] })),
+      ];
+      try {
+        showPage('settings');
+        document.querySelector('.settings-nav [data-section="connectors"]').click();
+        const section = document.getElementById('settings-connectors');
+        const renderedRows = () => [...section.querySelectorAll('[data-connector]')];
+        const deadline = performance.now() + 3000;
+        let rows = renderedRows();
+        while (!ids.every((id) => rows.some((row) => row.dataset.connector === id)) && performance.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          rows = renderedRows();
+        }
+        const groups = [...section.querySelectorAll('.settings-connector-group')];
+        const offers = rows.map((row) => ({
+          id: row.dataset.connector,
+          // The label also contains a small status element after the name.
+          name: row.querySelector('.row-name')?.firstChild?.textContent.trim(),
+          group: row.closest('.settings-connector-group')?.querySelector('h2')?.textContent,
+          action: row.querySelector('button')?.getAttribute('aria-label'),
+        }));
+        return {
+          shown: !section.closest('[hidden]'),
+          headings: groups.map((group) => group.querySelector('h2').textContent),
+          names: offers.map(({ name }) => name),
+          offers,
+          oldPanels: document.querySelectorAll('[data-settings-section="accounts"], [data-settings-section="sources"], [data-section="accounts"], [data-section="sources"], #ai-model').length,
+        };
+      } finally {
+        state.cloudConnectors = cloudConnectors;
+        renderConnectors();
+      }
     })()`);
-    if (!catalogue.shown || catalogue.headings.join(',') !== 'Course apps,Calendars' || catalogue.oldPanels) failures.push(`connector settings: ${JSON.stringify(catalogue)}`);
-    for (const provider of ['D2L Brightspace (Avenue to Learn)', 'Microsoft Teams', 'Google Calendar', 'Outlook Calendar']) {
-      if (!catalogue.names.includes(provider)) failures.push(`missing provider in connector catalogue: ${provider}`);
+    if (!catalogue.shown || catalogue.headings.join(',') !== 'Course sites,Calendars,Chat' || catalogue.oldPanels) failures.push(`connector settings: ${JSON.stringify(catalogue)}`);
+    for (const { id, name, group } of expectedProviders) {
+      const offer = catalogue.offers.find((row) => row.id === id);
+      if (offer?.name !== name || offer.group !== group || offer.action !== `Add ${name}`) {
+        failures.push(`connector settings: expected Add ${name} in ${group}. Found ${JSON.stringify(offer ?? null)}, names ${JSON.stringify(catalogue.names)}`);
+      }
     }
 
   } catch (error) {
