@@ -451,7 +451,7 @@ function saveFields() {
 
 function bindSettings() {
   $('board-connect').addEventListener('click', () => {
-    if (state.settings.setupStep < 6) { showSetup(Math.min(state.settings.setupStep, 4)); return; }
+    if (state.settings.setupStep < 6) { window.onboarding.run(); return; }
     showPage('settings');
     showSection('connectors');
     showCatalogue();
@@ -530,7 +530,7 @@ async function start() {
   showSection(remembered('ots.settingsSection', 'connectors'));
   showPage(location.hash.slice(1) || 'board');
   document.body.dataset.ready = 'true';
-  if (state.settings.setupStep < 6) showSetup(Math.min(state.settings.setupStep, 4));
+  if (state.settings.setupStep < 6) window.onboarding.run();
 }
 
 const SCHOOL_CONNECTORS = [
