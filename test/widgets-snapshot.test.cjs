@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { buildWidget, teamIdOf } = require('../scripts/build-widget.cjs');
 const { buildSnapshot, publishSnapshot, readGroupId, MAX_CARDS } = require('../src/widgets/snapshot.cjs');
 
@@ -30,7 +31,7 @@ test('caps the list and writes only the fields the widget draws', () => {
 test('hands the helper the group id and the snapshot on stdin', async () => {
   let written = '';
   const run = (file, args, _options, done) => {
-    assert.equal(file, '/res/widget-writer');
+    assert.equal(file, path.join('/res', 'widget-writer'));
     assert.deepEqual(args, ['ABCDE12345.g']);
     queueMicrotask(() => done(null, '', ''));
     return { stdin: { on: () => {}, end: (text) => { written = text; } } };
