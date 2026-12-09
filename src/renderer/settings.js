@@ -524,7 +524,7 @@ function cloudRow(item, after = () => {}, listed = false) {
       after();
     });
   }, { id: listed ? item.id : undefined, alert: item.requiresSignIn });
-  if (listed) row.dataset.view = JSON.stringify(item);
+  if (listed) row.dataset.item = JSON.stringify(item);
   return row;
 }
 
@@ -617,7 +617,7 @@ function renderConnectors() {
     // Keep group entrances for section changes, and keep unchanged controls in place during background syncs.
     nextRows.forEach((row, index) => {
       const current = currentRows[index];
-      if (current.textContent !== row.textContent || current.dataset.view !== row.dataset.view) current.replaceWith(row);
+      if (current.textContent !== row.textContent || current.dataset.item !== row.dataset.item) current.replaceWith(row);
     });
   } else {
     host.replaceChildren(...sections);
