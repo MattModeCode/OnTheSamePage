@@ -13,7 +13,7 @@
   const LOADING_MS = 700;
   const GROW_MS = 1000;
   const LEAVE_MS = 350;
-  const WIN = { width: 1000, height: 640 };
+  const WIN_HEIGHT = 640;
   const SCHOOL = ['avenue', 'childsmath', 'loncapa'];
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, reduced() ? Math.min(ms, 30) : ms));
@@ -117,13 +117,15 @@
     win = next;
   }
 
-  // The window's resting top and the scale that makes it cover the whole screen, from the actual screen size.
+  // Scale the mock uniformly and reflow it to the viewport's width for the final frame.
   function place() {
     if (!root) return;
     const { innerWidth: vw, innerHeight: vh } = window;
-    root.style.setProperty('--win-top', `${Math.round((vh - 32) / 2 - WIN.height / 2)}px`);
-    root.style.setProperty('--win-top-fill', `${Math.round(vh / 2 - WIN.height / 2)}px`);
-    root.style.setProperty('--fill', String(Math.max(vw / WIN.width, vh / WIN.height)));
+    const fill = vh / WIN_HEIGHT;
+    root.style.setProperty('--win-top', `${Math.round((vh - 32 - WIN_HEIGHT) / 2)}px`);
+    root.style.setProperty('--win-top-fill', `${(vh - WIN_HEIGHT) / 2}px`);
+    root.style.setProperty('--win-width-fill', `${Math.ceil(vw / fill)}px`);
+    root.style.setProperty('--fill', String(fill));
   }
 
   // ---- steps ----
@@ -156,6 +158,7 @@
       const content = build();
       content.classList.add('screen-in');
       stage.replaceChildren(content);
+      stage.scrollTop = 0;
       content.querySelector('h1')?.focus({ preventScroll: true });
     } finally { busy = false; }
   }
@@ -250,8 +253,8 @@
     col.append(heading('Connect your courses'), skeleton);
     connectList = null;
     setLoading(true);
-    (async () => {
-      await Promise.all([wait(LOADING_MS), api.status().catch(() => null)]);
+    // The initial load and cloud subscription already supply the connector data.
+    void wait(LOADING_MS).then(() => {
       if (current !== 'connect' || !root) return;
       connectList = list;
       paintConnect();
@@ -261,7 +264,7 @@
       setLoading(false);
       // Dialogs and background syncs change what is connected; keep the rows true.
       stopCloud = api.onCloud((connectors) => { state.cloudConnectors = connectors; paintConnect(); });
-    })();
+    });
     return col;
   }
 
@@ -336,18 +339,25 @@
   const BUILDERS = { welcome, connect, prefs };
 
   async function go(name) {
+    if (busy) return;
     await show(name, BUILDERS[name]);
     if (root) await saveStep(name).catch((error) => toast(error.message, 'error'));
   }
 
   // ---- the end: the window grows to fill the screen, then the real board takes its place ----
   async function finish() {
-    if (busy || current === 'grow') return;
-    try { await applySettings({ setupStep: DONE }); } catch (error) { toast(error.message, 'error'); return; }
+    if (busy) return;
+    busy = true;
+    try { await applySettings({ setupStep: DONE }); }
+    catch (error) {
+      busy = false;
+      toast(error.message, 'error');
+      return;
+    }
     stopCloud();
     stopCloud = () => {};
+    stage.inert = true;
     stage.classList.add('screen-out');
-    setLoading(false);
     setCurrent('grow');
     await wait(GROW_MS + 100);
     showPage('board');
@@ -364,6 +374,7 @@
     document.querySelector('.app')?.removeAttribute('inert');
     root?.remove();
     root = null; stage = null; segs = null; win = null; connectList = null;
+    busy = false;
     const resolve = running?.resolve;
     running = null;
     resolve?.();
