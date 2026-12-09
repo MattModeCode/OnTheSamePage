@@ -443,7 +443,7 @@ function followedCourses(id) {
 function manageSchool(id, name, after = () => {}, waiting = false) {
   const options = [connectionRow('Followed courses', followedCourses(id), 'Choose', () => {
     $('manage-dialog').close();
-    if (id === 'avenue') showSetup(2, true);
+    if (id === 'avenue') showCourses();
     else showSchoolScopes(id, name, after);
   })];
   if (waiting) options.unshift(connectionRow('Approve on your phone', '', 'Show sign-in', () => api.showSignIn(id)));
@@ -467,7 +467,7 @@ function connectorRow(id, name, after = () => {}, listed = false) {
     if (!active) {
       if (!(await connectConnector(id))) return;
       after();
-      if (id === 'avenue') showSetup(2, true);
+      if (id === 'avenue') showCourses();
       return;
     }
     manageSchool(id, name, after);

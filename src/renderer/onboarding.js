@@ -3,7 +3,7 @@
 // Onboarding: the full-screen first run. Intro loader, welcome, connect, preferences, then the app window on the
 // right grows to fill the screen and becomes the board. Contract: docs/revamp-contracts.md.
 // Relies on renderer.js globals (state, api, applySettings, connectConnector, availableCloud, cloudConnected,
-// hasMacCalendar, showSetup, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
+// hasMacCalendar, showCourses, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
 (() => {
   const STEP_ORDER = ['welcome', 'connect', 'prefs'];
   const DONE = 6;
@@ -278,7 +278,7 @@
         onDone: async () => {
           try { await connectConnector(id, { reconnect: true }); } catch (error) { toast(error.message, 'error'); }
           await go('connect');
-          if (id === 'avenue' && connectedSchool('avenue')) showSetup(2, true);
+          if (id === 'avenue' && connectedSchool('avenue')) showCourses();
         },
         onCancel: () => go('connect'),
       });
@@ -359,6 +359,9 @@
 
   function teardown() {
     window.removeEventListener('resize', place);
+    stopCloud();
+    stopCloud = () => {};
+    document.querySelector('.app')?.removeAttribute('inert');
     root?.remove();
     root = null; stage = null; segs = null; win = null; connectList = null;
     const resolve = running?.resolve;
@@ -409,6 +412,8 @@
     panel.append(win);
     root.append(left, panel);
     document.body.append(root);
+    // The app behind is out of the tab order and out of reach of shortcuts until the board is shown.
+    document.querySelector('.app')?.setAttribute('inert', '');
     place();
     window.addEventListener('resize', place);
     sequence().catch((error) => { toast(error.message, 'error'); teardown(); });

@@ -351,109 +351,62 @@ async function start() {
 
 let setupView = 0;
 
-function showSetup(step, standalone = false) {
+// The course chooser for Avenue, opened from onboarding, Settings and the connector rows.
+function showCourses() {
   setupView += 1;
   const view = setupView;
   const dialog = $('setup-dialog');
   const content = $('setup-content');
   const actions = $('setup-actions');
   const error = $('setup-error');
-  if (step === 6) { dialog.close(); showPage('board'); return; }
   if (!dialog.open) dialog.showModal();
-  $('setup-title').textContent = ['Welcome to OnTheSamePage', 'Connect Brightspace', 'Choose your courses', 'Connect a calendar', 'Other course apps'][step];
+  $('setup-title').textContent = 'Choose your courses';
   $('setup-title').focus();
   content.replaceChildren();
   actions.replaceChildren();
   error.hidden = true;
-  const back = $('setup-back');
-  back.hidden = standalone || step === 0;
-  const move = async (next) => {
-    await applySettings({ setupStep: next });
-    showSetup(next);
-  };
-  back.onclick = () => report(move(step === 3 && !state.settings.enabled.avenue ? 1 : step - 1));
-  function action(name, task, style = 'ink-button', target = actions) {
-    const button = textButton(name, style, async () => {
+  const save = textButton('Cancel', 'text-button', () => dialog.close());
+  actions.append(save);
+  content.append(el('p', 'note', 'Checking your enrolments…'));
+  api.avenueCourses().then((courses) => {
+    if (view !== setupView || !dialog.open) return;
+    const list = el('div', 'setup-choices');
+    content.replaceChildren(list);
+    const active = courses.filter((course) => course.isActive);
+    if (!active.length) content.append(el('p', 'note', 'No active courses found.'));
+    const selected = new Set(state.settings.avenueCourses ?? []);
+    const follow = textButton('Save courses', 'ink-button', async () => {
       const buttons = [...dialog.querySelectorAll('button:not(:disabled)')];
       for (const item of buttons) item.disabled = true;
       error.hidden = true;
-      try { await task(); }
-      catch (failure) { error.textContent = failure.message; error.hidden = false; }
+      try {
+        await applySettings({ avenueCourses: [...selected] });
+        if (selected.size) await api.syncNow('avenue');
+        dialog.close();
+      } catch (failure) { error.textContent = failure.message; error.hidden = false; }
       finally { for (const item of buttons) item.disabled = false; }
     });
-    target.append(button);
-    return button;
-  }
-  async function connect(id) {
-    return connectConnector(id);
-  }
-  if (step === 0) {
-    const mark = icon('logo');
-    mark.classList.add('setup-logo');
-    mark.setAttribute('aria-hidden', 'true');
-    content.append(mark, el('p', 'note', 'Bring your course deadlines and notices into one place.'));
-    action('Get started', () => move(1));
-    action('Open board', () => move(6), 'text-button');
-  } else if (step === 1) {
-    content.append(el('p', 'note', 'Connect D2L Brightspace (Avenue to Learn) to bring in your deadlines and notices.'));
-    action(state.settings.enabled.avenue ? 'Choose courses' : 'Connect Brightspace', async () => {
-      if (!state.settings.enabled.avenue && !(await connect('avenue'))) return;
-      await move(2);
+    actions.append(follow);
+    const count = () => { follow.textContent = selected.size ? `Follow ${selected.size} ${selected.size === 1 ? 'course' : 'courses'}` : 'Save courses'; };
+    const checks = active.map((course) => {
+      const id = String(course.orgUnitId);
+      const row = el('label', 'row setup-option');
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = selected.has(id);
+      check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); count(); });
+      row.append(check, el('span', 'row-name', [course.code, course.name].filter(Boolean).join(' · ')));
+      list.append(row);
+      return [id, check];
     });
-    action('Skip for now', () => move(3), 'text-button');
-  } else if (step === 2) {
-    action(standalone ? 'Cancel' : 'Skip for now', () => standalone ? dialog.close() : move(3), 'text-button');
-    content.append(el('p', 'note', 'Checking your enrolments…'));
-    api.avenueCourses().then((courses) => {
-      if (view !== setupView || !dialog.open) return;
-      const list = el('div', 'setup-choices');
-      content.replaceChildren(list);
-      const active = courses.filter((course) => course.isActive);
-      if (!active.length) content.append(el('p', 'note', 'No active courses found.'));
-      const selected = new Set(state.settings.avenueCourses ?? []);
-      const follow = action('Save courses', async () => {
-        await applySettings({ avenueCourses: [...selected], ...(!standalone && { setupStep: 3 }) });
-        if (selected.size) await api.syncNow('avenue');
-        if (standalone) dialog.close(); else showSetup(3);
-      });
-      const count = () => { follow.textContent = selected.size ? `Follow ${selected.size} ${selected.size === 1 ? 'course' : 'courses'}` : 'Save courses'; };
-      const checks = active.map((course) => {
-        const id = String(course.orgUnitId);
-        const row = el('label', 'row setup-option');
-        const check = el('input');
-        check.type = 'checkbox';
-        check.checked = selected.has(id);
-        check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); count(); });
-        row.append(check, el('span', 'row-name', [course.code, course.name].filter(Boolean).join(' · ')));
-        list.append(row);
-        return [id, check];
-      });
-      if (checks.length > 1) list.before(textButton('Select active courses', 'text-button', () => {
-        for (const [id, check] of checks) { selected.add(id); check.checked = true; }
-        count();
-      }));
+    if (checks.length > 1) list.before(textButton('Select active courses', 'text-button', () => {
+      for (const [id, check] of checks) { selected.add(id); check.checked = true; }
       count();
-    }).catch(() => {
-      if (view === setupView && dialog.open) content.replaceChildren(el('p', 'note', 'Couldn’t load your courses. Try again from Connectors.'), textButton('Try again', 'text-button', () => showSetup(2, standalone)));
-    });
-  } else if (step === 3) {
-    if (hasMacCalendar()) content.append(appleRow(() => showSetup(3)));
-    for (const item of availableCloud().filter(({ id }) => id !== 'teams')) content.append(cloudRow(item, () => showSetup(3)));
-    if (!content.children.length) content.append(el('p', 'note', 'There are no calendars available in this build.'));
-    const hasCalendar = state.settings.appleCalendar || availableCloud().some(({ id, selection }) => id !== 'teams' && selection.length);
-    action(hasCalendar ? 'Continue' : 'Skip for now', () => move(4));
-  } else if (step === 4) {
-    for (const [id, name] of SCHOOL_CONNECTORS.slice(1)) content.append(connectorRow(id, name, () => showSetup(4)));
-    const teams = availableCloud().find(({ id }) => id === 'teams');
-    if (teams) content.append(cloudRow(teams, () => showSetup(4)));
-    action('Open board', async () => {
-      await move(6);
-      for (const site of state.sites) {
-        if (state.settings.enabled[site.id]) report(api.syncNow(site.id));
-      }
-      report(api.cloudSync());
-    });
-  }
+    }));
+    count();
+  }).catch(() => {
+    if (view === setupView && dialog.open) content.replaceChildren(el('p', 'note', 'Couldn’t load your courses.'), textButton('Try again', 'text-button', showCourses));
+  });
 }
 
 start().catch((error) => toast(error.message, 'error'));
