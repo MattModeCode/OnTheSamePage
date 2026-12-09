@@ -3,13 +3,13 @@
 // Functions serialised into the site's page with executeJavaScript. Each must be
 // self-contained: no closures over this module.
 
-function inspectAuthPage() {
+function inspectAuthPage(interactive = false) {
   const visible = (element) => Boolean(element) && element.offsetParent !== null && !element.disabled;
   const text = (selector) => document.querySelector(selector)?.textContent.trim() || '';
   const body = document.body?.innerText || '';
   const errorText = ['#usernameError', '#passwordError', '#idTD_Error', '.alert-error']
     .map(text).find((value) => value) || '';
-  return {
+  const page = {
     url: location.href,
     msEmail: visible(document.querySelector('input[name="loginfmt"]')),
     msPassword: visible(document.querySelector('input[name="passwd"]')),
@@ -24,6 +24,41 @@ function inspectAuthPage() {
     lcLogin: Boolean(document.querySelector('form[name="client"] input[type="password"]')),
     lcError: (document.querySelector('form[name="client"]') && /could not be authenticated|incorrect|not a valid/i.test(body))
       ? 'LON-CAPA rejected the username or password.' : '',
+  };
+  if (!interactive) return page;
+
+  const plain = (value) => (value || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const shown = (selector) => [...document.querySelectorAll(selector)].filter(visible);
+  const read = (els) => els.map((el) => plain(el.innerText ?? el.textContent)).filter(Boolean).join(' ').slice(0, 300);
+  const title = read(shown('#loginHeader, #idDiv_SAOTCS_Proofs_Title, #idDiv_SAOTCC_Title, #idDiv_SAOTCAS_Title, [role="heading"], h1, h2').slice(0, 1));
+  const instructions = shown('#loginDescription, #idDiv_SAOTCC_Description, #idDiv_SAOTCAS_Description, #idDiv_SAOTCS_Description, #idDiv_SAOTCC_OTCDescription, #idRichContext_DisplaySign_Info, #idDiv_KMSI_Description, .displaySignInfo, .auth-description, main > p');
+  const description = read(instructions);
+  const hint = read(shown('#idDiv_SAOTCC_PhoneNumber, .phoneNumber, .sms-hint'));
+  const code = shown('#idTxtBx_SAOTCC_OTC, #idTxtBx_SAOTCC_OTCInput, input[autocomplete="one-time-code"]')[0];
+  const methods = [...document.querySelectorAll('#idDiv_SAOTCS_Proofs [role="option"], #idDiv_SAOTCS_Proofs [role="button"], #idDiv_SAOTCS_Proofs [data-value], #idDiv_SAOTCS_Proofs button')];
+  const options = methods.flatMap((el, index) => {
+    if (!visible(el) || methods.some((parent) => parent !== el && parent.contains(el))) return [];
+    const label = read([el.querySelector('.tile-text, .option-label') || el]);
+    const hint = read([el.querySelector('.tile-description, .option-hint')].filter(Boolean));
+    return label ? [{ id: String(index), label, hint }] : [];
+  });
+  const switchMethod = shown('#signInAnotherWay, #idA_SAOTCAS_TroubleLink, #idA_SAOTCC_TroubleLink').length > 0;
+  const errors = shown('#usernameError, #passwordError, #idTD_Error, #idDiv_SAOTCC_OTC_Error, #idSpan_SAOTCC_Error_OTC, #idDiv_SAOTCAS_Error, .alert-error, [role="alert"]');
+  const error = read(errors) || page.lcError;
+  return {
+    ...page,
+    title,
+    kmsi: shown('#KmsiCheckboxField').length > 0 || /Stay signed in\?/i.test(title),
+    identity: read(shown('#displayName, #userDisplayName').slice(0, 1)),
+    body: description,
+    error,
+    mfaNumber: shown('#idRichContext_DisplaySign').length && /^\d{1,3}$/.test(page.mfaNumber) ? page.mfaNumber : '',
+    approve: /Approve sign.in request|check your Authenticator/i.test(title)
+      || shown('#idDiv_SAOTCAS_Title, #idRichContext_DisplaySign').length > 0,
+    options,
+    switchMethod,
+    codeKind: code ? (/\bsms\b|text message|texted|sent (?:a code )?to (?:your )?\+?[^.]*\d/i.test(`${title} ${description}`) || hint ? 'sms' : 'app') : '',
+    hint,
   };
 }
 
@@ -64,19 +99,68 @@ function fillLoncapa({ username, password, domain, host }) {
   return true;
 }
 
-function clickSelector(selector) {
+function clickSelector(argument) {
+  const { selector, host } = typeof argument === 'string' ? { selector: argument } : argument;
+  if (host && (location.protocol !== 'https:' || location.hostname !== host)) return false;
   const element = document.querySelector(selector);
   if (!element) return false;
   element.click();
   return true;
 }
 
-function pickAccount(email) {
+// These controls are re-resolved on the live Microsoft page. No selector crosses IPC.
+function actOnChallenge({ action, value, option, checked, host }) {
+  if (location.protocol !== 'https:' || location.hostname !== host) return false;
+  const visible = (element) => element && element.offsetParent !== null && !element.disabled;
+  const find = (selector) => [...document.querySelectorAll(selector)].find(visible);
+  if (action === 'choice') {
+    const methods = [...document.querySelectorAll('#idDiv_SAOTCS_Proofs [role="option"], #idDiv_SAOTCS_Proofs [role="button"], #idDiv_SAOTCS_Proofs [data-value], #idDiv_SAOTCS_Proofs button')];
+    const method = methods[Number(option.id)];
+    const label = method?.querySelector('.tile-text, .option-label') || method;
+    if (!visible(method) || (label.innerText ?? label.textContent).replace(/\s+/g, ' ').trim().slice(0, 300) !== option.label) return false;
+    method.click();
+    return true;
+  }
+  if (action === 'switch') {
+    const link = find('#signInAnotherWay, #idA_SAOTCAS_TroubleLink, #idA_SAOTCC_TroubleLink');
+    if (!link) return false;
+    link.click();
+    return true;
+  }
+  const checkbox = find(action === 'stay' ? '#KmsiCheckboxField' : '#idChkBx_SAOTCC_KMSI, #idChkBx_SAOTCC_TrustDevice');
+  if (action === 'stay') {
+    const button = find(value === 'yes' ? '#idSIButton9' : '#idBtn_Back');
+    if (!button || (!checkbox && !/Stay signed in\?/i.test(document.body?.innerText || ''))) return false;
+    if (checkbox && checkbox.checked !== checked) checkbox.click();
+    button.click();
+    return true;
+  }
+  if (action !== 'code') return false;
+  const input = find('#idTxtBx_SAOTCC_OTC, #idTxtBx_SAOTCC_OTCInput, input[autocomplete="one-time-code"]');
+  const selector = '#idSubmit_SAOTCC_Continue, #idSIButton9';
+  if (!input || ![...document.querySelectorAll(selector)].some((button) => button.offsetParent !== null)) return false;
+  if (checkbox && checkbox.checked !== checked) checkbox.click();
+  input.focus();
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return new Promise((resolve) => setTimeout(() => {
+    const button = find(selector);
+    if (!button || !visible(input)) { resolve(true); return; }
+    button.click();
+    resolve(true);
+  }, 150));
+}
+
+function pickAccount(argument) {
+  const { email, host } = typeof argument === 'string' ? { email: argument } : argument;
+  if (host && (location.protocol !== 'https:' || location.hostname !== host)) return false;
   const tiles = [...document.querySelectorAll('#tilesHolder [role="button"], #tilesHolder .table')];
-  const match = tiles.find((tile) => tile.textContent.toLowerCase().includes(email.toLowerCase()));
+  const match = tiles.find((tile) => tile.textContent.toLowerCase().includes(email.toLowerCase()))
+    || (host && document.querySelector('#otherTile'));
   if (!match) return false;
   match.click();
   return true;
 }
 
-module.exports = { inspectAuthPage, fillAndSubmit, fillLoncapa, clickSelector, pickAccount };
+module.exports = { inspectAuthPage, fillAndSubmit, fillLoncapa, clickSelector, pickAccount, actOnChallenge };

@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   status: () => invoke('app:status'),
   // target: a linked computer's id, to run the sign-in there instead.
   signIn: (site, target = null) => invoke('app:signin', { site: String(site), target: typeof target === 'string' ? target : null }),
+  signInOpen: (site) => invoke('app:signin-open', { site }),
+  signInAnswer: (answer) => invoke('app:signin-answer', answer),
+  signInCancel: (site, attempt) => invoke('app:signin-cancel', { site, attempt }),
+  onSignInStep: (callback) => subscribe('app:signin-step', callback),
   showSignIn: (site) => invoke('app:show-signin', site),
   addCard: (input) => invoke('board:add', input),
   aiProviders: () => invoke('ai:providers'),

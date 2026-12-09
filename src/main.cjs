@@ -10,6 +10,8 @@ const { SettingsStore, ACCOUNTS } = require('./storage.cjs');
 const { SITES } = require('./sites.cjs');
 const { createNetFetch } = require('./net-fetch.cjs');
 const { createSessionManager, retryOnExpiry, signInProblem } = require('./session/session-manager.cjs');
+const { attachInteractive, signInDriver } = require('./auth/signin.cjs');
+const { ENTRY: SIGN_IN_ENTRY } = require('./auth/flows.cjs');
 const { createHiddenBrowser, READ_CHILDSMATH_PAGE, READ_LONCAPA_PAGE } = require('./hidden-browser.cjs');
 const { createScheduler } = require('./sync/scheduler.cjs');
 const { listAvenueCourses, runAvenueSync, runAvenueDeadlines, summarize: summarizeAvenue } = require('./sync/avenue/sync.cjs');
@@ -255,13 +257,27 @@ async function fetchWithinTimeout(partitionName, url, init = {}) {
   try { return await netFetch(hidden.partitionSession(partitionName), url, { ...init, signal }); } finally { clearTimeout(timer); }
 }
 
+function readSignInIdentity(site) {
+  return site === 'loncapa'
+    ? { email: settings.loncapaUser, domain: settings.loncapaDomain }
+    : { email: settings.macId ? `${settings.macId}@mcmaster.ca` : '' };
+}
+
+const interactiveSignIn = attachInteractive(async (site) => ({
+  ...readSignInIdentity(site),
+  password: await store.loadPassword(site === 'loncapa' ? 'loncapa' : 'mcmaster').catch(() => ''),
+}));
+
+async function saveSignInPassword(account, password) {
+  await store.savePassword(account, password);
+  log(`Saved your ${account === 'loncapa' ? 'LON-CAPA' : 'McMaster'} password to the Keychain.`, 'success');
+}
+
 function createSessions({ rejected, backoff, pending }) {
   sessions = createSessionManager({
     createHiddenWindow: (options) => hidden.createSignInWindow({ ...options, title: `Sign in to ${SITES[options.site].title}` }),
     fetchFn: fetchWithinTimeout,
-    getCredentials: async (id) => (id === 'loncapa'
-      ? { email: settings.loncapaUser, domain: settings.loncapaDomain, password: await store.loadPassword('loncapa').catch(() => '') }
-      : { email: settings.macId ? `${settings.macId}@mcmaster.ca` : '', password: await store.loadPassword('mcmaster').catch(() => '') }),
+    getCredentials: interactiveSignIn.getCredentials,
     notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show(); },
     isEnabled: (id) => connecting.has(id) || siteEnabled(id),
     isSyncOnly: (id) => id === 'childsmath' || id === 'loncapa',
@@ -699,8 +715,7 @@ function registerIPC() {
     return settings;
   });
   handle('app:password', async ({ account, password } = {}) => {
-    await store.savePassword(account, password);
-    log(`Saved your ${account === 'loncapa' ? 'LON-CAPA' : 'McMaster'} password to the Keychain.`, 'success');
+    await saveSignInPassword(account, password);
     // Each password belongs to one account: LON-CAPA's, or McMaster's for every other site.
     const ids = Object.keys(SITES).filter((id) => (id === 'loncapa') === (account === 'loncapa'));
     if (!smokeTest) {
@@ -810,6 +825,29 @@ function registerIPC() {
     }
     void sessions.signInNow(site).then((signedIn) => { if (signedIn) requestSync(site); })
       .catch((error) => log(`${SITES[site].title}: ${error.message}`, 'error'));
+  });
+  handle('app:signin-open', ({ site: id } = {}) => {
+    const site = siteId(id);
+    return interactiveSignIn.runner().open(site, {
+      readIdentity: readSignInIdentity,
+      savePassword: saveSignInPassword,
+      start: (signal) => signInDriver(hidden.createSignInWindow({
+        site, partition: SITES[site].partition, url: SIGN_IN_ENTRY[site] || SITES[site].home,
+        title: `Sign in to ${SITES[site].title}`,
+      }), signal),
+      onStep: (step) => {
+        send('app:signin-step', step);
+        if (step.step === 'done') {
+          if (siteEnabled(site)) requestSync(site);
+          void sessions.keepAlive().catch(() => log('Could not refresh sign-in status.', 'error'));
+        }
+      },
+    });
+  });
+  handle('app:signin-answer', ({ site, attempt, stepId, ...answer } = {}) =>
+    interactiveSignIn.runner().answer(siteId(site), attempt, stepId, answer));
+  handle('app:signin-cancel', ({ site, attempt } = {}) => {
+    interactiveSignIn.runner().cancel(siteId(site), attempt);
   });
   // The token is write-only from the window: it learns hasToken and nothing more.
   handle('app:link-token', async (input) => { await linkControl.saveToken(input); return linkState(); });
