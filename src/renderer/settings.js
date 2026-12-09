@@ -280,16 +280,46 @@ const plural = (amount, label) => `${amount} ${label}${amount === 1 ? '' : 's'}`
 const cloudConnected = (item) => ['needs-you', 'connected'].includes(item.status);
 const hasMacCalendar = () => state.platform === 'darwin';
 
-function updateSchool(settings) {
+function updateSchool(settings, { saved = true } = {}) {
   state.settings = settings;
   renderSettings();
   renderConnectors();
-  showSaved();
+  if (saved) showSaved();
 }
 
-function connectSchool(id, reconnect) {
+async function finishInteractiveSignIn(id) {
+  // The panel emits done after main saves the identity. Let older auto-saves settle, then
+  // check the connection without blocking edits if the provider opens another window.
+  const pendingWrites = saveChain;
+  await pendingWrites;
+  let settings;
+  try {
+    settings = await api.connect(id);
+  } catch (error) {
+    // The account name can be saved even if the subsequent connection check fails.
+    await queueSettingsWrite(async () => {
+      const initial = await api.initial().catch(() => null);
+      if (initial) updateSchool(initial.settings, { saved: false });
+    });
+    throw error;
+  }
+  const editedDuringConnect = pendingWrites !== saveChain;
+  return queueSettingsWrite(async () => {
+    if (!editedDuringConnect) { updateSchool(settings); return; }
+    // A concurrent edit may have a newer snapshot than the connection response.
+    const initial = await api.initial().catch(() => null);
+    const account = id === 'loncapa' ? 'loncapaUser' : 'macId';
+    updateSchool(initial?.settings ?? {
+      ...state.settings,
+      [account]: settings[account],
+      enabled: { ...state.settings.enabled, [id]: settings.enabled[id] },
+    });
+  });
+}
+
+function connectSchoolInteractively(id, reconnect = false) {
   const dialog = $('settings-signin-dialog');
-  if (dialog.open) return Promise.resolve(null);
+  if (dialog.open) return Promise.resolve(false);
   const title = $('settings-signin-title');
   const error = $('settings-signin-error');
   const actions = $('settings-signin-actions');
@@ -318,7 +348,7 @@ function connectSchool(id, reconnect) {
     };
     dialog.onclose = () => {
       dispose(!completed);
-      resolve(null);
+      resolve(false);
     };
     function leaveFor(task) {
       completed = true;
@@ -328,7 +358,11 @@ function connectSchool(id, reconnect) {
     }
     const credentials = textButton('Save password to Keychain', 'text-button', () => {
       if (finishing) return;
-      resolve(leaveFor(() => connectSchoolWithCredentials(id)));
+      resolve(leaveFor(async () => {
+        const settings = await connectSchoolWithCredentials(id);
+        if (settings) updateSchool(settings);
+        return Boolean(settings);
+      }));
     });
     actions.append(credentials);
     if (reconnect) {
@@ -350,8 +384,8 @@ function connectSchool(id, reconnect) {
           finishing = true;
           for (const button of actions.children) button.disabled = true;
           try {
-            const settings = await api.connect(id);
-            resolve(settings);
+            await finishInteractiveSignIn(id);
+            resolve(true);
             dialog.close();
           } catch (failure) {
             error.textContent = failure.message;
@@ -370,16 +404,10 @@ function connectSchool(id, reconnect) {
   });
 }
 
-async function connectSchoolInteractively(id, reconnect = false) {
-  const updated = await connectSchool(id, reconnect);
-  if (updated) updateSchool(updated);
-  return Boolean(updated);
-}
-
 async function connectConnector(id, { reconnect = false } = {}) {
   if (!reconnect) return connectSchoolInteractively(id);
   // Onboarding has its own panel and calls this after the site's session is ready.
-  updateSchool(await api.connect(id));
+  await finishInteractiveSignIn(id);
   return true;
 }
 
