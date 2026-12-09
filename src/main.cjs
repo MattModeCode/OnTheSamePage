@@ -20,6 +20,8 @@ const { skipReason, createSkipNotes } = require('./sync/deadline-skip.cjs');
 const { decideDeadlineRun } = require('./sync/deadline-mode.cjs');
 const { openBoard } = require('./board/store.cjs');
 const { createBoardApi } = require('./board/api.cjs');
+const { listProviders, extractTickets } = require('./ai/providers.cjs');
+const { MAX_TICKETS, cleanTicket, addTickets } = require('./ai/ticket.cjs');
 const { loadOrCreateToken } = require('./board/token.cjs');
 const { ingestAvenue, ingestChildsMath, ingestLoncapa } = require('./board/ingest.cjs');
 const { reconcileCalendar } = require('./board/calendar-sync.cjs');
@@ -818,6 +820,21 @@ function registerIPC() {
     const card = board.create(input);
     await afterCardChanges([card.id]);
     return board.lanes();
+  });
+  handle('ai:providers', () => listProviders());
+  // Only reads the text into tickets; nothing reaches the board until board:add-many.
+  handle('ai:extract', async (input) => {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Paste at least one task.');
+    const { provider, text } = input;
+    const courses = [...new Set([...loadConfig().courses.map((entry) => entry.code || entry.folder), ...board.list().map(({ course }) => course)].filter(Boolean))];
+    return extractTickets({ provider, text, courses });
+  });
+  handle('board:add-many', async (input) => {
+    if (!Array.isArray(input) || !input.length || input.length > MAX_TICKETS) throw new Error(`Add 1 to ${MAX_TICKETS} tickets at a time.`);
+    const results = await addTickets(input.map((item) => cleanTicket(item)), (ticket) => board.createImported(ticket));
+    const count = (outcome) => results.filter((result) => result.outcome === outcome).length;
+    await afterCardChanges(results.flatMap((result) => (result.card ? [result.card.id] : [])));
+    return { added: count('added'), skipped: count('skipped'), failed: count('failed') };
   });
   handle('board:done', async (id) => {
     if (typeof id !== 'string') throw new Error('Invalid card.');

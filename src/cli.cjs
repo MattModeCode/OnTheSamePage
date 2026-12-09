@@ -146,4 +146,4 @@ async function run(argv, { env = process.env, platform = process.platform, home 
 
 if (require.main === module) run(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 
-module.exports = { run, dataDirectory, parseArgs };
+module.exports = { run, dataDirectory, parseArgs, request };

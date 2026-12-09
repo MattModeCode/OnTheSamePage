@@ -73,6 +73,12 @@ function createBoardApi({ board, notices = null, token, port, now = () => new Da
       if (status && !NOTICE_STATUSES.includes(status)) throw new BoardError('status must be unread, read or dismissed.');
       return [200, { notices: notices.list({ status }).map(({ stamps, sourceKey, ...visible }) => visible) }];
     }
+    if (request.method === 'POST' && pathname === '/cards/import') {
+      const card = board.createImported(await readJson(request));
+      if (!card) return [200, { card: null }];
+      await changed(card, 'created');
+      return [201, { card: present(board.get(card.id)) }];
+    }
     if (request.method === 'POST' && pathname === '/cards') {
       const card = board.create(await readJson(request));
       await changed(card, 'created');

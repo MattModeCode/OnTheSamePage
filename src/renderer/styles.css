@@ -407,3 +407,14 @@ body.is-mac .not-mac { display: none; }
 .setup-logo { width: 44px; height: 44px; }
 
 .feed-items > button { display: block; text-align: left; }
+
+/* Paste tasks: the text, then the tickets it became. */
+.import-input { display: grid; gap: 8px; margin-bottom: 14px; }
+.import-input label { color: var(--ink-soft); font-size: 13px; }
+.import-input textarea { width: 100%; min-height: 120px; padding: 9px 10px; border: 1px solid var(--edge-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.import-input textarea:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); }
+.import-preview { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; margin: 0 0 14px; padding: 0; list-style: none; }
+.import-preview li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); }
+.import-preview .ticket-body { gap: 2px; }
+#import-message { margin-bottom: 12px; }
+#import-message.form-error { color: var(--error); }

@@ -1,0 +1,104 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { openBoard } = require('../src/board/store.cjs');
+const { createBoardApi } = require('../src/board/api.cjs');
+const { loadOrCreateToken } = require('../src/board/token.cjs');
+const { createServer } = require('../src/mcp.cjs');
+
+test('MCP rejects malformed messages and never executes notifications', async () => {
+  const handle = createServer({ fetchFn: () => assert.fail('No board request expected') });
+  const send = (method, params, id = 'request') => handle(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+  assert.equal((await handle('{')).error.code, -32700);
+  assert.equal((await send('ping', undefined, {})).error.code, -32600);
+  assert.equal((await send('ping', [])).error.code, -32602);
+  assert.equal((await send('tools/call', { name: ['list_tickets'] })).error.code, -32602);
+  assert.equal((await send('tools/call', { name: 'list_tickets', arguments: [] })).error.code, -32602);
+  assert.equal((await send('unknown')).error.code, -32601);
+  assert.equal(await handle('{"jsonrpc":"2.0","method":"tools/call","params":{"name":"list_tickets"}}'), null);
+  assert.deepEqual(await send('ping', undefined, 0), { jsonrpc: '2.0', id: 0, result: {} });
+});
+
+test('stdio discards oversized lines and resumes reading newline-delimited messages', async () => {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'mcp.cjs')]);
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  const closed = once(child, 'close');
+  child.stdin.write('x'.repeat(512 * 1024));
+  child.stdin.end('x\n{"jsonrpc":"2.0","id":1,"method":"ping"}\r\n{"jsonrpc":"2.0","id":2,"method":"ping"}');
+  assert.deepEqual(await closed, [0, null]);
+  const replies = stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(replies[0].error.code, -32700);
+  assert.deepEqual(replies.slice(1).map(({ id, result }) => [id, result]), [[1, {}], [2, {}]]);
+});
+
+// The real server process against a real board API on a throwaway data folder.
+test('an MCP client can add, list, change and finish tickets', { timeout: 10000 }, async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ots-mcp-'));
+  const board = openBoard(':memory:');
+  let releaseChange;
+  let sawChange;
+  const changeStarted = new Promise((resolve) => { sawChange = resolve; });
+  const changeEnds = new Promise((resolve) => { releaseChange = resolve; });
+  const api = createBoardApi({
+    board, token: loadOrCreateToken(directory), port: 0,
+    onChange: async (card) => { if (card.title === 'Concurrent task') { sawChange(); await changeEnds; } },
+  });
+  t.after(async () => { releaseChange(); await api.close(); board.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const port = await api.listen();
+  fs.writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({ apiPort: port }));
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'mcp.cjs')], { env: { ...process.env, OTS_DATA_DIR: directory } });
+  t.after(() => child.kill());
+
+  const waiting = [];
+  let buffer = '';
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    for (let end = buffer.indexOf('\n'); end >= 0; end = buffer.indexOf('\n')) {
+      waiting.shift()(JSON.parse(buffer.slice(0, end)));
+      buffer = buffer.slice(end + 1);
+    }
+  });
+  let next = 0;
+  const send = (method, params) => new Promise((resolve) => {
+    waiting.push(resolve);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: ++next, method, params })}\n`);
+  });
+  const call = async (name, args) => {
+    const { result } = await send('tools/call', { name, arguments: args });
+    return result.isError ? { error: result.content[0].text } : JSON.parse(result.content[0].text);
+  };
+
+  const hello = await send('initialize', { protocolVersion: '2025-06-18' });
+  assert.equal(hello.result.protocolVersion, '2025-06-18');
+  const { result } = await send('tools/list');
+  assert.deepEqual(result.tools.map(({ name }) => name), ['create_tickets', 'list_tickets', 'update_ticket', 'complete_ticket']);
+
+  const added = await call('create_tickets', { tickets: [{ title: 'Quiz', dueAt: 'someday' }, { title: 'Essay', dueAt: '2026-12-12' }] });
+  assert.deepEqual(added.map(({ outcome }) => outcome), ['failed', 'added']);
+  assert.equal(board.list()[0].dueAt, new Date(2026, 11, 12, 23, 59).toISOString());
+  assert.equal((await call('create_tickets', { tickets: [{ title: 'Essay', dueAt: '2026-12-12' }] }))[0].outcome, 'skipped');
+
+  const [{ id }] = await call('list_tickets', {});
+  assert.equal((await call('update_ticket', { id, title: 'Final essay', dueAt: '' })).due, null);
+  assert.equal((await call('complete_ticket', { id })).status, 'done');
+  assert.match((await call('complete_ticket', { id: '../status' })).error, /ticket id/);
+
+  const ticket = { title: 'Concurrent task' };
+  const importing = call('create_tickets', { tickets: [ticket] });
+  await changeStarted;
+  // This is the same board method the Paste tasks IPC uses, while the MCP request is still in flight.
+  assert.equal(board.createImported(ticket), null);
+  const anotherServer = createServer({ directory });
+  const duplicate = await anotherServer(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_tickets', arguments: { tickets: [ticket] } } }));
+  assert.equal(JSON.parse(duplicate.result.content[0].text)[0].outcome, 'skipped');
+  releaseChange();
+  assert.equal((await importing)[0].outcome, 'added');
+  assert.equal(board.list().filter(({ title }) => title === ticket.title).length, 1);
+});

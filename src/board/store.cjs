@@ -12,6 +12,7 @@ const { cardIdFor } = require('./card-id.cjs');
 const { winnerId } = require('../replica/clash.cjs');
 const { SCHEMA_VERSION, backupBeforeV2, migrateToV2 } = require('./migrate.cjs');
 const { progressKey } = require('./auto-done.cjs');
+const { LATEST_DUE_YEAR, cleanTicket, sameTicket } = require('../ai/ticket.cjs');
 
 const KINDS = Object.freeze(['assignment', 'midterm', 'exam', 'lab', 'quiz', 'other']);
 const MAX_TITLE = 200;
@@ -56,7 +57,6 @@ class BoardError extends Error {
 }
 
 const mustBeText = (value, name) => { if (value !== null && value !== undefined && typeof value !== 'string') throw new BoardError(`${name} must be text.`); };
-const LATEST_DUE_YEAR = 2100;
 
 function cleanTitle(value) {
   mustBeText(value, 'title');
@@ -244,6 +244,15 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       const id = makeId();
       const due = cleanDue(dueAt);
       return insert(id, { source: 'manual', sourceKey: `manual:${id}`, course: cleanCourse(course), title: cleanTitle(title), kind: cleanKind(kind), dueAt: due }, 'user');
+    },
+
+    createImported(input) {
+      let ticket;
+      try { ticket = cleanTicket(input); }
+      catch (error) { throw new BoardError(error.message); }
+      // The IPC and HTTP handlers share this synchronous check and insert.
+      if (select('WHERE due_at IS ?', ticket.dueAt).some((card) => sameTicket(card, ticket))) return null;
+      return this.create(ticket);
     },
 
     // One card per source item. A repeat sighting only moves the date or renames; it never

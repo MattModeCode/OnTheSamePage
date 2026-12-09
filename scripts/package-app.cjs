@@ -88,6 +88,7 @@ async function packageDarwin() {
     arch,
     icon: path.join(root, 'assets', 'icon'),
     overwrite: true,
+    asar: true,
     prune: true,
     extraResource: [path.join(root, 'build', 'calendar-helper'), ...(widget ? [widget.groupFile, widget.writer] : []), ...connectorResources()],
     // The extension goes in before signing, so the one signing pass seals it inside the app.
@@ -159,6 +160,7 @@ async function packageWindows() {
     arch: 'x64',
     icon: path.join(root, 'assets', 'icon.ico'),
     overwrite: true,
+    asar: true,
     prune: true,
     extraResource: [ffmpeg, ...connectorResources()],
     ignore: IGNORE,

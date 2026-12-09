@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="tickets.js" defer></script>
   <script src="renderer.js" defer></script>
+  <script src="import.js" defer></script>
 </head>
 <body>
   <svg class="svg-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -47,6 +48,7 @@
           <div class="head-tools">
             <select id="course-filter" class="quiet-select" aria-label="Course"></select>
             <button type="button" id="done-toggle" class="chip-button" aria-pressed="false">Done <span id="count-done" class="count">0</span></button>
+            <button type="button" id="import-open" class="chip-button" aria-haspopup="dialog">Paste tasks</button>
             <button type="button" id="add-toggle" class="ink-button" aria-expanded="false" aria-controls="add-card"><svg><use href="#i-plus"/></svg>Add</button>
           </div>
         </header>
@@ -176,6 +178,24 @@
       <p id="cloud-message" class="note" role="status"></p>
       <div id="cloud-actions" class="row-actions"></div>
     </div>
+  </dialog>
+  <dialog id="import-dialog" class="setup-dialog" aria-labelledby="import-title">
+    <form class="setup-inner" id="import-form" novalidate>
+      <h1 id="import-title">Paste tasks</h1>
+      <div id="import-input" class="import-input">
+        <label for="import-text">Tasks, written however you like</label>
+        <textarea id="import-text" rows="8" maxlength="8000" placeholder="calc assignment friday&#10;physics lab report dec 12 5pm"></textarea>
+        <label for="import-provider">Read with</label>
+        <select id="import-provider"></select>
+      </div>
+      <ul id="import-preview" class="import-preview" aria-label="Tickets to add" hidden></ul>
+      <p id="import-message" class="note" role="status"></p>
+      <div class="row-actions">
+        <button type="submit" id="import-submit" class="ink-button">Make tickets</button>
+        <button type="button" id="import-back" class="text-button" hidden>Back</button>
+        <button type="button" id="import-close" class="text-button">Close</button>
+      </div>
+    </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

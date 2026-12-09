@@ -96,6 +96,57 @@ Two widgets show the board on the desktop: **Next due** (small) and the **Next 7
 
 The app writes the next 8 open dated cards to an App Group container every time the board changes and every 15 minutes; the widgets only read that file. `npm run install:app` builds the extension (`scripts/build-widget.cjs`), signs it with your Apple Development identity and embeds it in the app. The App Group id is `<your Team ID>.app.onthesamepage.widgets`, read from the signing certificate at build time. Builds signed ad hoc (`OTS_SIGN_IDENTITY=-`, including the public release zips) skip the widgets.
 
+## Add tickets with AI
+
+Choose **Paste tasks** on the board, paste a list and choose a model. Check the preview, remove any tickets you don't want and choose **Add**. Dated tickets go to your connected calendars.
+
+Ollama (0.20 or newer) and LM Studio read the list on this computer when their local servers are running. Claude sends the pasted text, course labels and local date and time to Anthropic through Claude Code. ChatGPT sends the same information to OpenAI through the Codex CLI. Sign in to the CLI before choosing it.
+
+### Connect an MCP client
+
+Keep OnTheSamePage running. The MCP server can list, add, update and complete tickets directly. Tickets added this way skip the Paste tasks preview. ChatGPT on the web can't reach this local server. Ollama is not an MCP client. Use **Paste tasks** with Ollama.
+
+For a packaged app, use the app executable as the command, the path to the script inside `app.asar` as its only argument, and `ELECTRON_RUN_AS_NODE=1` as an environment variable.
+
+| | Command | Argument |
+|---|---|---|
+| Mac | `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` | `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs` |
+| Windows | `C:\Apps\OnTheSamePage\OnTheSamePage.exe` | `C:\Apps\OnTheSamePage\resources\app.asar\src\mcp.cjs` |
+
+Use the actual paths on your computer. From source, run `node src/mcp.cjs` from the repo, or give the client the absolute path to `src/mcp.cjs`. Leave out `ELECTRON_RUN_AS_NODE` when using Node.
+
+**Claude Code** and **Codex** can add the server from a terminal. The examples use the Mac package. On Windows, substitute the paths above and keep the quotes.
+
+```sh
+claude mcp add onthesamepage -s user -e ELECTRON_RUN_AS_NODE=1 -- "/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage" "/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs"
+codex mcp add onthesamepage --env ELECTRON_RUN_AS_NODE=1 -- "/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage" "/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs"
+```
+
+**Claude Desktop** uses Settings > Developer > Edit Config. **LM Studio** uses Program > Install > Edit mcp.json. Add this entry under `mcpServers`, keeping any entries you already have. This example uses the Windows package. In JSON, double each Windows backslash.
+
+```json
+{
+  "mcpServers": {
+    "onthesamepage": {
+      "command": "C:\\Apps\\OnTheSamePage\\OnTheSamePage.exe",
+      "args": ["C:\\Apps\\OnTheSamePage\\resources\\app.asar\\src\\mcp.cjs"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+**The ChatGPT desktop app** shares `~/.codex/config.toml` with Codex. Use the `codex mcp add` command above or add the following to that file. On Windows, substitute the paths above inside the single quotes.
+
+```toml
+[mcp_servers.onthesamepage]
+command = '/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage'
+args = ['/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs']
+
+[mcp_servers.onthesamepage.env]
+ELECTRON_RUN_AS_NODE = "1"
+```
+
 ## Local API and `ots`
 
 The board is served on `127.0.0.1:8770` (`apiPort` in settings). Every request needs `Authorization: Bearer <token>` from `api-token` in the app data folder (`~/Library/Application Support/OnTheSamePage/` on the Mac, `%APPDATA%\OnTheSamePage\` on Windows).
@@ -105,6 +156,7 @@ The board is served on `127.0.0.1:8770` (`apiPort` in settings). Every request n
 | `GET /status` | Per-source state (`idle`, `running`, `error`, `disabled`, `standby`, `never`), last run times, sign-in state |
 | `GET /cards?lane=&status=&course=&since=` | Cards, with progress, submission and who finished them |
 | `POST /cards` `{title, course?, dueAt?, kind?}` | Add a card |
+| `POST /cards/import` (same fields) | Add a card unless the same one is already on the board (`card` is then `null`) |
 | `PATCH /cards/:id` | Change title, course, kind or due date |
 | `GET /cards/:id` | One card |
 | `POST /cards/:id/done`, `/reopen` | Finish or reopen |

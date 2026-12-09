@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 // Loads the real UI, walks every page at a wide and a narrow desktop window, and fails on
 // a missing element or horizontal overflow. Run with `npm run test:electron`.
 const PAGES = ['board', 'activity', 'settings'];
@@ -230,6 +233,47 @@ module.exports = async function smoke(window, app) {
     })()`);
     if (board.soon !== 'next7' || board.later !== 'later' || board.done !== 'done') failures.push(`board lanes: ${JSON.stringify(board)}`);
     if (!board.week.includes('Smoke soon')) failures.push('board: new card not rendered in Next 7 days');
+    // Paste tasks: the dialog opens, and adding the same list twice through the real IPC adds it once.
+    const pasted = await run(`(async () => {
+      document.getElementById('import-open').click();
+      const open = document.getElementById('import-dialog').open;
+      document.getElementById('import-close').click();
+      const list = [{ title: 'Pasted task', course: '', kind: 'other', dueAt: null }];
+      const rejected = await window.ots.addCards([...list, { title: 'Invalid task', course: {} }]).then(() => false, () => true);
+      const results = await Promise.all([window.ots.addCards(list), window.ots.addCards(list)]);
+      const added = results.reduce((sum, result) => sum + result.added, 0);
+      const skipped = results.reduce((sum, result) => sum + result.skipped, 0);
+      return { open, closed: !document.getElementById('import-dialog').open, rejected, added, skipped };
+    })()`);
+    if (!pasted.open || !pasted.closed || !pasted.rejected || pasted.added !== 1 || pasted.skipped !== 1) failures.push(`paste tasks: ${JSON.stringify(pasted)}`);
+    // Exercise provider selection in a copy of the dialog with no real model calls.
+    const importScript = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'import.js'), 'utf8');
+    const selection = await run(`(async () => {
+      const fixture = document.createElement('div');
+      fixture.append(document.getElementById('import-open').cloneNode(true), document.getElementById('import-dialog').cloneNode(true));
+      document.body.append(fixture);
+      const getElementById = (id) => fixture.querySelector('#' + id);
+      const pending = [];
+      const ots = { aiProviders: () => new Promise((resolve) => pending.push(resolve)) };
+      ((window, document, localStorage) => {
+        ${importScript}
+      })({ ots, tickets: window.tickets }, { getElementById }, { getItem: () => 'ollama:removed' });
+      const open = getElementById('import-open');
+      const select = getElementById('import-provider');
+      try {
+        open.click();
+        getElementById('import-close').click();
+        open.click();
+        const [old, current] = pending;
+        current([{ id: 'claude', label: 'Claude' }]);
+        await Promise.resolve();
+        const cloudUnselected = select.value === '' && getElementById('import-submit').disabled;
+        old([{ id: 'ollama:old', label: 'Ollama (local)' }]);
+        await Promise.resolve();
+        return { cloudUnselected, staleIgnored: select.options.length === 2 && select.options[1].value === 'claude' };
+      } finally { fixture.remove(); }
+    })()`);
+    if (!selection.cloudUnselected || !selection.staleIgnored) failures.push(`paste tasks provider selection: ${JSON.stringify(selection)}`);
     // The Mac hides the power preference.
     const computer = await run(`(async () => {
       const ids = ['keep-awake', 'connected-list', 'connector-catalogue'];
