@@ -80,6 +80,8 @@ function scenario(initial, { site = 'avenue', react = () => {}, onStep, ...overr
   const statuses = [];
   const saved = [];
   const pending = [];
+  const identities = [];
+  const notes = [];
   let doc;
   function show(name, url = site === 'loncapa' ? LC : MS) {
     current = { name, url };
@@ -102,6 +104,7 @@ function scenario(initial, { site = 'avenue', react = () => {}, onStep, ...overr
     log: (message) => logs.push(message),
     onStatus: (_site, status) => statuses.push(status),
     onPending: (markers) => pending.push(markers),
+    notify: (title) => notes.push(title),
     now: () => clock,
     sleep: async (duration) => { clock += duration; await new Promise(setImmediate); },
     ...overrides,
@@ -117,6 +120,7 @@ function scenario(initial, { site = 'avenue', react = () => {}, onStep, ...overr
       },
       readIdentity: () => ({ email: site === 'loncapa' ? 'fixture-user' : ACCOUNT, domain: 'fixture-domain' }),
       savePassword: (account, password) => saved.push({ account, password }),
+      saveIdentity: (patch) => identities.push(patch),
     });
     return { ...info, complete: runner.ensure(site).then((ok) => {
       if (callbackError) throw callbackError;
@@ -126,7 +130,7 @@ function scenario(initial, { site = 'avenue', react = () => {}, onStep, ...overr
   function answer(packet, payload) {
     return runner.answer(site, packet.attempt, packet.stepId, payload);
   }
-  return { open, steps, calls, logs, statuses, saved, pending, runner, show, answer };
+  return { open, steps, calls, logs, statuses, saved, pending, identities, notes, runner, show, answer };
 }
 
 test('email reads live copy and types an address on its own host', async () => {
@@ -191,8 +195,99 @@ test('wrong password ends the attempt even when the site echoes the password', a
   assert.match(flow.steps[1].error, /Fixture rejected the password/);
   assert.equal(flow.calls.length, 1);
   assert.deepEqual(flow.saved, []);
-  assert.ok(flow.runner.blocked.mcmaster);
+  assert.equal(flow.runner.blocked.mcmaster, '');
+  assert.deepEqual(flow.notes, []);
+  assert.deepEqual(flow.pending.at(-1), {});
+  assert.equal(flow.runner.submitted.avenue, false);
   assert.ok(!JSON.stringify([flow.logs, flow.statuses, flow.steps, flow.runner.status, flow.runner.blocked, flow.pending]).includes(SECRET));
+});
+
+test('a typed McMaster address is saved as the MacID only after the site accepts the password', async () => {
+  const flow = scenario('email', {
+    onStep(packet, { answer }) {
+      if (packet.step === 'email') answer(packet, { value: 'Fixture.User@McMaster.ca' });
+      if (packet.step === 'password') answer(packet, { value: SECRET });
+      if (packet.step === 'stay') answer(packet, { value: 'no' });
+    },
+    react({ node, name, show }) {
+      if (name === 'email' && node.attrs.id === 'idSIButton9') show('password');
+      else if (name === 'password' && node.attrs.id === 'idSIButton9') {
+        assert.deepEqual(flow.identities, []);
+        show('stay');
+      } else if (node.attrs.id === 'idBtn_Back') show(null, DONE);
+    },
+  });
+  assert.equal(await flow.open().complete, true);
+  assert.deepEqual(flow.identities, [{ macId: 'Fixture.User' }]);
+  assert.deepEqual(flow.saved, []);
+});
+
+test('a non-McMaster address and a rejected password save no account name', async () => {
+  const flow = scenario('email', {
+    onStep(packet, { answer }) {
+      if (packet.step === 'email') answer(packet, { value: ACCOUNT });
+      if (packet.step === 'password') answer(packet, { value: SECRET });
+    },
+    react({ node, name, show }) {
+      if (node.attrs.id !== 'idSIButton9') return;
+      show(name === 'email' ? 'password' : 'password-error');
+    },
+  });
+  assert.equal(await flow.open().complete, false);
+  assert.equal(flow.steps.at(-1).step, 'failed');
+  assert.deepEqual(flow.identities, []);
+});
+
+test('a success without Remember lifts an earlier block', async () => {
+  const flow = scenario('password', {
+    blocked: { mcmaster: 'Microsoft did not accept the password.' },
+    onStep(packet, { answer }) {
+      if (packet.step === 'password') answer(packet, { value: SECRET });
+      if (packet.step === 'stay') answer(packet, { value: 'no' });
+    },
+    react({ node, show }) {
+      if (node.attrs.id === 'idSIButton9') show('stay');
+      if (node.attrs.id === 'idBtn_Back') show(null, DONE);
+    },
+  });
+  assert.equal(await flow.open().complete, true);
+  assert.deepEqual(flow.saved, []);
+  assert.equal(flow.runner.blocked.mcmaster, '');
+});
+
+test('an interactive approval keeps the waiting status but sends no OS notification', async () => {
+  const flow = scenario('approve', {
+    onStep(packet, { show }) { if (packet.step === 'approve') show(null, DONE); },
+  });
+  assert.equal(await flow.open().complete, true);
+  assert.ok(flow.statuses.some(({ value, mfaNumber }) => value === 'waiting-mfa' && mfaNumber === '47'));
+  assert.deepEqual(flow.notes, []);
+});
+
+test('a success that needed no password still lifts an earlier block', async () => {
+  const flow = scenario('approve', {
+    blocked: { mcmaster: 'McMaster sign-in did not finish after the password went in.' },
+    onStep(packet, { show }) { if (packet.step === 'approve') show(null, DONE); },
+  });
+  assert.equal(await flow.open().complete, true);
+  assert.equal(flow.runner.blocked.mcmaster, '');
+});
+
+test('a code that goes through while the page navigates still finishes the attempt', async () => {
+  const flow = scenario('app-code', {
+    onStep(packet, { answer }) { if (packet.step === 'code') assert.ok(answer(packet, { value: '001234' })); },
+    react({ node, show }) { if (node.attrs.id === 'idSubmit_SAOTCC_Continue') show(null, DONE); },
+  });
+  const execute = flow.runner.execute;
+  flow.runner.execute = async (site, fn, ...rest) => {
+    const result = await execute(site, fn, ...rest);
+    if (fn.name === 'actOnChallenge') throw new Error('Execution context was destroyed.');
+    return result;
+  };
+  assert.equal(await flow.open().complete, true);
+  assert.deepEqual(flow.steps.map(({ step }) => step), ['code', 'done']);
+  assert.equal(flow.calls.filter(({ fn }) => fn === 'actOnChallenge').length, 1);
+  assert.ok(!JSON.stringify(flow.logs).includes('001234'));
 });
 
 test('a concurrent password save keeps the marker until the live attempt accepts the password', async () => {
@@ -356,6 +451,7 @@ test('LON-CAPA uses the saved username and fills its own login form', async () =
   });
   assert.equal(await flow.open().complete, true);
   assert.equal(flow.calls[0].options.host, LONCAPA_HOST);
+  assert.deepEqual(flow.identities, [{ loncapaUser: 'new-fixture-user' }]);
 });
 
 test('timeout produces one recoverable terminal step at the deadline', async () => {
