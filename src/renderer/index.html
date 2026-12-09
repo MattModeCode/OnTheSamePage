@@ -9,11 +9,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>OnTheSamePage</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="motion.css">
   <link rel="stylesheet" href="signin-panel.css">
   <link rel="stylesheet" href="tour.css">
   <link rel="stylesheet" href="onboarding.css">
   <script src="tickets.js" defer></script>
+  <script src="settings.js" defer></script>
   <script src="connector-catalog.js" defer></script>
   <script src="signin-panel.js" defer></script>
   <script src="tour.js" defer></script>
@@ -91,60 +93,66 @@
         <p id="activity-empty" class="empty">Nothing new yet</p>
       </section>
       <section class="page settings-page" data-view="settings" aria-labelledby="settings-title" hidden>
-        <header class="page-head"><h1 id="settings-title">Settings</h1><span id="settings-saved" class="saved-note" role="status"></span></header>
+        <header class="page-head">
+          <h1 id="settings-title">Settings</h1>
+          <span id="settings-saved" class="saved-note" role="status"></span>
+          <span id="settings-error" class="form-error" role="alert" hidden></span>
+        </header>
         <div class="settings-layout">
           <nav class="settings-nav" aria-label="Settings sections">
-            <button type="button" data-section="connectors" aria-current="true">Connectors</button>
-            <button type="button" data-section="notifications">Notifications</button>
-            <button type="button" data-section="general">General</button>
+            <button type="button" data-section="connectors" aria-controls="settings-connectors" aria-current="true">Connectors</button>
+            <button type="button" data-section="notifications" aria-controls="settings-notifications">Notifications</button>
+            <button type="button" data-section="general" aria-controls="settings-general">General</button>
           </nav>
-        <form id="settings-form" class="settings" novalidate>
-          <section class="group" data-section="connectors" aria-labelledby="g-connectors">
-            <header class="connector-heading">
-              <h2 id="g-connectors">Connectors</h2>
-              <button type="button" id="add-connector" class="ink-button" aria-haspopup="dialog">Add connector</button>
-            </header>
-            <div id="connected-list" class="connector-groups"></div>
-          </section>
-          <section class="group" data-section="notifications" aria-labelledby="g-notifications" hidden>
-            <h2 id="g-notifications">Notifications</h2>
-            <div class="rows">
-              <label class="row"><span class="row-name">Notify me before work is due</span><span class="switch"><input id="notify-enabled" type="checkbox" aria-label="Notify me before work is due"><span></span></span></label>
-              <div class="row"><span class="row-name">First reminder</span><span class="minutes"><input id="notify-0-value" type="number" min="1" max="999" inputmode="numeric" aria-label="First reminder, how long before"><select id="notify-0-unit" class="quiet-select" aria-label="First reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-0-enabled" type="checkbox" aria-label="First reminder"><span></span></span></div>
-              <div class="row"><span class="row-name">Second reminder</span><span class="minutes"><input id="notify-1-value" type="number" min="1" max="999" inputmode="numeric" aria-label="Second reminder, how long before"><select id="notify-1-unit" class="quiet-select" aria-label="Second reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-1-enabled" type="checkbox" aria-label="Second reminder"><span></span></span></div>
+          <form id="settings-form" class="settings" novalidate>
+            <section id="settings-connectors" data-settings-section="connectors" aria-label="Connectors">
+              <p id="connector-loading" class="visually-hidden" role="status"></p>
+              <div id="connected-list" class="connector-groups"></div>
+            </section>
+            <section class="group up" inert id="settings-notifications" data-settings-section="notifications" aria-labelledby="g-notifications" hidden>
+              <h2 id="g-notifications">Notifications</h2>
+              <div class="rows">
+                <label class="row"><span class="row-name">Notify me before work is due</span><span class="switch"><input id="notify-enabled" type="checkbox" aria-label="Notify me before work is due"><span></span></span></label>
+                <div class="row settings-reminder"><span class="row-name">First reminder</span><span class="minutes"><input id="notify-0-value" type="number" min="1" max="999" inputmode="numeric" aria-label="First reminder, how long before"><select id="notify-0-unit" class="quiet-select" aria-label="First reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-0-enabled" type="checkbox" aria-label="First reminder"><span></span></span></div>
+                <div class="row settings-reminder"><span class="row-name">Second reminder</span><span class="minutes"><input id="notify-1-value" type="number" min="1" max="999" inputmode="numeric" aria-label="Second reminder, how long before"><select id="notify-1-unit" class="quiet-select" aria-label="Second reminder unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select> before</span><span class="switch"><input id="notify-1-enabled" type="checkbox" aria-label="Second reminder"><span></span></span></div>
+              </div>
+              <p class="note">Only work that is still open and not yet overdue. Finished work never notifies.</p>
+              <div class="row-actions">
+                <button type="button" id="notify-test" class="chip-button">Send a test</button>
+                <button type="button" id="notify-open-os" class="text-button">System notification settings</button>
+              </div>
+            </section>
+            <section class="group up" inert id="settings-general" data-settings-section="general" aria-labelledby="g-general" hidden>
+              <h2 id="g-general">General</h2>
+              <div class="rows">
+                <label class="row"><span class="row-name">Open at login</span><span class="switch"><input id="launch-at-login" type="checkbox" aria-label="Open at login"><span></span></span></label>
+                <div class="row"><span class="row-name" id="settings-theme-label">Theme</span><div id="theme" class="settings-theme" role="group" aria-labelledby="settings-theme-label">
+                  <button type="button" class="chip-button" data-theme="system" aria-pressed="false">System</button>
+                  <button type="button" class="chip-button" data-theme="light" aria-pressed="false">Light</button>
+                  <button type="button" class="chip-button" data-theme="dark" aria-pressed="false">Dark</button>
+                </div></div>
+                <div class="row"><span class="row-name">Product tour</span><button type="button" id="settings-replay-tour" class="chip-button">Replay the tour</button></div>
+                <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
+              </div>
+            </section>
+            <!-- Kept for later: the link to other computers is managed separately. -->
+            <div class="hidden-settings" hidden>
+              <input id="link-enabled" type="checkbox"><span id="link-state"></span>
+              <input id="link-repo"><input id="link-name"><span id="link-token-saved"></span><input id="link-token" type="password">
+              <button type="button" id="link-token-save"></button><button type="button" id="link-check"></button><button type="button" id="link-token-remove"></button>
+              <span id="link-check-result"></span><div id="link-peers"></div>
             </div>
-            <p class="note">Only work that is still open and not yet overdue. Finished work never notifies.</p>
-            <div class="row-actions">
-              <button type="button" id="notify-test" class="chip-button">Send a test</button>
-              <button type="button" id="notify-open-os" class="text-button">System notification settings</button>
-            </div>
-          </section>
-          <section class="group" data-section="general" aria-labelledby="g-general" hidden>
-            <h2 id="g-general">General</h2>
-            <div class="rows">
-              <label class="row"><span class="row-name">Open at login</span><span class="switch"><input id="launch-at-login" type="checkbox" aria-label="Open at login"><span></span></span></label>
-              <label class="row"><span class="row-name">Theme</span><select id="theme" class="quiet-select" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-              <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
-            </div>
-          </section>
-          <!-- Kept for later: the link to other computers is managed separately. -->
-          <div class="hidden-settings" hidden>
-            <input id="link-enabled" type="checkbox"><span id="link-state"></span>
-            <input id="link-repo"><input id="link-name"><span id="link-token-saved"></span><input id="link-token" type="password">
-            <button type="button" id="link-token-save"></button><button type="button" id="link-check"></button><button type="button" id="link-token-remove"></button>
-            <span id="link-check-result"></span><div id="link-peers"></div>
-          </div>
-          <p id="settings-error" class="form-error" role="alert" hidden></p>
-        </form>
+          </form>
         </div>
       </section>
     </main>
   </div>
-  <dialog id="catalogue-dialog" class="setup-dialog" aria-labelledby="catalogue-title">
+  <dialog id="settings-signin-dialog" class="setup-dialog" aria-labelledby="settings-signin-title">
     <div class="setup-inner">
-      <h1 id="catalogue-title" tabindex="-1">Add connector</h1>
-      <div id="connector-catalogue" class="connector-groups"></div>
-      <form method="dialog" class="row-actions dialog-actions"><button class="text-button">Close</button></form>
+      <h1 id="settings-signin-title" tabindex="-1"></h1>
+      <div id="settings-signin-panel"></div>
+      <p id="settings-signin-error" class="form-error" role="alert" hidden></p>
+      <div id="settings-signin-actions" class="row-actions dialog-actions"></div>
     </div>
   </dialog>
   <dialog id="manage-dialog" class="setup-dialog" aria-labelledby="manage-title">
