@@ -25,6 +25,7 @@ const onHost = (url, host) => { try { return new URL(url).hostname === host; } c
 const accountFor = (site) => (site === 'loncapa' ? 'loncapa' : 'mcmaster');
 const ACCOUNTS = Object.freeze(['mcmaster', 'loncapa']);
 const CHECK_PASSWORD = 'Check your password in OnTheSamePage settings.';
+const MCMASTER_ADDRESS = /@mcmaster\.ca$/i;
 const ACCOUNT_TEXT = Object.freeze({
   mcmaster: {
     setup: 'Add your MacID in Settings.', said: 'Microsoft sign-in said', title: 'McMaster sign-in stopped',
@@ -190,14 +191,14 @@ class SignIn {
     return this.running.get(site);
   }
 
-  open(site, { onStep, readIdentity, savePassword, start } = {}) {
+  open(site, { onStep, readIdentity, savePassword, saveIdentity, start } = {}) {
     const old = this.interactive.get(site);
     if (old) this.cancel(site, old.attempt);
     const account = accountFor(site);
     const waits = [...this.running].filter(([other]) => accountFor(other) === account).map(([, run]) => run);
     if (this.interactiveTail.has(account)) waits.push(this.interactiveTail.get(account));
     const run = {
-      site, attempt: randomUUID(), stepId: 0, onStep, readIdentity, savePassword, started: this.now(),
+      site, attempt: randomUUID(), stepId: 0, onStep, readIdentity, savePassword, saveIdentity, started: this.now(),
       controller: new AbortController(), codeSubmissions: 0, secrets: new Map(),
     };
     this.interactive.set(site, run);
@@ -277,17 +278,20 @@ class SignIn {
     if (!run.passwordPending) return;
     run.passwordPending = false;
     this.submitted = { ...this.submitted, [run.site]: false };
-    await this.clearPending(accountFor(run.site));
-    const remembered = run.remember;
+    const account = accountFor(run.site);
+    await this.clearPending(account);
+    const { remember: remembered, identity } = run;
     run.remember = null;
-    if (!run.terminal && remembered) {
-      try {
-        if (run.savePassword) {
-          const account = accountFor(run.site);
-          await run.savePassword(account, remembered);
-          this.unblock(account);
-        }
-      }
+    run.identity = null;
+    if (run.terminal) return;
+    // The site took the password the person typed, so an earlier rejection no longer stands.
+    this.unblock(account);
+    if (identity && run.saveIdentity) {
+      try { await run.saveIdentity(identity); }
+      catch { this.log('Could not save the account name from the sign-in.', 'error'); }
+    }
+    if (remembered && run.savePassword) {
+      try { await run.savePassword(account, remembered); }
       catch { this.log('Could not save the accepted password to the Keychain.', 'error'); }
     }
   }
@@ -343,7 +347,13 @@ class SignIn {
       // The public packet contains redacted text. Compare the option against the original live label.
       if (answer.option) answer.option = page.options.find(({ id }) => id === answer.option.id);
       const host = MICROSOFT_HOST;
-      const ran = await execute(site, actOnChallenge, { ...answer, host }, { host });
+      let ran;
+      try { ran = await execute(site, actOnChallenge, { ...answer, host }, { host }); }
+      catch (error) {
+        if (answer.action === 'switch') throw error;
+        // The page can move on mid-click (the code went through). Counted as submitted; the next poll decides.
+        this.log('The sign-in page changed while an answer went in.', 'info');
+      }
       if (ran === false && !run.terminal) {
         run.lastAnswer = null;
         run.current = null;
@@ -355,6 +365,7 @@ class SignIn {
     if (isSecret(step)) {
       run.passwordPending = true;
       if (answer.remember) run.remember = answer.value;
+      if (answer.username) run.identity = { loncapaUser: answer.username };
       const tried = await this.perform(site, { ...step, type: 'fill' }, page, {
         ...credentials, email: answer.username || credentials.email, password: answer.value,
       }, execute, null, run);
@@ -366,6 +377,8 @@ class SignIn {
       return tried;
     }
     credentials.email = answer.value;
+    // Only a McMaster address names a MacID; a phone number or another address is not saved.
+    run.identity = MCMASTER_ADDRESS.test(answer.value) ? { macId: answer.value.replace(MCMASTER_ADDRESS, '') } : null;
     const ran = await this.act(site, { ...step, type: 'fill', value: answer.value }, page, credentials, execute);
     if (ran === false && !run.terminal) {
       run.lastAnswer = null;
@@ -447,10 +460,15 @@ class SignIn {
         }
         if (step.type === 'error') {
           const error = this.safeText(interactive, step.message);
+          // A typo here is not a saved password going bad: the attempt just ends, with no lasting block or alert.
           if (passwordTried && interactive.passwordPending) {
-            const message = step.field === 'loncapa' ? 'LON-CAPA sign-in stopped.' : 'Microsoft did not accept the password.';
-            await this.blockAndReport(site, account, message);
             interactive.passwordPending = false;
+            interactive.remember = null;
+            interactive.identity = null;
+            // A session-manager run joined to this one must not read the typo as an unfinished submission.
+            this.submitted = { ...this.submitted, [site]: false };
+            await this.clearPending(account);
+            this.setStatus(site, 'error', step.field === 'loncapa' ? 'LON-CAPA sign-in stopped.' : 'Microsoft did not accept the password.');
           }
           this.end(interactive, 'failed', {
             title: this.safeText(interactive, page.title), message: error, error, field: step.field, recoverable: true,
@@ -463,7 +481,7 @@ class SignIn {
             await this.acceptPassword(interactive);
             if (!mfaNotified && !interactive.terminal && step.field === 'approve') {
               mfaNotified = true;
-              this.waitForApproval(site, this.safeText(interactive, page.mfaNumber));
+              this.waitForApproval(site, this.safeText(interactive, page.mfaNumber), { notify: false });
             }
           }
           if (!interactive.terminal && await this.prompt(interactive, step, page, credentials, execute)) {
@@ -504,7 +522,11 @@ class SignIn {
   }
 
   async finishPassword(site, account, interactive) {
-    if (interactive) await this.acceptPassword(interactive);
+    if (interactive) {
+      await this.acceptPassword(interactive);
+      // Also when no password was typed (the Microsoft session was still alive): signing in by hand lifts a block.
+      this.unblock(account);
+    }
     await this.clearPending(account);
     this.setStatus(site, 'signed-in');
   }
@@ -515,10 +537,11 @@ class SignIn {
     return Promise.race([Promise.resolve().then(() => this.isSignedIn(site)).catch(() => false), late]).finally(() => clearTimeout(timer));
   }
 
-  waitForApproval(site, number) {
+  // An interactive run passes { notify: false }: its panel already shows the number.
+  waitForApproval(site, number, { notify = true } = {}) {
     const detail = number ? `Enter ${number} in Microsoft Authenticator.` : 'Approve the request in Microsoft Authenticator.';
     this.setStatus(site, 'waiting-mfa', detail, { mfaNumber: number || '' });
-    this.notify('Approve McMaster sign-in', detail);
+    if (notify) this.notify('Approve McMaster sign-in', detail);
   }
 
   // Runs a step; true when it submitted the password. The marker is saved first, so a run cut short counts

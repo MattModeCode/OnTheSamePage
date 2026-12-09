@@ -830,7 +830,17 @@ function registerIPC() {
     const site = siteId(id);
     return interactiveSignIn.runner().open(site, {
       readIdentity: readSignInIdentity,
-      savePassword: saveSignInPassword,
+      // Not awaited: unblock's sign-in checks wait on this very run, which is waiting on the save.
+      savePassword: async (account, password) => {
+        await saveSignInPassword(account, password);
+        void sessions.unblock(account).catch((error) => log(`Could not refresh sign-in status: ${error.message}`, 'error'));
+      },
+      // Called once the site took the password, with { macId } or { loncapaUser } typed in this run.
+      saveIdentity: async (patch) => {
+        const loginPatch = Object.hasOwn(patch, 'loncapaUser') ? { loncapaUser: patch.loncapaUser } : { macId: patch.macId };
+        validateSettings({ ...settings, ...loginPatch });
+        await saveSettings(() => loginPatch);
+      },
       start: (signal) => signInDriver(hidden.createSignInWindow({
         site, partition: SITES[site].partition, url: SIGN_IN_ENTRY[site] || SITES[site].home,
         title: `Sign in to ${SITES[site].title}`,
