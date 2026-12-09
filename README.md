@@ -30,9 +30,9 @@ npm run package -- --platform win32   # Windows: run on Windows, writes release/
 On a Mac the build is signed with an Apple Development or Developer ID identity if one is in your keychain (`OTS_SIGN_IDENTITY` picks another), which keeps the Calendar permission across rebuilds; otherwise it is signed ad hoc. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds all three downloads.
 
 First run:
-1. Connect your course apps during setup or from Settings > Connectors.
-2. Settings > General: turn on Open at login and Keep this computer awake.
-3. Approve the first Microsoft Authenticator prompt; the number shows in the banner and a notification.
+1. A full-screen setup flow opens on a new install with three steps: welcome, connecting course apps and calendars, and preferences (due-date notifications, **Open at login**, and **Theme**). You can skip setup and resume it later from **Resume setup** on the Board.
+2. After setup finishes, a dialog offers a short tour of the Board (**Take the tour** or **Not now**). You can replay the tour any time from **Settings > General > Product tour** (**Replay the tour**).
+3. **Settings > General** turns on **Open at login** by default; **Keep this computer awake** is available on Windows and Linux.
 
 ## Link the two computers (hidden)
 
@@ -40,7 +40,7 @@ The link shares the board between two computers through a private GitHub repo. I
 
 ## Connector configuration
 
-Open **Settings > Connectors** to manage connected course apps and calendars. **Add connector** opens the catalogue, grouped the same way. Select **Manage** beside Teams to change followed teams or beside a calendar to choose where deadlines are published.
+Open **Settings > Connectors** to manage connected course apps, calendars and chat. Available connectors are listed in three groups: **Course sites**, **Calendars** and **Chat**. Select **Add** beside a connector to set it up, or **Manage** to change followed courses, followed Teams, or the calendar where deadlines are published, or to disconnect.
 
 Google Calendar and Outlook begin publishing to the OnTheSamePage calendar after sign-in. You can change the destination under **Manage**. Apple Calendar uses macOS Calendar permission, or an Apple app-specific password for iCloud. Publish to a new OnTheSamePage calendar or a writable calendar you already use. The app keeps access tokens and app-specific passwords in operating-system secure storage.
 
@@ -56,7 +56,7 @@ Configure the Microsoft mobile and desktop redirect as `http://127.0.0.1/oauth/c
 
 ## Notifications
 
-Settings > Notifications. The first time the app opens it asks once whether you want a notification before work is due; saying yes sends a test notification, which is what makes the system ask for permission. Two reminders by default, 1 day and 2 hours before, each with its own switch and its own time (minutes, hours or days). Only open, dated work that is not yet overdue is notified. After sleep, only the nearest missed reminder shows. A moved due date earns its reminders again, and a restart never repeats one (`reminders-sent.json` in the app data folder). Clicking a notification opens the card. "System notification settings" opens the operating system's own page for this app.
+Settings > Notifications. During onboarding or on the Board, the app asks once whether you want a notification before work is due; saying yes sends a test notification, which is what makes the system ask for permission. Two reminders by default, 1 day and 2 hours before, each with its own switch and its own time (minutes, hours or days). Only open, dated work that is not yet overdue is notified. After sleep, only the nearest missed reminder shows. A moved due date earns its reminders again, and a restart never repeats one (`reminders-sent.json` in the app data folder). Clicking a notification opens the card. "System notification settings" opens the operating system's own page for this app.
 
 ## Activity
 
@@ -64,20 +64,20 @@ Shows new deadlines, due date changes, notices, and tickets checked off or reope
 
 ## Signing in
 
-The app verifies sessions before each sync. Child’s Math and LON-CAPA check their sessions during sync only. Brightspace also checks on wake and periodically (`src/session/probe.cjs`); a page that only looks signed in is not trusted. A lapsed session is signed in again in a hidden window, with the password filled only on Microsoft's or LON-CAPA's own sign-in page. One Microsoft sign-in covers Avenue, Echo360 and Child's Math.
+The app verifies sessions before each sync. Child’s Math and LON-CAPA check their sessions during sync only. Brightspace also checks on wake and periodically (`src/session/probe.cjs`); a page that only looks signed in is not trusted. A lapsed session is signed in again in a hidden window when a password is saved, with the password filled only on Microsoft's or LON-CAPA's own sign-in page. One Microsoft sign-in covers Avenue, Echo360 and Child's Math.
 
+- Selecting **Add** or **Sign in** on a course site opens the in-app sign-in panel, which mirrors the site's own sign-in steps (email, password with optional **Remember password** to save it to Keychain, Microsoft Authenticator approval number or switching verification methods, 6-digit app or SMS code with an optional 30-day trust check, "Stay signed in?", and LON-CAPA login). From Settings, you can also choose **Save password to Keychain** (which includes **Open sign-in window** as a fallback) or, when reconnecting, **Try saved password** or **Manage connection**.
 - Automatic sign-in runs between 08:00 and 23:00.
 - **Approve on your phone**: the banner shows the number for Microsoft Authenticator, on both computers. Unanswered, it is tried again after 15 minutes, then every 30.
 - **Automatic sign-in paused**: the password was refused, or a sign-in stopped after the password went in without reaching the site or a phone prompt (including the app quitting mid-sign-in). Nothing tries that password again on that computer until you update the saved sign-in in Connectors, even unchanged. Each computer keeps its own pause.
-- After a refused password, Sign in opens the sign-in window instead of trying the saved password again.
 - **Sign in** on one computer for a site that is signed out on the other asks that computer to sign in, within the same hours and waits, at most once per 5 minutes per site and 6 times an hour.
-- **Show sign-in window** reveals the hidden window for anything the app cannot finish, such as a CAPTCHA. Apart from Sign in on a paused account, it is the only time a site is shown.
+- **Show sign-in** reveals the hidden window when a sign-in is waiting on phone approval, and **Open sign-in window** in the Keychain credential dialog opens it directly.
 
 ## The board
 
 Columns: Next 7 days (overdue and undated cards stay here), Later and Notices; Done sits behind the header toggle. Each ticket shows the course, title, a due pill, the source and progress. The due pill is grey over 7 days, yellow at 3 to 7, orange at 1 to 3 and red under 24 hours; an overdue ticket turns red.
 
-Cards come from Avenue assignment folders, quizzes and the course calendar, Child's Math and LON-CAPA homework, explicit deadlines in Avenue announcements, and the Add form. A card appears once its source publishes it, and a changed due date moves the same card.
+Cards come from Avenue assignment folders, quizzes and the course calendar, Child's Math and LON-CAPA homework, explicit deadlines in Avenue announcements, and the **Add** menu (**Describe it** or **Fill it in**). A card appears once its source publishes it, and a changed due date moves the same card.
 
 Child’s Math and LON-CAPA assignments are checked off once all required work is complete. Avenue assignments are checked off when a submission is confirmed. A source-confirmed change can reopen an automatically checked ticket. You can also check off tickets yourself.
 
@@ -98,13 +98,13 @@ The app writes the next 8 open dated cards to an App Group container every time 
 
 ## Add tickets with AI
 
-Choose **Paste tasks** on the board, paste a list and choose a model. Check the preview, remove any tickets you don't want and choose **Add**. Dated tickets go to your connected calendars.
+Choose **Add > Describe it** on the board, paste or write a list of tasks, choose a model and select **Make tickets**. Check the preview, remove any tickets you don't want and choose **Add**. Dated tickets go to your connected calendars. Choose **Add > Fill it in** to enter a title, course and due date yourself.
 
 Ollama (tested with 0.40) and LM Studio read the list on this computer when their local servers are running. Claude sends the pasted text, course labels and local date and time to Anthropic through Claude Code. ChatGPT sends the same information to OpenAI through the Codex CLI. Sign in to the CLI before choosing it.
 
 ### Connect an MCP client
 
-Keep OnTheSamePage running. The MCP server can list, add, update and complete tickets directly. Tickets added this way skip the Paste tasks preview. ChatGPT on the web can't reach this local server. Ollama is not an MCP client. Use **Paste tasks** with Ollama.
+Keep OnTheSamePage running. The MCP server can list, add, update and complete tickets directly. Tickets added this way skip the **Describe it** preview. ChatGPT on the web can't reach this local server. Ollama is not an MCP client. Use **Describe it** with Ollama.
 
 For a packaged app, use the app executable as the command, the path to the script inside `app.asar` as its only argument, and `ELECTRON_RUN_AS_NODE=1` as an environment variable.
 

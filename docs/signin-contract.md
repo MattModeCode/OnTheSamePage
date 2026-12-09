@@ -62,3 +62,8 @@ Callers: onboarding (connect step), Settings (reconnect and credentials), the bo
 Every step has a fixture page under `test/fixtures/session/` (no real names, numbers or tokens) and a test that runs
 `SignIn` interactive mode against a scripted page. Push approval and SMS can only be fixture-tested, never live-tested
 on demand, so they ship as "fixture-verified, not verified live".
+
+## Implementation notes
+
+- `code` steps also carry `canSwitch: boolean` and accept `{ switch: true }`, matching `approve`.
+- `failed` packets for rejected credentials or three wrong codes also carry `field`, `error`, `title`, and (for `password` or `code`) `email` or `kind` so `signinPanel` renders the rejected field with `.shake` and a "Try again" button instead of re-emitting the input step.
