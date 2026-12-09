@@ -100,7 +100,7 @@ The app writes the next 8 open dated cards to an App Group container every time 
 
 Choose **Paste tasks** on the board, paste a list and choose a model. Check the preview, remove any tickets you don't want and choose **Add**. Dated tickets go to your connected calendars.
 
-Ollama (0.20 or newer) and LM Studio read the list on this computer when their local servers are running. Claude sends the pasted text, course labels and local date and time to Anthropic through Claude Code. ChatGPT sends the same information to OpenAI through the Codex CLI. Sign in to the CLI before choosing it.
+Ollama (tested with 0.40) and LM Studio read the list on this computer when their local servers are running. Claude sends the pasted text, course labels and local date and time to Anthropic through Claude Code. ChatGPT sends the same information to OpenAI through the Codex CLI. Sign in to the CLI before choosing it.
 
 ### Connect an MCP client
 
@@ -111,7 +111,7 @@ For a packaged app, use the app executable as the command, the path to the scrip
 | | Command | Argument |
 |---|---|---|
 | Mac | `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` | `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs` |
-| Windows | `C:\Apps\OnTheSamePage\OnTheSamePage.exe` | `C:\Apps\OnTheSamePage\resources\app.asar\src\mcp.cjs` |
+| Windows | `C:\Users\you\AppData\Local\Programs\OnTheSamePage\OnTheSamePage.exe` | `C:\Users\you\AppData\Local\Programs\OnTheSamePage\resources\app.asar\src\mcp.cjs` |
 
 Use the actual paths on your computer. From source, run `node src/mcp.cjs` from the repo, or give the client the absolute path to `src/mcp.cjs`. Leave out `ELECTRON_RUN_AS_NODE` when using Node.
 
@@ -128,8 +128,8 @@ codex mcp add onthesamepage --env ELECTRON_RUN_AS_NODE=1 -- "/Applications/OnThe
 {
   "mcpServers": {
     "onthesamepage": {
-      "command": "C:\\Apps\\OnTheSamePage\\OnTheSamePage.exe",
-      "args": ["C:\\Apps\\OnTheSamePage\\resources\\app.asar\\src\\mcp.cjs"],
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\OnTheSamePage\\OnTheSamePage.exe",
+      "args": ["C:\\Users\\you\\AppData\\Local\\Programs\\OnTheSamePage\\resources\\app.asar\\src\\mcp.cjs"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
