@@ -458,10 +458,10 @@ module.exports = async function smoke(window, app) {
       document.body.append(fixture);
       const getElementById = (id) => fixture.querySelector('#' + id);
       const pending = [];
-      const ots = { aiProviders: () => new Promise((resolve) => pending.push(resolve)) };
+      const ots = { aiProviders: () => new Promise((resolve) => pending.push({ resolve, dialogOpen: dialog.open })) };
       const originalImport = window.importTasks;
       try {
-        const mockWindow = { ots, tickets: window.tickets };
+        const mockWindow = { ots, tickets: window.tickets, loading: window.loading, addMenu: window.addMenu };
         ((window, document, localStorage) => {
           ${importScript}
         })(mockWindow, { getElementById }, { getItem: () => 'ollama:removed' });
@@ -478,26 +478,33 @@ module.exports = async function smoke(window, app) {
         add.click();
         describe.click();
         const opened = dialog.open && menu.hidden;
+        const openedBeforeDiscovery = pending[0]?.dialogOpen === true
+          && getElementById('import-model').getAttribute('aria-busy') === 'true'
+          && getElementById('import-submit').disabled;
         getElementById('import-close').click();
         const closed = !dialog.open;
-        if (!opened || !closed) return { menuShown, labels, manualOpened, manualClosed, opened, closed };
+        if (!opened || !openedBeforeDiscovery || !closed) {
+          return { menuShown, labels, manualOpened, manualClosed, opened, openedBeforeDiscovery, closed };
+        }
         mockWindow.importTasks.open();
         const [old, current] = pending;
-        current([{ id: 'claude', label: 'Claude' }]);
-        await Promise.resolve();
+        // Let the loading helper release aria-busy and the import renderer paint the options.
+        current.resolve([{ id: 'claude', label: 'Claude' }]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
         const select = getElementById('import-provider');
-        const cloudUnselected = select.value === '' && getElementById('import-submit').disabled;
-        old([{ id: 'ollama:old', label: 'Ollama (local)' }]);
-        await Promise.resolve();
+        const cloudUnselected = select.options.length === 2 && select.options[1].value === 'claude'
+          && select.value === '' && getElementById('import-submit').disabled;
+        old.resolve([{ id: 'ollama:old', label: 'Ollama (local)' }]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
         const staleIgnored = select.options.length === 2 && select.options[1].value === 'claude';
-        return { menuShown, labels, manualOpened, manualClosed, opened, closed, cloudUnselected, staleIgnored };
+        return { menuShown, labels, manualOpened, manualClosed, opened, openedBeforeDiscovery, closed, cloudUnselected, staleIgnored };
       } finally {
         window.importTasks = originalImport;
         dialog.close();
         fixture.remove();
       }
     })()`);
-    if (!selection.menuShown || selection.labels.join(',') !== 'Describe it,Fill it in' || !selection.manualOpened || !selection.manualClosed || !selection.opened || !selection.closed) failures.push(`Add menu and forms: ${JSON.stringify(selection)}`);
+    if (!selection.menuShown || selection.labels.join(',') !== 'Describe it,Fill it in' || !selection.manualOpened || !selection.manualClosed || !selection.opened || !selection.openedBeforeDiscovery || !selection.closed) failures.push(`Add menu and forms: ${JSON.stringify(selection)}`);
     if (!selection.cloudUnselected || !selection.staleIgnored) failures.push(`Describe it provider selection: ${JSON.stringify(selection)}`);
     // The Mac hides the power preference.
     const computer = await run('computer settings rows', `(async () => {

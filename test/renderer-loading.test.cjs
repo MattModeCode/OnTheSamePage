@@ -236,13 +236,24 @@ test('Settings placeholders reuse connector row geometry and mirror reminder con
   ]);
 });
 
-test('Describe it shows provider and preview placeholders and cancels late results after close', async (t) => {
+test('Describe it opens immediately, shows placeholders and cancels late results after close', async (t) => {
   const tick = timers(t);
   const providers = Promise.withResolvers();
   const extraction = Promise.withResolvers();
-  const { run, get } = renderer({ aiProviders: () => providers.promise, aiExtract: () => extraction.promise });
+  let openWhenDiscoveryStarted;
+  const { run, get } = renderer({
+    aiProviders: () => {
+      openWhenDiscoveryStarted = get('import-dialog').open;
+      return providers.promise;
+    },
+    aiExtract: () => extraction.promise,
+  });
   run(read('import.js'));
   run('window.importTasks.open();');
+  assert.equal(get('import-dialog').open, true);
+  assert.equal(openWhenDiscoveryStarted, true);
+  assert.equal(get('import-model').firstElementChild.textContent, 'Loading');
+  assert.equal(get('import-submit').disabled, true);
   tick(120);
   assert.ok(get('import-model').children[1].classList.contains('import-model-skeleton'));
   providers.resolve([{ id: 'ollama:fixture', label: 'Fixture model' }]);
