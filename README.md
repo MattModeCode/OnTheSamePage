@@ -9,10 +9,26 @@
 ## How it works
 
 1. **Connect** — Link McMaster's D2L Brightspace (Avenue), Child's Math, LON-CAPA, selected Microsoft Teams channels and your calendars in **Settings > Connectors**.
-2. **Scan** — Cards from Avenue (assignment folders, quizzes, course calendar, explicit deadlines in announcements), Child's Math, LON-CAPA and the **Add** menu sort into **Next 7 days** (overdue and undated cards stay here), **Later** and **Notices**, with **Done** behind the header toggle. Due pills shift from grey (over 7 days) to yellow (3–7), orange (1–3) and red (under 24 hours); overdue cards turn red.
-3. **Stay current** — Child's Math and LON-CAPA check off when all required work is complete, and Avenue assignments check off once a submission is confirmed. **Activity** logs deadline changes, notices, check-offs and reopened cards; **Sync now** refreshes connected apps.
+2. **See it on one board** — Cards from your courses and the **Add** menu sort into **Next 7 days**, **Later** and **Notices**, with **Done** behind the header toggle.
+3. **Stay current** — Confirmed Avenue submissions and finished Child's Math or LON-CAPA work check off automatically, while **Activity** logs changes and **Sync now** refreshes connected apps.
 
-<p><img src="assets/readme/connect-dark.png" alt="Connect your courses setup screen listing course sites, calendars and Microsoft Teams" width="49%"> <img src="assets/readme/add-menu-dark.png" alt="Board Add menu showing Describe it and Fill it in" width="49%"></p>
+## What you get
+
+| Feature | Details |
+|---|---|
+| **Board and colours** | Overdue and undated cards stay in **Next 7 days**, and due pills shift from grey (over 7 days) to yellow (3–7), orange (1–3) and red (under 24 hours) while overdue cards turn red. |
+| **The Add menu** | Enter a card yourself with **Fill it in**, or paste a task list into **Describe it** and preview tickets before adding them. |
+| **Saved site logins** | Sign in inside the app (one Microsoft sign-in covers Avenue, Echo360 and Child's Math) and save credentials with **Remember password**. |
+| **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
+| **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
+| **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/readme/connect-dark.png" alt="Connect your courses setup screen listing course sites, calendars and Microsoft Teams" width="100%"><br><em>Connect course sites, calendars and Microsoft Teams.</em></td>
+    <td width="50%" valign="top"><img src="assets/readme/add-menu-dark.png" alt="Board Add menu showing Describe it and Fill it in" width="100%"><br><em>Add cards with Describe it or Fill it in.</em></td>
+  </tr>
+</table>
 
 ## Install
 
@@ -20,8 +36,8 @@ Download the zip from the [latest release](../../releases/latest). Because the a
 
 | Platform | Steps |
 |---|---|
-| **Mac** (macOS 14 or newer) | Unzip `OnTheSamePage-darwin-arm64.zip` (Apple silicon) or `OnTheSamePage-darwin-x64.zip` (Intel) and drag `OnTheSamePage.app` to Applications. Open **System Settings > Privacy & Security** and choose **Open Anyway**. Allow Calendar access when asked (re-prompted after zip updates). |
-| **Windows** (64-bit) | Unzip `OnTheSamePage-win32-x64.zip` to a permanent folder such as `%LOCALAPPDATA%\Programs\OnTheSamePage` and run `OnTheSamePage.exe`. If SmartScreen blocks it, choose **More info** then **Run anyway**. |
+| **Mac** (macOS 14 or newer) | Unzip `OnTheSamePage-darwin-arm64.zip` (Apple silicon) or `OnTheSamePage-darwin-x64.zip` (Intel), drag `OnTheSamePage.app` to Applications, choose **Open Anyway** in **System Settings > Privacy & Security**, and allow Calendar access when asked. |
+| **Windows** (64-bit) | Unzip `OnTheSamePage-win32-x64.zip` to `%LOCALAPPDATA%\Programs\OnTheSamePage`, run `OnTheSamePage.exe`, and choose **More info** then **Run anyway** if SmartScreen prompts. |
 
 Build from source (Node 22 or newer): `npm install`, then `npm run install:app` (Mac, installs `/Applications/OnTheSamePage.app`) or `npm run package -- --platform win32` (run on Windows, writes `release/OnTheSamePage-win32-x64.zip`).
 
@@ -33,20 +49,19 @@ Build from source (Node 22 or newer): `npm install`, then `npm run install:app` 
 - **Layout**: `src/session/` (probes, sign-in, keep-alive), `src/sync/` (sites, scheduler, deadline mode), `src/board/` (board store, auto check-off, calendar sync, local API), `src/replica/` (merge rules, GitHub remote), `src/widgets/` and `helpers/widget/`, `src/notices/`, `src/reminders/`, `src/activity/`, `src/renderer/` (design rules in `DESIGN.md`).
 </details>
 
-## First run and tour
+## First run
 
-A new install opens a three-step setup flow (welcome, connecting course apps and calendars, and preferences for due-date notifications, **Open at login** and **Theme**), followed by a five-stop tour prompt (**Take the tour** or **Not now**). Skip setup and come back via **Resume setup** on the Board, or replay the tour from **Settings > General > Product tour** (**Replay the tour**). **Open at login** is on by default in **Settings > General**; **Keep this computer awake** is available on Windows and Linux. See [docs/first-run.md](docs/first-run.md) for details.
+A new install opens a three-step setup flow (welcome, connectors, notifications, **Open at login** and **Theme**) followed by a five-stop tour; use **Resume setup** on the Board or **Replay the tour** in **Settings > General > Product tour** any time. **Open at login** is on by default in **Settings > General**, and [docs/first-run.md](docs/first-run.md) covers the full flow including **Keep this computer awake** on Windows and Linux.
 
-## Connectors and sign-in
+## Reference
 
-**Settings > Connectors** groups **Course sites**, **Calendars** and **Chat** (**Add** to set up; **Manage** to pick followed courses, followed Teams, the target calendar or disconnect). Google Calendar and Outlook publish to an `OnTheSamePage` calendar after sign-in; Apple Calendar uses macOS Calendar permission or an iCloud app-specific password (30-minute events ending at the deadline, adopting an existing same-day event with a similar title and marking created events `"Added by OnTheSamePage"`).
-
-Selecting **Add** or **Sign in** opens the in-app sign-in panel mirroring the site's prompts: email, password with **Remember password** (saved to Keychain), Microsoft Authenticator **Approve on your phone** numbers, 6-digit app or SMS codes with an optional 30-day trust check, "Stay signed in?" and LON-CAPA login. One Microsoft sign-in covers Avenue, Echo360 and Child's Math. From Settings you can also use **Save password to Keychain** (with **Open sign-in window**), **Try saved password** or **Manage connection**.
+Manage course sites, calendars and Microsoft Teams in **Settings > Connectors**; open the details below for calendar behaviour and OAuth registrations.
 
 <details>
-<summary>Sign-in schedule, session probes and OAuth registrations</summary>
+<summary>Connectors, calendar behaviour and OAuth registrations</summary>
 
-- **Automatic sign-in and probes**: Sessions verify before each sync; Brightspace also checks on wake and periodically (`src/session/probe.cjs`). Automatic sign-in runs between 08:00 and 23:00 and fills saved passwords only on Microsoft's or LON-CAPA's own page. Unanswered **Approve on your phone** prompts retry after 15 minutes, then every 30; **Show sign-in** reveals the hidden window. A refused password or interrupted sign-in triggers **Automatic sign-in paused** on that computer until you update the saved sign-in in Connectors. Calling **Sign in** on a linked computer asks the other to sign in (at most once per 5 minutes per site and 6 times an hour). See [docs/signin-contract.md](docs/signin-contract.md).
+- **Settings > Connectors** groups **Course sites**, **Calendars** and **Chat** (**Add** to set up; **Manage** to pick followed courses, followed Teams, the target calendar or disconnect).
+- Google Calendar and Outlook publish to an `OnTheSamePage` calendar after sign-in; Apple Calendar uses macOS Calendar permission or an iCloud app-specific password (30-minute events ending at the deadline, adopting an existing same-day event with a similar title and marking created events `"Added by OnTheSamePage"`).
 - **OAuth registrations** (included in packaged builds; required when launching from source or packaging): set Microsoft mobile/desktop redirect to `http://127.0.0.1/oauth/callback` (the app picks a free loopback port per attempt). Unconfigured connectors show as unavailable.
 
 | Setting | Registration |
@@ -56,26 +71,37 @@ Selecting **Add** or **Sign in** opens the in-app sign-in panel mirroring the si
 | `OTS_TEAMS_CLIENT_ID` | Optional separate Entra public desktop client (school/work) with `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` (admin consent required) |
 </details>
 
-## Add menu and notifications
+Sign-in runs inside the app and can save passwords to Keychain; open the details below for the schedule, probes and edge cases.
+
+<details>
+<summary>Sign-in panel, automatic schedule, session probes and edge cases</summary>
+
+- Selecting **Add** or **Sign in** opens the in-app sign-in panel mirroring the site's prompts: email, password with **Remember password** (saved to Keychain), Microsoft Authenticator **Approve on your phone** numbers, 6-digit app or SMS codes with an optional 30-day trust check, "Stay signed in?" and LON-CAPA login. One Microsoft sign-in covers Avenue, Echo360 and Child's Math. From Settings you can also use **Save password to Keychain** (with **Open sign-in window**), **Try saved password** or **Manage connection**.
+- **Automatic sign-in and probes**: Sessions verify before each sync; Brightspace also checks on wake and periodically (`src/session/probe.cjs`). Automatic sign-in runs between 08:00 and 23:00 and fills saved passwords only on Microsoft's or LON-CAPA's own page. Unanswered **Approve on your phone** prompts retry after 15 minutes, then every 30; **Show sign-in** reveals the hidden window. A refused password or interrupted sign-in triggers **Automatic sign-in paused** on that computer until you update the saved sign-in in Connectors. Calling **Sign in** on a linked computer asks the other to sign in (at most once per 5 minutes per site and 6 times an hour). See [docs/signin-contract.md](docs/signin-contract.md).
+</details>
+
+Due-date notifications and **Add > Describe it** model options live in Settings and the Add menu; open the details below for defaults and supported models.
+
+<details>
+<summary>Notifications defaults and Add menu model options</summary>
 
 - **Add > Describe it** and **Add > Fill it in**: Enter a title, course and due date yourself with **Fill it in**, or paste a task list into **Describe it**, choose a model and select **Make tickets** to preview before adding (dated tickets go to connected calendars). Ollama (tested with 0.40) and LM Studio run locally when their servers are up; Claude and ChatGPT send the pasted text, course labels and local date and time through the signed-in Claude Code or Codex CLI.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
+</details>
 
-## Privacy
-
-Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer. Passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
+An optional hidden two-computer sync uses a private GitHub repo with `OTS_LINK=1`; open the details below to set it up.
 
 <details>
 <summary>Hidden two-computer link (OTS_LINK=1)</summary>
 <p>Starts only with <code>OTS_LINK=1</code> (hidden from Settings). Create a private GitHub repo and a fine-grained token with <strong>Contents: Read and write</strong> on that repo only, then set the repo, computer name and token on the hidden controls. Each computer writes only <code>devices/&lt;id&gt;.json</code> (cards, notices, sync health, sign-in banner and requests such as sync now); passwords, the GitHub token and calendar event ids never leave the computer. Fields record who changed them and when so site defaults never overwrite your changes.</p>
 </details>
 
-## MCP server and local API
-
-Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update and complete tickets directly (skipping the **Describe it** preview); ChatGPT on the web cannot reach this local server, and Ollama is not an MCP client (use **Describe it** instead).
+Connect an MCP client (`src/mcp.cjs`) or query `127.0.0.1:8770` while OnTheSamePage is running; open the details below for client setup, local API endpoints and the `ots` CLI.
 
 <details>
 <summary>MCP client setup, local API endpoints and ots CLI</summary>
+
+Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update and complete tickets directly (skipping the **Describe it** preview); ChatGPT on the web cannot reach this local server, and Ollama is not an MCP client (use **Describe it** instead).
 
 Packaged builds set `ELECTRON_RUN_AS_NODE=1` and pass the app executable and `src/mcp.cjs` inside `app.asar` (from source, use `node src/mcp.cjs` without `ELECTRON_RUN_AS_NODE`):
 - **Mac**: `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` and `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs`
@@ -99,6 +125,10 @@ env = { ELECTRON_RUN_AS_NODE = "1" }
 ```
 Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?}`), `POST /cards/import` (`card: null` if duplicate), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
 </details>
+
+## Privacy
+
+Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer, while passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
 
 ## Licence
 
