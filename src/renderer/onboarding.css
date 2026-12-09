@@ -1,0 +1,103 @@
+/* Onboarding: full-screen first run, left column of steps, right panel showing a tilted mock of the app window.
+   Light and dark both come from the custom properties in styles.css. Shared motion classes are in motion.css. */
+
+.onb { position: fixed; inset: 0; z-index: 40; display: flex; background: var(--ground); color: var(--ink); font-family: var(--font); font-variant-numeric: tabular-nums; transition: opacity 350ms var(--ease); }
+.onb--leave { opacity: 0; pointer-events: none; }
+
+.onb-left { flex: 1 1 0; min-width: 0; padding: 40px 48px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: flex 900ms var(--ease), padding 900ms var(--ease), opacity 500ms; }
+.onb--connect .onb-left, .onb--signin .onb-left { padding-block: 56px 20px; }
+.onb--grow .onb-left { flex: 0 0 0; padding: 0; opacity: 0; overflow: hidden; }
+.onb-stage { width: 100%; flex: 1; min-height: 0; padding-inline: 4px; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: hidden auto; }
+
+.onb-segs { position: absolute; top: 36px; left: 48px; display: flex; gap: 6px; }
+.onb--intro .onb-segs { display: none; }
+.onb-seg { display: block; height: 5px; width: 14px; border-radius: 5px; background: var(--edge-strong); transition: width 500ms var(--bounce), background-color 300ms; }
+.onb-seg.is-on { background: var(--ink); }
+.onb-seg.is-current { width: 36px; }
+
+.onb-col { width: min(400px, 100%); flex: none; display: flex; flex-direction: column; gap: 16px; }
+.onb-col--wide { width: min(420px, 100%); gap: 12px; }
+.onb-h1 { margin: 0; font-size: 30px; line-height: 1.08; font-weight: 650; letter-spacing: -0.025em; }
+.onb-h1--large { font-size: 38px; }
+.onb-h1:focus { outline: none; }
+.onb-p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.onb-lead { font-size: 16px; line-height: 1.5; }
+.onb-note { font-size: 13px; }
+.onb-actions { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.onb-col > svg:first-child { width: 44px; height: 44px; }
+
+.onb-intro { min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.onb-intro svg { width: 72px; height: 72px; }
+.onb-wordmark { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+
+/* Connectors, grouped, with logo tiles */
+.onb-list { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.onb-group { display: flex; flex-direction: column; }
+.onb-group-title { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.onb-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--edge); }
+.onb-row--switch { min-height: 56px; cursor: pointer; }
+.onb-row-name { flex: 1; font-size: 14px; font-weight: 500; }
+.onb-row .connector-logo { flex: none; }
+.onb-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); font-size: 12px; font-weight: 550; color: var(--ink-soft); }
+.onb-pill svg { width: 12px; height: 12px; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.onb-sk-logo { width: 34px; height: 34px; border-radius: 9px; flex: none; }
+.onb-sk-text { width: var(--w, 120px); height: 12px; }
+.onb-choices { display: flex; gap: 6px; }
+.chip-choice[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.onb-signin { display: flex; flex-direction: column; gap: 16px; }
+.onb-col > .text-button { align-self: flex-start; margin-left: -4px; }
+
+@media (max-height: 650px) {
+  .onb-list { gap: 8px; }
+  .onb-list .onb-row { min-height: 43px; }
+}
+
+/* Right panel: the app window, tilted. */
+.onb-panel { flex: 0 0 46%; margin: 16px 16px 16px 0; border-radius: 14px; background: var(--sunken); overflow: hidden; position: relative; transition: flex 900ms var(--ease), margin 900ms var(--ease), border-radius 900ms var(--ease); }
+.onb--intro .onb-panel { flex-basis: 0; margin: 16px 0; }
+.onb--grow .onb-panel { flex: 0 0 100%; margin: 0; border-radius: 0; }
+
+.onb-win { position: absolute; left: 36px; top: var(--win-top, 52px); width: 1000px; height: 640px; transform-origin: 0 50%; border-radius: 16px; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 1px var(--edge-strong), 0 40px 70px -24px rgba(0, 0, 0, 0.5); transition: transform 1000ms var(--ease), left 1000ms var(--ease), top 1000ms var(--ease), width 1000ms var(--ease), border-radius 1000ms var(--ease), box-shadow 1000ms var(--ease); transform: perspective(1700px) rotateY(-24deg) rotateX(7deg) rotateZ(1.6deg) scale(0.7); }
+.onb--connect .onb-win { transform: perspective(1700px) rotateY(-14deg) rotateX(4deg) rotateZ(0.8deg) scale(0.74); }
+.onb--signin .onb-win { transform: perspective(1700px) rotateY(-30deg) rotateX(9deg) rotateZ(2.2deg) scale(0.68); }
+.onb--prefs .onb-win { transform: perspective(1700px) rotateY(-10deg) rotateX(2deg) rotateZ(0deg) scale(0.76); }
+.onb--grow .onb-win { left: 0; top: var(--win-top-fill, 0); width: var(--win-width-fill, 1000px); border-radius: 0; box-shadow: none; transform: perspective(1700px) rotateY(0deg) rotateX(0deg) rotateZ(0deg) scale(var(--fill, 1)); }
+
+/* The mock's insides reflow as the window grows. */
+.onbw-bar { height: 30px; background: var(--sunken); display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+.onbw-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--edge-strong); }
+.onbw-body { display: flex; height: 610px; }
+.onbw-rail { width: 76px; flex: none; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.onbw-logo { margin-bottom: 14px; }
+.onbw-nav { width: 64px; height: 56px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.onbw-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.onbw-nav.is-current { background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--shadow); color: var(--ink); }
+.onbw-main { flex: 1; padding: 22px 28px; min-width: 0; }
+.onbw-head { height: 36px; display: flex; align-items: center; justify-content: space-between; }
+.onbw-board { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.onbw-chips { display: flex; gap: 8px; }
+.onbw-chip { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge-strong); font-size: 13px; font-weight: 500; }
+.onbw-add { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 13px; font-weight: 600; }
+.onbw-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
+.onbw-column { display: flex; flex-direction: column; gap: 8px; }
+.onbw-col-title { margin: 0 0 4px; font-size: 13px; font-weight: 650; color: var(--ink-soft); height: 20px; display: flex; align-items: center; gap: 6px; }
+.onbw-count { font-size: 12px; font-weight: 600; background: var(--sunken); border-radius: 999px; padding: 1px 7px; }
+.onbw-ticket { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 12px 12px 14px; min-height: 95px; display: flex; flex-direction: column; gap: 6px; }
+.onbw-course { font-size: 12px; font-weight: 500; color: var(--muted); }
+.onbw-title { font-size: 14.5px; font-weight: 600; }
+.onbw-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.onbw-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; font-size: 12px; font-weight: 550; }
+.onbw-pill--grey { background: var(--due-grey-bg); color: var(--due-grey-fg); }
+.onbw-pill--yellow { background: var(--due-yellow-bg); color: var(--due-yellow-fg); }
+.onbw-pill--red { background: var(--due-red-bg); color: var(--due-red-fg); }
+.onbw-pill--source { background: var(--surface); border: 1px solid var(--edge); color: var(--ink-soft); }
+.onbw-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--src-manual); }
+.onbw-dot--due { width: 7px; height: 7px; background: currentColor; }
+.onbw-dot[data-site="avenue"] { background: var(--src-avenue); }
+.onbw-dot[data-site="loncapa"] { background: var(--src-loncapa); }
+.onbw-sk--course { width: 90px; height: 10px; }
+.onbw-sk--title { width: 140px; height: 14px; }
+.onbw-sk--pill { width: 104px; height: 24px; border-radius: 999px; }
+.onbw-sk--pill-short { width: 76px; height: 24px; border-radius: 999px; }
+.onbw-sk--head { width: 80px; height: 14px; }
+.onb-segs[hidden] { display: none; }

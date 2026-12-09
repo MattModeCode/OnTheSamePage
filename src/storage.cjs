@@ -45,6 +45,7 @@ class SettingsStore {
     } catch (error) {
       if (error.code === 'ENOENT') return validateSettings({
         setupStep: 0,
+        tourState: 'unseen',
         avenueCourses: [],
         appleCalendar: false,
         enabled: { avenue: false, echo: false, childsmath: false, loncapa: false },

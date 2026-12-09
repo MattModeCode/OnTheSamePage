@@ -1,0 +1,81 @@
+.settings-page .page-head {
+  max-width: 860px;
+  gap: 14px;
+}
+
+.settings-page .settings-layout {
+  max-width: 860px;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 26px;
+}
+
+.settings-page .settings-nav button {
+  border: 1px solid transparent;
+  transition: background-color 200ms var(--ease), color 160ms var(--ease);
+}
+
+.settings-page .settings-nav button[aria-current="true"] {
+  border-color: var(--edge);
+  box-shadow: none;
+}
+
+.settings-page .group {
+  gap: 4px;
+  padding: 16px 18px 14px;
+  box-shadow: var(--shadow);
+}
+
+.settings-page .group h2 { font-size: 14px; }
+
+.settings-page .group .row { min-height: 52px; }
+
+.settings-page .group > .note,
+.settings-page .group > .row-actions { margin-top: 6px; }
+
+.settings-page .connector-groups { gap: 14px; }
+
+.settings-page .settings-connector-group {
+  gap: 2px;
+  padding: 14px 18px 6px;
+}
+
+/* Keep the catalogue's definition sprite out of the app grid under the strict CSP. */
+body > svg[width="0"][height="0"] { position: absolute; width: 0; height: 0; }
+
+.settings-connector-group .connector-logo { width: 34px; height: 34px; stroke: none; }
+
+.settings-connector-group .connection-row .note {
+  margin-top: 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.settings-connector-group .connection-row .connector-alert { color: var(--error); }
+
+.settings-connector-group .connection-row button svg { width: 12px; height: 12px; stroke-width: 2.6; }
+
+.settings-page .chip-button,
+.settings-page .ink-button { font-size: 13px; }
+
+.connector-skeleton-logo { width: 34px; height: 34px; border-radius: 10px; }
+.connector-skeleton-name { display: block; width: min(110px, 90%); height: 12px; }
+.connector-skeleton-status { display: block; width: min(82px, 75%); height: 10px; margin-top: 6px; }
+.connector-skeleton-button { width: 70px; height: 32px; border-radius: 999px; }
+.connector-skeleton-logo, .connector-skeleton-button { flex: none; }
+
+.settings-theme {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .settings-page .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+@media (max-width: 520px) {
+  .settings-page .group { padding-inline: 12px; }
+  .settings-page .settings-reminder { flex-wrap: wrap; gap: 8px; }
+  .settings-page .settings-reminder .row-name { flex-basis: 100%; }
+  .settings-page .settings-reminder .switch { margin-inline-start: auto; }
+}

@@ -1,0 +1,40 @@
+/* The board's Add menu and the skeleton placeholders for the board and Activity. */
+
+.add-wrap { position: relative; }
+.add-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: 330px; max-width: calc(100vw - 48px); padding: 6px;
+  background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: 0 8px 24px -10px rgb(0 0 0 / 35%);
+  transform-origin: top right;
+}
+.add-menu-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; }
+.add-menu-item:hover, .add-menu-item:focus-visible { background: var(--ground); }
+.add-menu-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sunken); color: var(--ink); }
+.add-menu-icon.ink { background: var(--ink); color: var(--on-ink); }
+.add-menu-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.add-menu-text { display: grid; gap: 2px; }
+.add-menu-title { font-size: 14px; font-weight: 600; }
+.add-menu-hint { color: var(--muted); font-size: 13px; line-height: 1.35; }
+
+/* Skeletons are sized like the real thing: a ticket is 95px tall, a feed row about 42px. */
+.skeleton-ticket {
+  display: flex; flex-direction: column; gap: 6px; height: 95px; padding: 12px 12px 12px 14px;
+  border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
+}
+.skeleton-ticket > .skeleton:nth-child(1) { width: 90px; height: 10px; }
+.skeleton-ticket > .skeleton:nth-child(2) { width: 70%; height: 14px; }
+.skeleton-pills { display: flex; gap: 6px; margin-top: 4px; }
+.skeleton-pills .skeleton { width: 104px; height: 24px; border-radius: 999px; }
+.skeleton-pills .skeleton + .skeleton { width: 76px; }
+.skeleton-feed { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; height: 42px; padding: 0 14px; border: 1px solid var(--edge); border-bottom-width: 0; background: var(--surface); }
+.skeleton-feed:first-child { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+.skeleton-feed:last-child { border-bottom-width: 1px; border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.skeleton-feed .skeleton:nth-child(1) { height: 18px; border-radius: 999px; }
+.skeleton-feed .skeleton:nth-child(2) { width: 60%; height: 12px; }
+
+/* The AI reading state in the Describe it dialog. */
+.import-reading { display: grid; gap: 10px; margin-bottom: 14px; }
+.import-reading > .skeleton { width: 180px; height: 12px; }
+.skeleton-row { display: flex; align-items: center; gap: 12px; height: 44px; }
+.skeleton-row .skeleton:nth-child(1) { width: 140px; height: 14px; }
+.skeleton-row .skeleton:nth-child(2) { width: 90px; height: 22px; border-radius: 999px; }
+.skeleton-row .skeleton:nth-child(3) { width: 110px; height: 22px; border-radius: 999px; }

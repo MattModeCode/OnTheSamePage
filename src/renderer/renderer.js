@@ -5,7 +5,6 @@ const { el, icon, textButton } = window.tickets;
 const $ = (id) => document.getElementById(id);
 const PAGES = ['board', 'activity', 'settings'];
 const SYNC_TICK_MS = 30_000;
-const SETTINGS_SECTIONS = ['connectors', 'notifications', 'general'];
 const state = {
   page: 'board', settings: null, sites: [], cards: [], notices: [], courses: [], events: [],
   cloudConnectors: [],
@@ -82,7 +81,7 @@ function signInRow(site) {
   const signIn = textButton('Sign in', 'ink-button small', async () => {
     signIn.disabled = true;
     try {
-      await connectConnector(site.id, { reconnect: true });
+      await connectSchoolInteractively(site.id, true);
     } catch (error) { toast(error.message, 'error'); }
     finally { signIn.disabled = false; }
   });
@@ -127,61 +126,6 @@ function renderStatus(sites = state.sites) {
     container.dataset.signature = signature;
     container.replaceChildren(...rows);
   }
-}
-
-// ---- Link (settings) ----
-
-const LINK_LABELS = { off: 'Off', starting: 'Starting', ok: 'On', 'no-token': 'Needs a GitHub token', auth: 'GitHub did not accept the token' };
-const SEEN_FORMAT = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
-
-function peerRow(peer) {
-  const row = el('div', 'link-peer');
-  row.append(el('strong', '', peer.name), el('span', '', peer.lastSeenAt ? `Seen ${new Date(peer.lastSeenAt).toLocaleString([], SEEN_FORMAT)}` : 'Not seen yet'));
-  if (peer.clockWarning) {
-    const warning = el('span', 'link-peer-warning', `${peer.clockWarning}. Set its date and time automatically.`);
-    warning.setAttribute('role', 'status');
-    row.append(warning);
-  }
-  return row;
-}
-
-function renderLink(link = state.link) {
-  state.link = link;
-  $('link-state').textContent = LINK_LABELS[link.state] || link.lastError || 'Could not sync';
-  $('link-token-saved').hidden = !link.hasToken;
-  $('link-token-remove').hidden = !link.hasToken;
-  const rows = link.peers.map(peerRow);
-  if (!rows.length) {
-    const empty = el('div', 'link-peer');
-    empty.append(el('span', '', 'No other computers yet'));
-    rows.push(empty);
-  }
-  $('link-peers').replaceChildren(...rows);
-  renderStatus();
-}
-
-function showCheck(message, failed) {
-  const result = $('link-check-result');
-  result.textContent = message;
-  result.className = failed ? 'error' : '';
-}
-
-async function saveLinkToken() {
-  const field = $('link-token');
-  if (!field.value.trim()) { field.focus(); return; }
-  try {
-    renderLink(await api.saveLinkToken(field.value));
-    field.value = '';
-    toast('Token saved');
-  } catch (error) { field.value = ''; showCheck(error.message, true); }
-}
-
-async function checkLink() {
-  showCheck('Checking', false);
-  try {
-    const { outcome, message } = await api.checkLink($('link-repo').value);
-    showCheck(message, outcome !== 'ok');
-  } catch (error) { showCheck(error.message, true); }
 }
 
 // ---- Pages ----
@@ -247,6 +191,7 @@ function renderActivity() {
     nodes.push(feedRow(event));
   }
   $('activity-log').replaceChildren(...nodes);
+  $('activity-log').removeAttribute('aria-busy');
   $('activity-empty').hidden = shown.length > 0;
 }
 
@@ -274,6 +219,7 @@ const byDoneAt = (a, b) => (Date.parse(b.doneAt) || 0) - (Date.parse(a.doneAt) |
 
 function fill(listId, countId, items, build, emptyText) {
   $(listId).replaceChildren(...(items.length ? items.map(build) : [el('p', 'empty', emptyText)]));
+  $(listId).removeAttribute('aria-busy');
   if (countId) $(countId).textContent = String(items.length);
 }
 
@@ -314,21 +260,20 @@ function setDone(show) {
 
 function setAdding(open) {
   $('add-card').hidden = !open;
-  $('add-toggle').setAttribute('aria-expanded', String(open));
   if (open) $('add-title').focus();
 }
 
 async function addCard(event) {
   event.preventDefault();
   const title = $('add-title').value.trim();
-  if (!title) { $('add-title').focus(); return; }
+  if (!title) { window.addMenu.shake($('add-card')); $('add-title').focus(); return; }
   const due = $('add-due').value;
   try {
     renderBoard(await api.addCard({ title, course: $('add-course').value, dueAt: due ? new Date(due).toISOString() : null }));
     $('add-title').value = '';
     $('add-due').value = '';
     setAdding(false);
-  } catch (error) { toast(error.message, 'error'); }
+  } catch (error) { window.addMenu.shake($('add-card')); toast(error.message, 'error'); }
 }
 
 function focusCard(id) {
@@ -344,171 +289,38 @@ function focusCard(id) {
   setTimeout(() => node.classList.remove('flash'), 2500);
 }
 
-const UNITS = [['days', 1440], ['hours', 60], ['minutes', 1]];
-// The largest unit that divides the time evenly, so 1440 reads as 1 day and 90 as 90 minutes.
-function splitMinutes(minutes) {
-  const [unit, size] = UNITS.find(([, size]) => minutes % size === 0) || UNITS[2];
-  return { value: minutes / size, unit };
-}
-const joinMinutes = (value, unit) => Math.round(Number(value) * (UNITS.find(([name]) => name === unit)?.[1] ?? 1));
-
-function renderNotifications() {
-  const { notifications } = state.settings;
-  $('notify-enabled').checked = notifications.enabled;
-  notifications.offsets.forEach((offset, index) => {
-    const { value, unit } = splitMinutes(offset.minutes);
-    $(`notify-${index}-value`).value = value;
-    $(`notify-${index}-unit`).value = unit;
-    $(`notify-${index}-enabled`).checked = offset.enabled;
-  });
-  $('notify-banner').hidden = notifications.enabled || notifications.firstAsked;
-}
-
-async function answerNotifyPrompt(enable) {
-  try {
-    state.settings = await api.save({ ...state.settings, notifications: { ...state.settings.notifications, enabled: enable, firstAsked: true } });
-    renderNotifications();
-    // The test notification is what makes the system ask for permission, so it comes straight after the yes.
-    if (enable) await api.testNotification();
-  } catch (error) { toast(error.message, 'error'); }
-}
-
-function showSection(section) {
-  const target = SETTINGS_SECTIONS.includes(section) ? section : 'connectors';
-  state.section = target;
-  remember('ots.settingsSection', target);
-  for (const group of document.querySelectorAll('[data-section].group')) group.hidden = group.dataset.section !== target;
-  for (const item of document.querySelectorAll('.settings-nav [data-section]')) {
-    if (item.dataset.section === target) item.setAttribute('aria-current', 'true');
-    else item.removeAttribute('aria-current');
-  }
-  if (target === 'connectors') renderConnectors();
-}
-
-function renderSettings() {
-  const { settings } = state;
-  const setupIncomplete = settings.setupStep < 6;
-  $('board-setup').hidden = !setupIncomplete && ['avenue', 'childsmath', 'loncapa'].some((id) => settings.enabled[id]);
-  $('board-connect').textContent = setupIncomplete ? 'Resume setup' : 'Connect a course app';
-  $('launch-at-login').checked = settings.launchAtLogin;
-  $('theme').value = settings.theme;
-  $('keep-awake').checked = settings.keepAwake;
-  $('link-enabled').checked = settings.link.enabled;
-  $('link-repo').value = settings.link.repo;
-  $('link-name').value = settings.link.name;
-  renderNotifications();
-}
-
-function readSettingsForm() {
-  return {
-    notifications: {
-      ...state.settings.notifications,
-      enabled: $('notify-enabled').checked,
-      offsets: state.settings.notifications.offsets.map((offset, index) => ({
-        enabled: $(`notify-${index}-enabled`).checked,
-        minutes: joinMinutes($(`notify-${index}-value`).value, $(`notify-${index}-unit`).value),
-      })),
-    },
-    launchAtLogin: $('launch-at-login').checked, theme: $('theme').value,
-    keepAwake: $('keep-awake').checked,
-    link: { enabled: $('link-enabled').checked, repo: $('link-repo').value, name: $('link-name').value },
-  };
-}
-
-function showSaved(message) {
-  const note = $('settings-saved');
-  note.textContent = message;
-  clearTimeout(showSaved.timer);
-  showSaved.timer = setTimeout(() => { note.textContent = ''; }, 2000);
-}
-
-// Most fields save on change. Account names, passwords and the token only on their own buttons,
-// so a half-typed account never starts a sign-in.
-// Saves run one at a time; each reads the form when it starts, so a burst of changes collapses into one.
-let saveChain = Promise.resolve(true);
-let saveQueued = false;
-
-function saveFields() {
-  if (saveQueued) return saveChain;
-  saveQueued = true;
-  saveChain = saveChain.then(async () => {
-    saveQueued = false;
-    const error = $('settings-error');
-    error.hidden = true;
-    try {
-      state.settings = await api.save(readSettingsForm());
-      renderNotifications();
-      showSaved('Saved');
-      return true;
-    } catch (failure) {
-      error.textContent = failure.message;
-      error.hidden = false;
-      return false;
-    }
-  });
-  return saveChain;
-}
-
-function bindSettings() {
-  $('board-connect').addEventListener('click', () => {
-    if (state.settings.setupStep < 6) { showSetup(Math.min(state.settings.setupStep, 4)); return; }
-    showPage('settings');
-    showSection('connectors');
-    showCatalogue();
-  });
-  $('add-connector').addEventListener('click', showCatalogue);
-  $('activity-sync').addEventListener('click', () => {
-    for (const site of state.sites) if (state.settings.enabled[site.id]) report(api.syncNow(site.id));
-    report(api.cloudSync());
-  });
-  $('settings-form').addEventListener('change', (event) => {
-    if (event.target.id !== 'link-token') void saveFields();
-  });
-  $('link-token-save').addEventListener('click', saveLinkToken);
-  $('link-token').addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    void saveLinkToken();
-  });
-  $('link-token-remove').addEventListener('click', () => api.removeLinkToken().then((link) => { renderLink(link); toast('Token removed'); }, (error) => toast(error.message, 'error')));
-  $('link-check').addEventListener('click', checkLink);
-  $('notify-test').addEventListener('click', () => report(api.testNotification().then(({ shown }) => { if (!shown) toast('This computer cannot show notifications', 'error'); })));
-  $('notify-open-os').addEventListener('click', () => report(api.openNotificationSettings()));
-  $('notify-yes').addEventListener('click', () => void answerNotifyPrompt(true));
-  $('notify-no').addEventListener('click', () => void answerNotifyPrompt(false));
-  for (const item of document.querySelectorAll('.settings-nav [data-section]')) item.addEventListener('click', () => showSection(item.dataset.section));
-  api.onFocusCard(focusCard);
-
-}
-
 function bind() {
   for (const item of document.querySelectorAll('[data-page]')) item.addEventListener('click', () => showPage(item.dataset.page));
   window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
   $('add-card').addEventListener('submit', addCard);
-  $('add-toggle').addEventListener('click', () => setAdding($('add-card').hidden));
   $('add-cancel').addEventListener('click', () => setAdding(false));
   $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
   $('course-filter').addEventListener('change', () => { state.course = $('course-filter').value; renderBoard(); renderNotices(); });
   bindSettings();
+  $('activity-sync').addEventListener('click', () => {
+    for (const site of state.sites) if (state.settings.enabled[site.id]) report(api.syncNow(site.id));
+    report(api.cloudSync());
+  });
+  api.onFocusCard(focusCard);
   api.onLink(renderLink);
   api.onBoard(renderBoard);
   api.onNotices(renderNotices);
   api.onLog(appendEvent);
   api.onStatus(({ sites }) => {
-    const before = state.sites.filter(needsAttention).map(({ id }) => id).join(',');
     renderStatus(sites);
-    if (state.settings && before !== sites.filter(needsAttention).map(({ id }) => id).join(',')) renderConnectors();
+    renderConnectors();
   });
   api.onCloud((connectors) => {
     state.cloudConnectors = connectors;
     renderStatus();
-    if (state.settings) renderConnectors();
+    renderConnectors();
   });
   // Relative times and urgency move with the clock.
   // Skipped while focus is on a card, so a keyboard or screen reader user keeps their place.
   setInterval(() => {
     renderLastSync();
+    renderConnectors();
     if (!document.activeElement?.closest('#board, #done-view')) renderBoard();
   }, SYNC_TICK_MS);
 }
@@ -516,7 +328,12 @@ function bind() {
 async function start() {
   document.body.classList.toggle('is-mac', navigator.userAgent.includes('Mac'));
   bind();
-  const initial = await api.initial();
+  showSection(remembered('ots.settingsSection', 'connectors'));
+  showPage(location.hash.slice(1) || 'board');
+  const initial = await api.initial().catch((error) => {
+    showConnectorLoadError();
+    throw error;
+  });
   Object.assign(state, { settings: initial.settings, courses: initial.courses, cloudConnectors: initial.cloudConnectors });
   renderCourses();
   renderBoard(initial.cards);
@@ -527,477 +344,70 @@ async function start() {
   renderActivity();
   state.platform = initial.platform;
   renderSettings();
-  showSection(remembered('ots.settingsSection', 'connectors'));
-  showPage(location.hash.slice(1) || 'board');
+  renderConnectors();
   document.body.dataset.ready = 'true';
-  if (state.settings.setupStep < 6) showSetup(Math.min(state.settings.setupStep, 4));
-}
-
-const SCHOOL_CONNECTORS = [
-  ['avenue', 'D2L Brightspace (Avenue to Learn)'],
-  ['childsmath', 'Child’s Math'],
-  ['loncapa', 'LON-CAPA'],
-];
-
-function applySettings(patch) {
-  const save = saveChain.then(async () => {
-    state.settings = await api.save(patch);
-    renderSettings();
-    renderConnectors();
-  });
-  saveChain = save.catch(() => {});
-  return save;
-}
-
-function connectSchool(id) {
-  const dialog = $('credential-dialog');
-  const form = $('credential-form');
-  const password = $('credential-password');
-  const username = $('credential-user');
-  const error = $('credential-error');
-  const title = SCHOOL_CONNECTORS.find(([key]) => key === id)[1];
-  $('credential-title').textContent = `Connect ${title}`;
-  $('credential-user-label').textContent = id === 'loncapa' ? 'LON-CAPA username' : 'MacID';
-  username.value = id === 'loncapa' ? state.settings.loncapaUser : state.settings.macId;
-  password.value = '';
-  error.hidden = true;
-  dialog.showModal();
-  return new Promise((resolve) => {
-    const buttons = [...form.querySelectorAll('button')];
-    let busy = false;
-    async function connect(credentials) {
-      busy = true;
-      buttons.forEach((button) => { button.disabled = true; });
-      error.hidden = false;
-      error.textContent = 'Complete any sign-in approval on your phone.';
-      try {
-        const settings = await api.connect(id, credentials);
-        resolve(settings);
-        dialog.close();
-      } catch (failure) {
-        error.textContent = failure.message;
-      } finally {
-        busy = false;
-        password.value = '';
-        buttons.forEach((button) => { button.disabled = false; });
-      }
-    }
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      void connect({ username: username.value, password: password.value, domain: state.settings.loncapaDomain });
-    };
-    $('credential-provider').onclick = () => { void connect(); };
-    $('credential-cancel').onclick = () => dialog.close();
-    dialog.oncancel = (event) => { if (busy) event.preventDefault(); };
-    dialog.onclose = () => { password.value = ''; resolve(null); };
-  });
-}
-
-const plural = (amount, label) => `${amount} ${label}${amount === 1 ? '' : 's'}`;
-const cloudConnected = (item) => ['needs-you', 'connected'].includes(item.status);
-const hasMacCalendar = () => state.platform === 'darwin';
-
-function updateSchool(settings) {
-  state.settings = settings;
-  renderSettings();
-  renderConnectors();
-}
-
-async function connectConnector(id, { reconnect = false } = {}) {
-  const updated = await (reconnect ? api.connect(id) : connectSchool(id));
-  if (updated) updateSchool(updated);
-  return Boolean(updated);
-}
-
-function connectionRow(name, detail, action, task) {
-  const row = el('div', 'row connection-row');
-  const label = el('div', 'row-name', name);
-  if (detail) label.append(el('small', 'note', detail));
-  const button = textButton(action, 'chip-button', async () => {
-    button.disabled = true;
-    try { await task(); }
-    catch (error) { toast(error.message, 'error'); }
-    finally { button.disabled = false; }
-  });
-  button.setAttribute('aria-label', `${action} ${name}`);
-  row.append(label, button);
-  return row;
-}
-
-function showManage(name, options, disconnect) {
-  const dialog = $('manage-dialog');
-  const title = $('manage-title');
-  title.textContent = name;
-  $('manage-content').replaceChildren(
-    ...options,
-    connectionRow('Connection', '', 'Disconnect', async () => {
-      if (!window.confirm(`Disconnect ${name}?`)) return;
-      await disconnect();
-      dialog.close();
-    }),
-  );
-  dialog.showModal();
-  title.focus();
-}
-
-function connectorRow(id, name, after = () => {}) {
-  const active = state.settings.enabled[id];
-  const selected = (id === 'avenue' ? state.settings.avenueCourses : state.settings.followedCourseApps[id]) ?? null;
-  const signedOut = state.sites.some((site) => site.id === id && needsAttention(site));
-  const detail = !active ? '' : signedOut ? 'Sign-in required' : selected === null ? 'Following all courses' : `Following ${plural(selected.length, 'course')}`;
-  const choose = () => id === 'avenue' ? showSetup(2, true) : showSchoolScopes(id, name, after);
-  return connectionRow(name, detail, active ? 'Manage' : 'Connect', async () => {
-    if (!active) {
-      if (!(await connectConnector(id))) return;
-      after();
-      if (id === 'avenue') choose();
-      return;
-    }
-    const options = [connectionRow('Followed courses', detail, 'Choose', () => {
-      $('manage-dialog').close();
-      choose();
-    })];
-    if (signedOut) options.unshift(connectionRow('Sign-in required', '', 'Sign in', async () => {
-      await connectConnector(id, { reconnect: true });
-      $('manage-dialog').close();
-    }));
-    showManage(name, options, async () => {
-      updateSchool(await api.disconnect(id));
-      after();
-    });
-  });
-}
-
-function cloudRow(item, after = () => {}) {
-  const connected = cloudConnected(item);
-  const isTeams = item.id === 'teams';
-  const needsSignIn = item.status === 'needs-you';
-  const detail = needsSignIn ? 'Check account access' : isTeams
-    ? `Following ${plural(item.selection.length, 'team')}`
-    : item.selection.map(({ name }) => name).join(', ') || 'Choose a calendar';
-  return connectionRow(item.name, connected ? detail : '', connected ? 'Manage' : 'Connect', () => {
-    if (!connected) { showCloud(item, after); return; }
-    showManage(item.name, [
-      connectionRow(needsSignIn ? 'Account access' : isTeams ? 'Followed teams' : 'Destination', detail, needsSignIn ? 'Reconnect' : 'Choose', () => {
-        $('manage-dialog').close();
-        showCloud(item, after);
-      }),
-    ], async () => {
-      await api.cloudDisconnect(item.id);
-      after();
-    });
-  });
-}
-
-function appleRow(after = () => {}) {
-  const name = 'Apple Calendar';
-  const { appleCalendar, appleCalendarDestination } = state.settings;
-  const detail = appleCalendarDestination || 'OnTheSamePage';
-  return connectionRow(name, appleCalendar ? detail : '', appleCalendar ? 'Manage' : 'Connect', async () => {
-    if (!appleCalendar) {
-      if ((await api.calendarAccess(true)) !== 'granted') throw new Error('Allow Calendar access in System Settings to connect.');
-      showAppleCalendar(after);
-      return;
-    }
-    showManage(name, [
-      connectionRow('Destination', detail, 'Choose', () => {
-        $('manage-dialog').close();
-        showAppleCalendar(after);
-      }),
-    ], async () => {
-      await applySettings({ appleCalendar: false });
-      after();
-    });
-  });
-}
-
-function availableCloud() {
-  return state.cloudConnectors.filter((item) => item.status !== 'unavailable' && (item.id !== 'icloud' || !hasMacCalendar() || cloudConnected(item)));
-}
-
-function renderConnectors() {
-  const groups = { 'Course apps': [], Calendars: [] };
-  const catalogue = { 'Course apps': [], Calendars: [] };
-  const host = $('connector-catalogue');
-  const close = () => $('catalogue-dialog').close();
-  for (const [id, name] of SCHOOL_CONNECTORS) {
-    const active = state.settings.enabled[id];
-    (active ? groups : catalogue)['Course apps'].push(connectorRow(id, name, active ? undefined : close));
-  }
-  for (const item of availableCloud()) {
-    const active = cloudConnected(item);
-    (active ? groups : catalogue)[item.id === 'teams' ? 'Course apps' : 'Calendars'].push(cloudRow(item, active ? undefined : close));
-  }
-  if (hasMacCalendar()) {
-    const active = state.settings.appleCalendar;
-    (active ? groups : catalogue).Calendars.unshift(appleRow(active ? undefined : close));
-  }
-  function renderGroups(container, entries, empty) {
-    const sections = Object.entries(entries).filter(([, rows]) => rows.length).map(([name, rows]) => {
-      const section = el('section', 'connector-group');
-      const list = el('div', 'rows');
-      list.append(...rows);
-      section.append(el('h3', '', name), list);
-      return section;
-    });
-    container.replaceChildren(...(sections.length ? sections : [el('p', 'empty', empty)]));
-  }
-  renderGroups($('connected-list'), groups, 'Add a course app or calendar to start syncing.');
-  renderGroups(host, catalogue, 'All available connectors are connected.');
-}
-
-function showCatalogue() {
-  renderConnectors();
-  $('catalogue-dialog').showModal();
-  $('catalogue-title').focus();
-}
-
-function showSchoolScopes(id, name, after = () => {}) {
-  const saved = state.settings.followedCourseApps[id];
-  showCloud({ id, name, selection: saved?.map((id) => ({ id })) || [], schoolScoped: true, defaultAll: saved === null, status: 'connected' }, after);
-}
-
-function showAppleCalendar(after = () => {}) {
-  const destination = state.settings.appleCalendarDestination;
-  const selection = destination ? [{ id: destination === 'OnTheSamePage' ? 'new-calendar' : destination }] : [];
-  showCloud({ id: 'apple-native', name: 'Apple Calendar', selection, status: 'connected' }, after);
-}
-
-let cloudView = 0;
-
-function showCloud(item, after = () => {}) {
-  const view = ++cloudView;
-  const dialog = $('cloud-dialog');
-  const title = $('cloud-title');
-  const content = $('cloud-content');
-  const actions = $('cloud-actions');
-  const message = $('cloud-message');
-  let busy = false;
-  let signingIn = false;
-  title.textContent = item.name;
-  function button(text, callback, primary = false) {
-    const control = textButton(text, primary ? 'ink-button' : 'text-button', async () => {
-      if (busy) return;
-      busy = true;
-      const buttons = [...actions.querySelectorAll('button')];
-      buttons.filter((node) => node.textContent !== 'Close').forEach((node) => { node.disabled = true; });
-      try { await callback(); }
-      catch (error) { if (view === cloudView && dialog.open) message.textContent = error.message; }
-      finally { busy = false; buttons.forEach((node) => { node.disabled = false; }); }
-    });
-    actions.append(control);
-  }
-  function reset() {
-    content.replaceChildren();
-    actions.replaceChildren();
-    actions.append(textButton('Close', 'text-button', () => {
-      if (busy && !signingIn) return;
-      if (signingIn) report(api.cloudCancel(item.id));
-      dialog.close();
-    }));
-    message.textContent = '';
-  }
-  function choose(choices) {
-    reset();
-    const multiple = item.id === 'teams' || item.schoolScoped;
-    title.textContent = item.schoolScoped ? 'Choose your courses' : item.id === 'teams' ? 'Choose your teams' : 'Choose a calendar';
-    const selected = new Set((item.defaultAll ? choices : item.selection).map(({ id }) => id));
-    const items = multiple ? choices
-      : [{ id: 'new-calendar', name: 'OnTheSamePage calendar' }, ...choices];
-    if (!multiple && items.length && !items.some(({ id }) => selected.has(id))) selected.add(items[0].id);
-    const fields = items.map(({ id, name }) => {
-      const input = el('input');
-      input.type = multiple ? 'checkbox' : 'radio';
-      input.name = 'cloud-destination';
-      input.value = id;
-      input.checked = selected.has(id);
-      const row = el('label', 'row setup-option');
-      row.append(input, el('span', 'row-name', name));
-      content.append(row);
-      return input;
-    });
-    if (!fields.length) message.textContent = item.schoolScoped ? 'There are no separate course pages to choose.' : item.id === 'teams' ? 'No teams found.' : 'No calendars found.';
-    else button(item.schoolScoped ? 'Save courses' : item.id === 'teams' ? 'Save teams' : 'Publish here', async () => {
-      const destinations = fields.filter(({ checked }) => checked).map(({ value }) => value);
-      if (item.id === 'apple-native') {
-        state.settings = await api.calendarDestination(destinations[0]);
-        renderSettings();
-        renderConnectors();
-      } else if (item.schoolScoped) {
-        state.settings = await api.courseAppFollow(item.id, destinations);
-        renderSettings();
-      } else await api.cloudSelect(item.id, destinations);
-      dialog.close();
-      after();
-    }, true);
-  }
-  function signIn() {
-    reset();
-    if (item.id === 'icloud') {
-      const email = el('input');
-      email.type = 'email';
-      email.autocomplete = 'username';
-      email.setAttribute('aria-label', 'Apple Account email');
-      const password = el('input');
-      password.type = 'password';
-      password.autocomplete = 'off';
-      password.setAttribute('aria-label', 'App-specific password');
-      const emailLabel = el('label', 'row-name', 'Apple Account email');
-      emailLabel.append(email);
-      const keyLabel = el('label', 'row-name', 'App-specific password');
-      keyLabel.append(password);
-      content.append(emailLabel, keyLabel);
-      message.textContent = 'Create an app-specific password in your Apple Account.';
-      button('Connect', async () => {
-        try { choose(await api.cloudConnect(item.id, { username: email.value, password: password.value })); }
-        finally { password.value = ''; }
-      }, true);
-    } else {
-      const autoCalendar = ['google', 'outlook'].includes(item.id);
-      if (autoCalendar) message.textContent = 'Deadlines will publish to your OnTheSamePage calendar. You can change it in Settings.';
-      button(autoCalendar ? 'Sign in and sync' : 'Sign in', async () => {
-        signingIn = true;
-        message.textContent = 'Finish signing in in your browser.';
-        try {
-          if (autoCalendar) {
-            const result = await api.cloudConnectCalendar(item.id);
-            if (view !== cloudView || !dialog.open) return;
-            if (result.publishing) {
-              dialog.close();
-              toast('Calendar connected. Syncing deadlines…');
-              after();
-            } else {
-              choose(result.choices);
-              message.textContent = result.detail;
-            }
-          } else {
-            const choices = await api.cloudConnect(item.id);
-            if (view === cloudView && dialog.open) choose(choices);
-          }
-        } finally { signingIn = false; }
-      }, true);
-    }
-  }
-  reset();
-  dialog.oncancel = (event) => {
-    if (signingIn) report(api.cloudCancel(item.id));
-    else if (busy) event.preventDefault();
-  };
-  dialog.showModal();
-  title.focus();
-  if (item.status === 'connected') {
-    message.textContent = 'Loading choices…';
-    (item.schoolScoped ? api.courseAppChoices(item.id) : item.id === 'apple-native' ? api.calendarChoices() : api.cloudChoices(item.id)).then((choices) => { if (view === cloudView && dialog.open) choose(choices); }).catch((error) => {
-      if (view === cloudView && dialog.open) { if (item.id !== 'apple-native' && !item.schoolScoped) signIn(); message.textContent = error.message; }
-    });
-  } else signIn();
+  if (state.settings.setupStep < 6) window.onboarding.run();
 }
 
 let setupView = 0;
 
-function showSetup(step, standalone = false) {
+// The course chooser for Avenue, opened from onboarding, Settings and the connector rows.
+function showCourses() {
   setupView += 1;
   const view = setupView;
   const dialog = $('setup-dialog');
   const content = $('setup-content');
   const actions = $('setup-actions');
   const error = $('setup-error');
-  if (step === 6) { dialog.close(); showPage('board'); return; }
   if (!dialog.open) dialog.showModal();
-  $('setup-title').textContent = ['Welcome to OnTheSamePage', 'Connect Brightspace', 'Choose your courses', 'Connect a calendar', 'Other course apps'][step];
+  $('setup-title').textContent = 'Choose your courses';
   $('setup-title').focus();
   content.replaceChildren();
   actions.replaceChildren();
   error.hidden = true;
-  const back = $('setup-back');
-  back.hidden = standalone || step === 0;
-  const move = async (next) => {
-    await applySettings({ setupStep: next });
-    showSetup(next);
-  };
-  back.onclick = () => report(move(step === 3 && !state.settings.enabled.avenue ? 1 : step - 1));
-  function action(name, task, style = 'ink-button', target = actions) {
-    const button = textButton(name, style, async () => {
+  const save = textButton('Cancel', 'text-button', () => dialog.close());
+  actions.append(save);
+  content.append(el('p', 'note', 'Checking your enrolments…'));
+  api.avenueCourses().then((courses) => {
+    if (view !== setupView || !dialog.open) return;
+    const list = el('div', 'setup-choices');
+    content.replaceChildren(list);
+    const active = courses.filter((course) => course.isActive);
+    if (!active.length) content.append(el('p', 'note', 'No active courses found.'));
+    const selected = new Set(state.settings.avenueCourses ?? []);
+    const follow = textButton('Save courses', 'ink-button', async () => {
       const buttons = [...dialog.querySelectorAll('button:not(:disabled)')];
       for (const item of buttons) item.disabled = true;
       error.hidden = true;
-      try { await task(); }
-      catch (failure) { error.textContent = failure.message; error.hidden = false; }
+      try {
+        await applySettings({ avenueCourses: [...selected] });
+        if (selected.size) await api.syncNow('avenue');
+        dialog.close();
+      } catch (failure) { error.textContent = failure.message; error.hidden = false; }
       finally { for (const item of buttons) item.disabled = false; }
     });
-    target.append(button);
-    return button;
-  }
-  async function connect(id) {
-    return connectConnector(id);
-  }
-  if (step === 0) {
-    const mark = icon('logo');
-    mark.classList.add('setup-logo');
-    mark.setAttribute('aria-hidden', 'true');
-    content.append(mark, el('p', 'note', 'Bring your course deadlines and notices into one place.'));
-    action('Get started', () => move(1));
-    action('Open board', () => move(6), 'text-button');
-  } else if (step === 1) {
-    content.append(el('p', 'note', 'Connect D2L Brightspace (Avenue to Learn) to bring in your deadlines and notices.'));
-    action(state.settings.enabled.avenue ? 'Choose courses' : 'Connect Brightspace', async () => {
-      if (!state.settings.enabled.avenue && !(await connect('avenue'))) return;
-      await move(2);
+    actions.append(follow);
+    const count = () => { follow.textContent = selected.size ? `Follow ${selected.size} ${selected.size === 1 ? 'course' : 'courses'}` : 'Save courses'; };
+    const checks = active.map((course) => {
+      const id = String(course.orgUnitId);
+      const row = el('label', 'row setup-option');
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = selected.has(id);
+      check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); count(); });
+      row.append(check, el('span', 'row-name', [course.code, course.name].filter(Boolean).join(' · ')));
+      list.append(row);
+      return [id, check];
     });
-    action('Skip for now', () => move(3), 'text-button');
-  } else if (step === 2) {
-    action(standalone ? 'Cancel' : 'Skip for now', () => standalone ? dialog.close() : move(3), 'text-button');
-    content.append(el('p', 'note', 'Checking your enrolments…'));
-    api.avenueCourses().then((courses) => {
-      if (view !== setupView || !dialog.open) return;
-      const list = el('div', 'setup-choices');
-      content.replaceChildren(list);
-      const active = courses.filter((course) => course.isActive);
-      if (!active.length) content.append(el('p', 'note', 'No active courses found.'));
-      const selected = new Set(state.settings.avenueCourses ?? []);
-      const follow = action('Save courses', async () => {
-        await applySettings({ avenueCourses: [...selected], ...(!standalone && { setupStep: 3 }) });
-        if (selected.size) await api.syncNow('avenue');
-        if (standalone) dialog.close(); else showSetup(3);
-      });
-      const count = () => { follow.textContent = selected.size ? `Follow ${selected.size} ${selected.size === 1 ? 'course' : 'courses'}` : 'Save courses'; };
-      const checks = active.map((course) => {
-        const id = String(course.orgUnitId);
-        const row = el('label', 'row setup-option');
-        const check = el('input');
-        check.type = 'checkbox';
-        check.checked = selected.has(id);
-        check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); count(); });
-        row.append(check, el('span', 'row-name', [course.code, course.name].filter(Boolean).join(' · ')));
-        list.append(row);
-        return [id, check];
-      });
-      if (checks.length > 1) list.before(textButton('Select active courses', 'text-button', () => {
-        for (const [id, check] of checks) { selected.add(id); check.checked = true; }
-        count();
-      }));
+    if (checks.length > 1) list.before(textButton('Select active courses', 'text-button', () => {
+      for (const [id, check] of checks) { selected.add(id); check.checked = true; }
       count();
-    }).catch(() => {
-      if (view === setupView && dialog.open) content.replaceChildren(el('p', 'note', 'Couldn’t load your courses. Try again from Connectors.'), textButton('Try again', 'text-button', () => showSetup(2, standalone)));
-    });
-  } else if (step === 3) {
-    if (hasMacCalendar()) content.append(appleRow(() => showSetup(3)));
-    for (const item of availableCloud().filter(({ id }) => id !== 'teams')) content.append(cloudRow(item, () => showSetup(3)));
-    if (!content.children.length) content.append(el('p', 'note', 'There are no calendars available in this build.'));
-    const hasCalendar = state.settings.appleCalendar || availableCloud().some(({ id, selection }) => id !== 'teams' && selection.length);
-    action(hasCalendar ? 'Continue' : 'Skip for now', () => move(4));
-  } else if (step === 4) {
-    for (const [id, name] of SCHOOL_CONNECTORS.slice(1)) content.append(connectorRow(id, name, () => showSetup(4)));
-    const teams = availableCloud().find(({ id }) => id === 'teams');
-    if (teams) content.append(cloudRow(teams, () => showSetup(4)));
-    action('Open board', async () => {
-      await move(6);
-      for (const site of state.sites) {
-        if (state.settings.enabled[site.id]) report(api.syncNow(site.id));
-      }
-      report(api.cloudSync());
-    });
-  }
+    }));
+    count();
+  }).catch(() => {
+    if (view === setupView && dialog.open) content.replaceChildren(el('p', 'note', 'Couldn’t load your courses.'), textButton('Try again', 'text-button', showCourses));
+  });
 }
 
 start().catch((error) => toast(error.message, 'error'));
+
