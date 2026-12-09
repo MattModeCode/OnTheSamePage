@@ -1,6 +1,6 @@
 'use strict';
 
-// Paste tasks: text in, a list of tickets to check, then onto the board. The board redraws itself from app:board.
+// Describe it (paste tasks): text in, a list of tickets to check, then onto the board. The board redraws itself from app:board.
 (() => {
   const api = window.ots;
   const { el, textButton } = window.tickets;
@@ -16,11 +16,14 @@
   function say(text, isError = false) {
     $('import-message').textContent = text;
     $('import-message').className = isError ? 'form-error' : 'note';
+    if (isError) window.addMenu.shake($('import-form'));
   }
 
   function show() {
     const reviewing = tickets.length > 0;
-    $('import-input').hidden = reviewing;
+    // The extraction is running: skeleton ticket rows stand in for the tickets still being found.
+    $('import-reading').hidden = !(busy && !reviewing);
+    $('import-input').hidden = reviewing || !$('import-reading').hidden;
     $('import-preview').hidden = !reviewing;
     $('import-back').hidden = !reviewing;
     $('import-back').disabled = busy;
@@ -63,7 +66,8 @@
         if (mine !== run) return;
         tickets = [];
         $('import-text').value = '';
-        say([`Added ${plural(added)}.`, skipped && `${skipped} already on the board.`, failed && `${failed} could not be added.`].filter(Boolean).join(' '), failed > 0);
+        $('import-dialog').close();
+        toast([`Added ${plural(added)}.`, skipped && `${skipped} already on the board.`, failed && `${failed} could not be added.`].filter(Boolean).join(' '), failed > 0 ? 'error' : 'info');
       } else {
         const provider = $('import-provider').value;
         say('Reading your tasks. A local model can take a moment to load.');
@@ -88,14 +92,15 @@
     show();
   }
 
-  $('import-open').addEventListener('click', () => {
+  function open() {
     $('import-provider').replaceChildren();
     reset();
     $('import-dialog').showModal();
     $('import-text').focus();
     const mine = run;
     loadProviders(mine).catch((error) => { if (mine === run) say(error.message, true); });
-  });
+  }
+  window.importTasks = { open };
   $('import-provider').addEventListener('change', show);
   $('import-form').addEventListener('submit', submit);
   $('import-back').addEventListener('click', () => { reset(); $('import-text').focus(); });

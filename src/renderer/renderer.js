@@ -247,6 +247,7 @@ function renderActivity() {
     nodes.push(feedRow(event));
   }
   $('activity-log').replaceChildren(...nodes);
+  $('activity-log').removeAttribute('aria-busy');
   $('activity-empty').hidden = shown.length > 0;
 }
 
@@ -274,6 +275,7 @@ const byDoneAt = (a, b) => (Date.parse(b.doneAt) || 0) - (Date.parse(a.doneAt) |
 
 function fill(listId, countId, items, build, emptyText) {
   $(listId).replaceChildren(...(items.length ? items.map(build) : [el('p', 'empty', emptyText)]));
+  $(listId).removeAttribute('aria-busy');
   if (countId) $(countId).textContent = String(items.length);
 }
 
@@ -314,21 +316,20 @@ function setDone(show) {
 
 function setAdding(open) {
   $('add-card').hidden = !open;
-  $('add-toggle').setAttribute('aria-expanded', String(open));
   if (open) $('add-title').focus();
 }
 
 async function addCard(event) {
   event.preventDefault();
   const title = $('add-title').value.trim();
-  if (!title) { $('add-title').focus(); return; }
+  if (!title) { window.addMenu.shake($('add-card')); $('add-title').focus(); return; }
   const due = $('add-due').value;
   try {
     renderBoard(await api.addCard({ title, course: $('add-course').value, dueAt: due ? new Date(due).toISOString() : null }));
     $('add-title').value = '';
     $('add-due').value = '';
     setAdding(false);
-  } catch (error) { toast(error.message, 'error'); }
+  } catch (error) { window.addMenu.shake($('add-card')); toast(error.message, 'error'); }
 }
 
 function focusCard(id) {
@@ -485,7 +486,6 @@ function bind() {
   for (const item of document.querySelectorAll('[data-page]')) item.addEventListener('click', () => showPage(item.dataset.page));
   window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
   $('add-card').addEventListener('submit', addCard);
-  $('add-toggle').addEventListener('click', () => setAdding($('add-card').hidden));
   $('add-cancel').addEventListener('click', () => setAdding(false));
   $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
