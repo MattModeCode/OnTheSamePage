@@ -27,6 +27,7 @@ const READ_PAGE = `(() => ({
 const READ_CHILDSMATH_PAGE = `(() => ({
   url: location.href,
   title: document.title.trim(),
+  heading: document.querySelector('h1')?.innerText.trim() || '',
   signedOut: !/(^|\\.)childsmath\\.ca$/.test(location.hostname) || !location.pathname.startsWith('/childsa/')
     || location.pathname.endsWith('/main_login.php') || !document.querySelector('a[href*="main_logout.php"]'),
   rows: [...document.querySelectorAll('tr')].map((row) => [...row.children].map((cell) => cell.innerText)),
@@ -38,6 +39,7 @@ const READ_CHILDSMATH_PAGE = `(() => ({
 const READ_LONCAPA_PAGE = `(() => ({
   url: location.href,
   title: document.title.trim(),
+  heading: document.querySelector('h1')?.innerText.trim() || '',
   signedOut: Boolean(document.querySelector('form[name="client"] input[type="password"]')),
   rows: [...document.querySelectorAll('tr')].map((row) => ({
     cells: [...row.children].map((cell) => cell.innerText),

@@ -145,7 +145,7 @@ test('Child\'s Math items take the course named in their text, else the configur
   ];
   ingestChildsMath(b, items, config, NOW);
   assert.deepEqual(b.list().map((card) => card.course), ['MATH 1ZA3', 'MATH 1ZC3']);
-  assert.equal(courseForChildsMath(items[0], { courses: config.courses }), '', 'no default means no calendar');
+  assert.equal(courseForChildsMath(items[0], { courses: config.courses }), 'Math', 'two known math courses are ambiguous');
 });
 
 test('a pass leaves cards that already have an event alone unless they changed', async () => {

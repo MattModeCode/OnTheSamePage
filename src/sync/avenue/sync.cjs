@@ -158,11 +158,12 @@ async function selectCourses(crawler, config, log) {
   // No hand-written course list and nothing picked yet: every active enrolment is in scope.
   if (Array.isArray(config.avenueCourses) || config.courses.length === 0) {
     const selected = Array.isArray(config.avenueCourses) ? new Set(config.avenueCourses) : null;
-    return enrolled.filter((course) => !selected || selected.has(String(course.orgUnitId))).map((course) => ({
+    const courses = enrolled.filter((course) => !selected || selected.has(String(course.orgUnitId))).map((course) => ({
       ...course,
       code: matchCourse(course, config)?.folder || course.code || course.name,
       original: course,
     }));
+    return { courses, enrolled };
   }
   const courses = [];
   const unmatched = [];
@@ -176,7 +177,7 @@ async function selectCourses(crawler, config, log) {
   if (unmatched.length) log(`Avenue: not syncing ${unmatched.join('; ')}.`);
   if (courses.length === 0) throw new Error('None of the configured courses were found on Avenue.');
   log(`Avenue: ${courses.length} of ${enrolled.length} enrolled courses are in scope.`);
-  return courses;
+  return { courses, enrolled };
 }
 
 // A light pass for the board: enrolments, assignment folders with own submissions, quizzes and the calendar.
@@ -184,13 +185,13 @@ async function selectCourses(crawler, config, log) {
 async function runAvenueDeadlines(deps) {
   const { fetchFn, config, log = () => {} } = deps;
   const crawler = newCrawler(fetchFn, core.DEFAULT_SETTINGS);
-  const courses = await selectCourses(crawler, config, log);
+  const { courses, enrolled } = await selectCourses(crawler, config, log);
   const deadlines = [];
   for (const course of courses) {
     const outcome = await crawler.crawlDeadlines(course);
     for (const deadline of outcome.deadlines) deadlines.push({ ...deadline, course: course.code });
   }
-  return { courses: courses.length, deadlines };
+  return { courses: courses.length, enrolled, deadlines };
 }
 
 // One pass: crawl the configured courses, plan against the ledger, download what is new.
@@ -201,7 +202,7 @@ async function runAvenueSync(deps) {
   let manifest = downloads ? await loadManifest(manifestFile) : null;
 
   setProgress({ phase: 'crawling', done: 0, total: 0 });
-  const courses = await selectCourses(crawler, config, log);
+  const { courses, enrolled } = await selectCourses(crawler, config, log);
   if (manifest) manifest = core.rememberCourses(manifest, courses);
 
   const work = [];
@@ -268,7 +269,7 @@ async function runAvenueSync(deps) {
   if (manifest) await saveManifest(manifestFile, downloadsFinished ? { ...manifest, lastSyncedAt: finishedAt } : manifest);
   const skipped = core.countSkips(skips);
   const texts = collectAnnouncements(crawled);
-  return { courses: courses.length, downloaded, adopted, unchanged, failed, skipped, skips, deadlines, texts, finishedAt };
+  return { courses: courses.length, enrolled, downloaded, adopted, unchanged, failed, skipped, skips, deadlines, texts, finishedAt };
 }
 
 function summarize(result) {

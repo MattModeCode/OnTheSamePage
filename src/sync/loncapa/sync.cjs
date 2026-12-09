@@ -26,15 +26,23 @@ async function runLoncapaSync({ visit, home, ledgerFile, captureDir, followed = 
       if (page.signedOut) throw new SessionExpired('LON-CAPA', 'LON-CAPA signed out during the sync.');
       pages.push(page);
       const label = [course.label, page.title].filter(Boolean).join(' - ');
+      // The navmaps URL and title can be identical across two roles.
+      const pageKey = courses.length > 1 ? [label, course.role].filter(Boolean).join(' - ') : label;
       const items = parseNavRows(page.rows, { now: now(), source: page.url, page: label });
-      for (const item of items) found.set(`${normalise(label)}|${normalise(item.title)}`, item);
+      for (const item of items) {
+        found.set(`${normalise(pageKey)}|${normalise(item.title)}`, {
+          ...item, pageKey, heading: page.heading,
+          courseTitle: course.displayName || (!courses.length ? roles.title : ''), role: course.role,
+        });
+      }
       if (items.length) break;
     }
   }
   for (const [index, page] of pages.entries()) await snapshot(captureDir, index, page);
   const { added, changed } = await recordItems({ found, ledgerFile, label: 'LON-CAPA', now: now() });
   if (found.size === 0) log(`LON-CAPA: read ${pages.length} pages but found no due dates. The pages are saved in ${captureDir} so the parser can be fitted to them.`, 'error');
-  return { pages: pages.length, courses: targets.length, items: [...found.values()], added, changed, captureDir };
+  const courseOptions = targets.filter(({ role }) => role).map(({ role, displayName }) => ({ id: role, label: displayName }));
+  return { pages: pages.length, courses: targets.length, courseOptions, items: [...found.values()], added, changed, captureDir };
 }
 
 function summarize(result) {
