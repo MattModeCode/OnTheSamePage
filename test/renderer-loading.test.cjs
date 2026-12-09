@@ -154,13 +154,13 @@ test('startup uses ticket, notice and Done placeholders and waits before paintin
   const pending = run(`
     bind = () => {};
     showPage = () => {};
-    const showSection = () => {};
-    const renderStatus = () => {};
-    const renderLink = () => {};
-    const renderSettings = () => {};
-    const renderConnectors = () => {};
-    const connectorPlaceholders = () => el('div');
-    const settingsPlaceholders = () => el('div');
+    renderStatus = () => {};
+    globalThis.showSection = () => {};
+    globalThis.renderLink = () => {};
+    globalThis.renderSettings = () => {};
+    globalThis.renderConnectors = () => {};
+    globalThis.connectorPlaceholders = () => el('div');
+    globalThis.settingsPlaceholders = () => el('div');
     start();
   `);
   run('renderBoard(); renderNotices(); setDone(true);');
