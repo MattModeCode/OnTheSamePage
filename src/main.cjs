@@ -20,6 +20,7 @@ const { runLoncapaSync, courseChoices: loncapaChoices, summarize: summarizeLonca
 const { createLock } = require('./sync/lock.cjs');
 const { skipReason, createSkipNotes } = require('./sync/deadline-skip.cjs');
 const { decideDeadlineRun } = require('./sync/deadline-mode.cjs');
+const { loadLedger } = require('./sync/ledger.cjs');
 const { openBoard } = require('./board/store.cjs');
 const { createBoardApi } = require('./board/api.cjs');
 const { listProviders, extractTickets } = require('./ai/providers.cjs');
@@ -309,6 +310,7 @@ async function requireSession(id) {
 }
 
 const COURSES_FILE = path.join(__dirname, '..', 'config', 'courses.json');
+let avenueEnrolments = [];
 
 // The course folder is a setting of each computer; the file's own root is only the fallback.
 // A courses.json in the app data folder replaces the bundled one, for pinning Echo360 sections and folder names by hand.
@@ -318,6 +320,9 @@ const loadConfig = () => {
   return { ...config, root: settings?.courseRoot || config.root, avenueCourses: settings?.avenueCourses,
     calendarDestination: settings?.appleCalendarDestination };
 };
+const courseConfig = () => ({
+  ...loadConfig(), knownCourses: avenueEnrolments, followedCourseApps: settings?.followedCourseApps,
+});
 
 function publishBoard() {
   send('app:board', board.lanes());
@@ -446,6 +451,7 @@ async function syncAvenue() {
   });
   send('app:sync', { id: 'avenue', phase: 'idle', done: 0, total: 0 });
   log(summarizeAvenue(result), result.failed ? 'error' : 'success');
+  avenueEnrolments = result.enrolled;
   await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Avenue');
   const imported = importAvenueNotices({ sources: result.texts, notices, board });
   const noticeEvent = activityEvents.noticesEvent(imported.added);
@@ -466,6 +472,7 @@ async function syncAvenueDeadlines() {
   }
   deadlineNotes.resume();
   const result = await runAvenueDeadlines({ config: loadConfig(), fetchFn: (url) => sessions.fetch('avenue', url), log: () => {} });
+  avenueEnrolments = result.enrolled;
   await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Avenue');
 }
 
@@ -481,7 +488,7 @@ async function syncChildsMath() {
   });
   send('app:sync', { id: 'childsmath', phase: 'idle', done: 0, total: 0 });
   log(summarizeChildsMath(result), result.items.length ? 'success' : 'error');
-  await takeSourceChanges(ingestChildsMath(board, result.items, loadConfig()), "Child's Math");
+  await takeSourceChanges(ingestChildsMath(board, result.items, { courseOptions: result.courseOptions }), "Child's Math");
 }
 
 async function syncLoncapa() {
@@ -496,7 +503,7 @@ async function syncLoncapa() {
   });
   send('app:sync', { id: 'loncapa', phase: 'idle', done: 0, total: 0 });
   log(summarizeLoncapa(result), result.items.length ? 'success' : 'error');
-  await takeSourceChanges(ingestLoncapa(board, result.items, loadConfig()), 'LON-CAPA');
+  await takeSourceChanges(ingestLoncapa(board, result.items, { courseOptions: result.courseOptions }), 'LON-CAPA');
 }
 
 // Records each attempt's outcome. A session that ends part-way gets one sign-in and one rerun;
@@ -975,7 +982,17 @@ function createTray() {
 async function startBoard() {
   const directory = app.getPath('userData');
   deviceId = getDeviceId(directory);
-  board = openBoard(path.join(directory, 'board.db'), { deviceId });
+  board = openBoard(path.join(directory, 'board.db'), { deviceId, getCourseConfig: courseConfig });
+  const pageEvidence = new Map();
+  for (const [source, label] of [['childsmath', "Child's Math"], ['loncapa', 'LON-CAPA']]) {
+    try {
+      const ledger = await loadLedger(path.join(directory, `${source}-items.json`), label);
+      for (const [key, item] of Object.entries(ledger.items)) pageEvidence.set(`${source}:${key}`, item);
+    } catch {
+      log(`Board: could not read ${label} page history for subject backfill.`, 'error');
+    }
+  }
+  board.backfillCourses(pageEvidence);
   notices = openNotices(path.join(directory, 'notices.db'), { deviceId });
   if (smokeTest) return;
   boardApi = createBoardApi({

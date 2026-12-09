@@ -13,6 +13,7 @@ const { winnerId } = require('../replica/clash.cjs');
 const { SCHEMA_VERSION, backupBeforeV2, migrateToV2 } = require('./migrate.cjs');
 const { progressKey } = require('./auto-done.cjs');
 const { LATEST_DUE_YEAR, cleanTicket, sameTicket } = require('../ai/ticket.cjs');
+const { resolveCourse, DISCIPLINES } = require('./course.cjs');
 
 const KINDS = Object.freeze(['assignment', 'midterm', 'exam', 'lab', 'quiz', 'other']);
 const MAX_TITLE = 200;
@@ -126,7 +127,7 @@ const toCard = (row) => row && ({
 
 const sqlValue = (field, value) => (field === 'duePinned' ? Number(Boolean(value)) : value ?? null);
 
-function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomUUID(), deviceId = crypto.randomUUID() } = {}) {
+function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomUUID(), deviceId = crypto.randomUUID(), getCourseConfig = () => ({}) } = {}) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);
   try {
@@ -147,6 +148,12 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
   const one = (id) => toCard(db.prepare('SELECT * FROM cards WHERE id = ?').get(id));
   const must = (id) => one(id) || (() => { throw new BoardError('No such card.', 404); })();
   const stampNow = (origin) => ({ at: now().toISOString(), by: deviceId, origin });
+  const subjectConfig = (overrides) => ({
+    ...getCourseConfig(), ...overrides,
+    boardCourses: db.prepare("SELECT DISTINCT course FROM cards WHERE course <> '' AND source NOT IN ('childsmath', 'loncapa') ORDER BY course")
+      .all().map(({ course }) => course),
+  });
+  const infer = (item, config) => cleanCourse(item.course) || resolveCourse(item, subjectConfig(config));
 
   // Every write goes through here. Fields in a replicated group stamp that group with the origin and
   // bump updatedAt; local-only fields (the reopen mark) do neither.
@@ -221,6 +228,27 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
   return {
     deviceId,
     get: one,
+    resolveCourse: infer,
+
+    backfillCourses(pageEvidence = new Map()) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const config = subjectConfig();
+        const changed = [];
+        for (const card of select("WHERE trim(course) = ''")) {
+          const page = pageEvidence.get(card.sourceKey);
+          const course = resolveCourse({ ...card, page: page?.page, pageUrl: page?.source }, config);
+          if (!course) continue;
+          update(card.id, { course }, 'system');
+          changed.push(card.id);
+        }
+        db.exec('COMMIT');
+        return changed;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
 
     list({ status, course } = {}) {
       const where = [];
@@ -243,13 +271,15 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     create({ title, course, kind, dueAt }) {
       const id = makeId();
       const due = cleanDue(dueAt);
-      return insert(id, { source: 'manual', sourceKey: `manual:${id}`, course: cleanCourse(course), title: cleanTitle(title), kind: cleanKind(kind), dueAt: due }, 'user');
+      title = cleanTitle(title);
+      return insert(id, { source: 'manual', sourceKey: `manual:${id}`, course: infer({ course, title }), title, kind: cleanKind(kind), dueAt: due }, 'user');
     },
 
     createImported(input) {
       let ticket;
       try { ticket = cleanTicket(input); }
       catch (error) { throw new BoardError(error.message); }
+      ticket.course = infer(ticket);
       // The IPC and HTTP handlers share this synchronous check and insert.
       if (select('WHERE due_at IS ?', ticket.dueAt).some((card) => sameTicket(card, ticket))) return null;
       return this.create(ticket);
@@ -258,9 +288,11 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     // One card per source item. A repeat sighting only moves the date or renames; it never
     // reopens a card the user already finished. A date set by hand (an extension) holds until
     // the source itself reports a different date. A field the item leaves out (undefined) is kept.
-    upsertFromSource({ source, sourceKey, course, title, kind, dueAt, url, progressDone, progressTotal, submittedAt }) {
+    upsertFromSource(item, config) {
+      const { source, sourceKey, title, kind, dueAt, url, progressDone, progressTotal, submittedAt } = item;
       if (!source || !sourceKey) throw new BoardError('A source card needs a source and a key.');
-      const fields = { course: cleanCourse(course), title: cleanTitle(title), kind: cleanKind(kind), dueAt: cleanDue(dueAt) };
+      const reportedCourse = cleanCourse(item.course);
+      const fields = { course: reportedCourse || infer(item, config), title: cleanTitle(title), kind: cleanKind(kind), dueAt: cleanDue(dueAt) };
       const extras = {
         url: url === undefined ? undefined : cleanUrl(url),
         progressDone: progressDone === undefined ? undefined : cleanCount(progressDone, 'progressDone'),
@@ -275,6 +307,9 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
         const id = one(derived) ? makeId() : derived;
         return { card: insert(id, { source, sourceKey, ...fields, ...extras }, 'source'), change: 'created' };
       }
+      const fallback = Object.hasOwn(DISCIPLINES, source) ? DISCIPLINES[source] : '';
+      if (found.course && (!fields.course || (!reportedCourse && fields.course === fallback)
+        || (!reportedCourse && found.stamps.content?.origin === 'user'))) fields.course = found.course;
       const reported = fields.dueAt;
       const sourceMoved = found.sourceDueAt !== reported;
       const keepPinned = found.duePinned && !sourceMoved;
@@ -392,6 +427,8 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
           const merged = toReplica(cards[0]);
           const reopened = merged.status === 'todo' && merged.stamps.status?.origin === 'user';
           writeReplica(merged, local, reopened);
+          const course = !merged.course && infer(merged);
+          if (course) update(remote.id, { course }, 'system');
           changedIds.push(remote.id);
         }
         db.exec('COMMIT');
@@ -431,6 +468,8 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       try {
         if (!localWins) db.prepare('DELETE FROM cards WHERE id = ?').run(local.id);
         writeReplica(merged, holder, merged.status === 'todo' && merged.stamps.status?.origin === 'user');
+        const course = !merged.course && infer(merged);
+        if (course) update(keepId, { course }, 'system');
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');

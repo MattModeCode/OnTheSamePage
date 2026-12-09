@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 // tickets.js is a browser script; its pure helpers run here with a stub window.
-function loadTickets() {
-  const context = { window: {} };
+function loadTickets(document) {
+  const context = { window: {}, document };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'tickets.js'), 'utf8'), context);
   return context.window.tickets;
 }
@@ -18,6 +18,21 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const NOW = new Date(2026, 10, 18, 10, 0).getTime(); // Wed 18 Nov 2026, 10:00 local
+
+test('the ticket subject chip displays course codes and generic subject labels', () => {
+  const createElement = () => ({
+    dataset: {}, children: [],
+    append(...nodes) { this.children.push(...nodes); },
+    setAttribute() {}, addEventListener() {},
+  });
+  const { card } = loadTickets({ createElement, createElementNS: createElement });
+  for (const [source, course] of [['childsmath', 'MATH 1ZA3'], ['loncapa', 'Physics']]) {
+    const ticket = card({ id: 'sample', source, course, title: 'Homework', status: 'todo' }, {}, NOW);
+    const chip = ticket.children[0].children[0];
+    assert.equal(chip.className, 'ticket-course');
+    assert.equal(chip.textContent, course);
+  }
+});
 
 test('urgency follows the agreed ladder at each boundary', () => {
   assert.equal(urgencyOf(NOW - 1, NOW), 'overdue');

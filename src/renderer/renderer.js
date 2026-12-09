@@ -270,7 +270,10 @@ function fill(listId, countId, items, build, emptyText) {
 }
 
 function renderBoard(cards = state.cards) {
-  if (state.cards !== cards) { state.cards = cards; renderCourses(); }
+  if (state.cards !== cards) {
+    state.cards = cards;
+    if (renderCourses()) renderNotices();
+  }
   const lanes = { next7: [], later: [], done: [], archive: [] };
   for (const card of cards.filter(inCourse)) lanes[card.lane]?.push(card);
   const now = Date.now();
@@ -282,7 +285,10 @@ function renderBoard(cards = state.cards) {
 }
 
 function renderNotices(notices = state.notices) {
-  if (state.notices !== notices) { state.notices = notices; renderCourses(); }
+  if (state.notices !== notices) {
+    state.notices = notices;
+    if (renderCourses()) renderBoard();
+  }
   const shown = notices.filter((notice) => notice.status !== 'dismissed' && inCourse(notice));
   fill('list-notices', null, shown, (notice) => window.tickets.notice(notice, noticeHandlers), 'No notices');
   $('count-notices').textContent = String(shown.length);
@@ -307,10 +313,13 @@ async function clearNotices() {
 function renderCourses() {
   const courses = [...new Set([...state.courses, ...state.cards.map(({ course }) => course), ...state.notices.map(({ course }) => course)].filter(Boolean))].sort();
   const addCourse = $('add-course').value;
+  const filterRemoved = Boolean(state.course && !courses.includes(state.course));
+  if (filterRemoved) state.course = '';
   $('course-filter').replaceChildren(new Option('All courses', ''), ...courses.map((course) => new Option(course, course)));
   $('course-filter').value = state.course;
   $('add-course').replaceChildren(new Option('No course', ''), ...courses.map((course) => new Option(course, course)));
   $('add-course').value = courses.includes(addCourse) ? addCourse : '';
+  return filterRemoved;
 }
 
 function setDone(show) {

@@ -65,8 +65,8 @@ function importAvenueNotices({ sources, notices, board, now = new Date() }) {
     const gap = Date.parse(dueAt) - now.getTime();
     const existing = cardsByKey.get(sourceKey);
     if ((!existing && gap < -7 * DAY_MS) || gap > 400 * DAY_MS) continue;
-    const fields = { source: 'avenue', sourceKey, course: source.course, title: source.title, kind: 'other', dueAt, url: source.url };
-    if (!existing && findSameDeadline(board, fields)) continue;
+    const fields = { source: 'avenue', sourceKey, course: source.course, title: source.title, text, kind: 'other', dueAt, url: source.url };
+    if (!existing && findSameDeadline(board, { ...fields, course: board.resolveCourse(fields) })) continue;
     const entry = board.upsertFromSource(fields);
     cardsByKey.set(sourceKey, entry.card);
     if (entry.change !== 'unchanged') result.cards.push(entry);
