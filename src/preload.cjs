@@ -12,7 +12,7 @@ const subscribe = (channel, callback) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 contextBridge.exposeInMainWorld('ots', Object.freeze({
-  connect: (id, credentials) => invoke('connector:connect', { id, credentials }),
+  connect: (id, credentials, { interactive = false } = {}) => invoke('connector:connect', { id, credentials, interactive }),
   disconnect: (site) => invoke('connector:disconnect', site),
   courseAppChoices: (id) => invoke('connector:scopes', id),
   courseAppFollow: (id, selected) => invoke('connector:follow', { id, selected }),
@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   reopenCard: (id) => invoke('board:reopen', id),
   readNotice: (id) => invoke('notices:read', id),
   dismissNotice: (id) => invoke('notices:dismiss', id),
+  dismissAllNotices: () => invoke('notices:dismiss-all'),
   openNotice: (id) => invoke('notices:open', id),
   testNotification: () => invoke('notify:test'),
   openNotificationSettings: () => invoke('notify:open-settings'),

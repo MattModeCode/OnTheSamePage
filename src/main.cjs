@@ -767,24 +767,30 @@ function registerIPC() {
     await requireSession('avenue');
     return listAvenueCourses((url) => sessions.fetch('avenue', url));
   });
-  handle('connector:connect', async ({ id, credentials } = {}) => {
+  handle('connector:connect', async ({ id, credentials, interactive } = {}) => {
     const site = siteId(id);
     if (site === 'echo') throw new Error('This connector is unavailable.');
-    if (connecting.has(site)) return settings;
+    if (connecting.has(site)) throw new Error('A sign-in is already in progress. Try again when it finishes.');
     connecting.add(site);
     try {
-      let signedIn;
       if (credentials) {
         const account = site === 'loncapa' ? 'loncapa' : 'mcmaster';
-        const loginPatch = account === 'loncapa'
+        const candidate = account === 'loncapa'
           ? { loncapaUser: credentials.username, loncapaDomain: credentials.domain }
           : { macId: credentials.username };
-        validateSettings({ ...settings, ...loginPatch });
-        await store.savePassword(account, credentials.password);
-        await saveSettings(() => loginPatch);
-        signedIn = await sessions.connectWithSavedPassword(site);
-      } else signedIn = await sessions.connect(site);
-      if (!signedIn) throw new Error('Sign-in did not finish. Check your details or open the provider’s sign-in window.');
+        const { macId, loncapaUser, loncapaDomain } = validateSettings({ ...settings, ...candidate });
+        const { password } = credentials;
+        if (typeof password !== 'string' || !password || password.length > 256) throw new Error('Enter a password.');
+        if (!(account === 'loncapa' ? loncapaUser : macId)) throw new Error('Enter your username.');
+        const email = account === 'loncapa' ? loncapaUser : `${macId}@mcmaster.ca`;
+        await sessions.connectWithCredentials(site, { email, password, domain: loncapaDomain }, async () => {
+          await store.savePassword(account, password);
+          await saveSettings(() => account === 'loncapa' ? { loncapaUser, loncapaDomain } : { macId });
+        });
+      } else if (!await sessions.connect(site, { showWindow: interactive !== true })) {
+        if (interactive === true) throw new Error('Could not confirm the connection. Try again.');
+        throw new Error('Sign-in did not finish. Check your details or open the provider’s sign-in window.');
+      }
       await saveSettings((current) => ({ enabled: { ...current.enabled, [site]: true } }));
       if (site !== 'avenue' || settings.avenueCourses?.length || settings.avenueCourses === null) requestSync(site);
       return settings;
@@ -898,6 +904,10 @@ function registerIPC() {
   });
   handle('notices:read', async (id) => { notices.markRead(String(id)); replicator?.notifyChange(); return visibleNotices(); });
   handle('notices:dismiss', async (id) => { notices.dismiss(String(id)); replicator?.notifyChange(); return visibleNotices(); });
+  handle('notices:dismiss-all', async () => {
+    if (notices.dismissAll()) replicator?.notifyChange();
+    return visibleNotices();
+  });
   // The window cannot navigate on its own, so the link opens in the default browser, for Avenue addresses only.
   handle('notices:open', async (id) => {
     const url = notices.get(String(id))?.url;
@@ -1003,7 +1013,7 @@ async function createWindow() {
     title: 'OnTheSamePage', width: 1240, height: 900, minWidth: 760, minHeight: 560,
     backgroundColor: WINDOW_BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'],
     ...(process.platform === 'darwin'
-      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 23 } }
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 9 } }
       : { icon: path.join(__dirname, '..', 'assets', 'icon.png') }),
     show: !smokeTest && !startedHidden,
     webPreferences: {

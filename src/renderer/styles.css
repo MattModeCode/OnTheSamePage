@@ -97,13 +97,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---- Shell ---- */
 
-.app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); height: 100vh; }
+:root { --window-bar-height: 30px; }
+.window-bar { height: var(--window-bar-height); background: var(--sunken); -webkit-app-region: drag; }
+.window-bar :is(button, input, select, textarea, a) { -webkit-app-region: no-drag; }
+.app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); height: calc(100vh - var(--window-bar-height)); }
 .rail {
   display: flex; flex-direction: column; align-items: center; gap: 18px;
   padding: 14px 0 16px; border-right: 1px solid var(--edge); background: var(--ground);
   -webkit-app-region: drag;
 }
-.is-mac .rail { padding-top: 40px; }
 .rail a, .rail button { -webkit-app-region: no-drag; }
 .rail-logo { display: block; width: 36px; height: 36px; border-radius: 10px; }
 .rail-logo svg { width: 36px; height: 36px; stroke: none; }
@@ -186,6 +188,11 @@ input:focus-visible, select:focus-visible { outline: none; border-color: var(--i
 
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .column h2 { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.board > .column > h2, .notices-head { min-height: 26px; }
+.notices-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+.notices-head h2 { margin: 0; }
+#notices-clear { height: 26px; padding-inline: 9px; font-size: 12px; }
+.board-entry-skeleton + .stack { display: none; }
 .stack { display: grid; gap: 8px; }
 .stack.grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
 .empty { padding: 14px 4px; color: var(--muted); font-size: 13px; }
@@ -372,14 +379,16 @@ body.is-mac .not-mac { display: none; }
 
 .setup-dialog {
   width: min(520px, calc(100% - 36px));
-  max-height: calc(100% - 36px);
+  top: var(--window-bar-height);
+  max-height: calc(100% - var(--window-bar-height) - 36px);
   padding: 0;
   color: var(--ink);
   background: var(--ground);
   border: 1px solid var(--edge-strong);
   border-radius: var(--radius);
 }
-.setup-dialog::backdrop { background: rgb(0 0 0 / 38%); }
+.setup-dialog::backdrop { background: rgb(0 0 0 / 38%); clip-path: inset(var(--window-bar-height) 0 0); }
+#credential-progress:empty { display: none; }
 .setup-inner { padding: 28px; }
 .setup-inner h1 { margin: 12px 0 18px; }
 #setup-content, .setup-choices { display: grid; gap: 8px; }

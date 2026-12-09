@@ -1,7 +1,7 @@
 /* Onboarding: full-screen first run, left column of steps, right panel showing a tilted mock of the app window.
    Light and dark both come from the custom properties in styles.css. Shared motion classes are in motion.css. */
 
-.onb { position: fixed; inset: 0; z-index: 40; display: flex; background: var(--ground); color: var(--ink); font-family: var(--font); font-variant-numeric: tabular-nums; transition: opacity 350ms var(--ease); }
+.onb { position: fixed; inset: var(--window-bar-height) 0 0; z-index: 40; display: flex; background: var(--ground); color: var(--ink); font-family: var(--font); font-variant-numeric: tabular-nums; transition: opacity 350ms var(--ease); }
 .onb--leave { opacity: 0; pointer-events: none; }
 
 .onb-left { flex: 1 1 0; min-width: 0; padding: 40px 48px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: flex 900ms var(--ease), padding 900ms var(--ease), opacity 500ms; }

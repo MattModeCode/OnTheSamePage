@@ -232,37 +232,68 @@ function applySettings(patch) {
   });
 }
 
-function connectSchoolWithCredentials(id) {
+function renderCredentialProgress() {
+  const progress = $('credential-progress');
+  const id = progress.dataset.site;
+  if (!id) return;
+  const auth = state.sites.find((site) => site.id === id)?.auth;
+  progress.textContent = auth?.state === 'waiting-mfa' && auth.detail
+    ? auth.detail : 'Checking sign-in. Complete any approval on your phone.';
+}
+
+function connectSchoolWithCredentials(id, { update = false } = {}) {
   const dialog = $('credential-dialog');
   const form = $('credential-form');
   const password = $('credential-password');
   const username = $('credential-user');
   const error = $('credential-error');
+  const progress = $('credential-progress');
+  if (dialog.open) return Promise.resolve(null);
   const title = SCHOOL_CONNECTORS.find(([key]) => key === id)[1];
-  $('credential-title').textContent = `Connect ${title}`;
+  $('credential-title').textContent = update ? `Update password for ${title}` : `Connect ${title}`;
+  $('credential-submit').textContent = update ? 'Update password' : 'Connect';
   $('credential-user-label').textContent = id === 'loncapa' ? 'LON-CAPA username' : 'MacID';
   username.value = id === 'loncapa' ? state.settings.loncapaUser : state.settings.macId;
   password.value = '';
+  password.removeAttribute('aria-invalid');
   error.hidden = true;
+  progress.textContent = '';
+  dialog.classList.remove('shake');
   dialog.showModal();
   return new Promise((resolve) => {
     const buttons = [...form.querySelectorAll('button')];
     let busy = false;
     async function connect(credentials) {
+      if (busy) return;
       busy = true;
       buttons.forEach((button) => { button.disabled = true; });
-      error.hidden = false;
-      error.textContent = 'Complete any sign-in approval on your phone.';
+      error.hidden = true;
+      password.removeAttribute('aria-invalid');
+      username.readOnly = password.readOnly = true;
+      if (credentials) {
+        progress.dataset.site = id;
+        renderCredentialProgress();
+      } else progress.textContent = 'Finish signing in with the provider.';
       try {
-        const settings = await api.connect(id, credentials);
+        const result = api.connect(id, credentials);
+        if (credentials) delete credentials.password;
+        password.value = '';
+        const settings = await result;
         resolve(settings);
         dialog.close();
       } catch (failure) {
         error.textContent = failure.message;
+        error.hidden = false;
+        if (credentials) password.setAttribute('aria-invalid', 'true');
+        window.addMenu.shake(dialog);
       } finally {
         busy = false;
         password.value = '';
+        username.readOnly = password.readOnly = false;
+        delete progress.dataset.site;
+        progress.textContent = '';
         buttons.forEach((button) => { button.disabled = false; });
+        if (dialog.open) password.focus();
       }
     }
     form.onsubmit = (event) => {
@@ -274,6 +305,11 @@ function connectSchoolWithCredentials(id) {
     dialog.oncancel = (event) => { if (busy) event.preventDefault(); };
     dialog.onclose = () => { password.value = ''; resolve(null); };
   });
+}
+
+async function updateSchoolPassword(id) {
+  const settings = await connectSchoolWithCredentials(id, { update: true });
+  if (settings) updateSchool(settings);
 }
 
 const plural = (amount, label) => `${amount} ${label}${amount === 1 ? '' : 's'}`;
@@ -289,12 +325,12 @@ function updateSchool(settings, { saved = true } = {}) {
 
 async function finishInteractiveSignIn(id) {
   // The panel emits done after main saves the identity. Let older auto-saves settle, then
-  // check the connection without blocking edits if the provider opens another window.
+  // confirm the provider's session while leaving settings edits available.
   const pendingWrites = saveChain;
   await pendingWrites;
   let settings;
   try {
-    settings = await api.connect(id);
+    settings = await api.connect(id, undefined, { interactive: true });
   } catch (error) {
     // The account name can be saved even if the subsequent connection check fails.
     await queueSettingsWrite(async () => {
@@ -326,6 +362,7 @@ function connectSchoolInteractively(id, reconnect = false) {
   const name = window.connectorCatalog.NAMES[id];
   title.textContent = `Sign in to ${name}`;
   error.hidden = true;
+  dialog.classList.remove('shake');
   actions.replaceChildren();
   dialog.showModal();
   title.focus();
@@ -356,6 +393,30 @@ function connectSchoolInteractively(id, reconnect = false) {
       dispose(true);
       return task();
     }
+    async function confirmConnection() {
+      if (finishing || !dialog.open) return;
+      completed = true;
+      finishing = true;
+      retry.hidden = true;
+      error.hidden = true;
+      for (const button of actions.children) button.disabled = true;
+      try {
+        await finishInteractiveSignIn(id);
+        resolve(true);
+        dialog.close();
+      } catch (failure) {
+        error.textContent = failure.message;
+        error.hidden = false;
+        retry.hidden = false;
+        window.addMenu.shake(dialog);
+      } finally {
+        finishing = false;
+        for (const button of actions.children) button.disabled = false;
+        if (!retry.hidden) retry.focus();
+      }
+    }
+    const retry = textButton('Try again', 'ink-button', confirmConnection);
+    retry.hidden = true;
     const credentials = textButton('Save password to Keychain', 'text-button', () => {
       if (finishing) return;
       resolve(leaveFor(async () => {
@@ -364,7 +425,7 @@ function connectSchoolInteractively(id, reconnect = false) {
         return Boolean(settings);
       }));
     });
-    actions.append(credentials);
+    actions.append(retry, credentials);
     if (reconnect) {
       actions.append(textButton('Try saved password', 'text-button', () => {
         if (!finishing) report(leaveFor(() => api.signIn(id)));
@@ -378,23 +439,7 @@ function connectSchoolInteractively(id, reconnect = false) {
     try {
       panel = window.signinPanel.mount($('settings-signin-panel'), {
         site: id,
-        onDone: async () => {
-          if (finishing || !dialog.open) return;
-          completed = true;
-          finishing = true;
-          for (const button of actions.children) button.disabled = true;
-          try {
-            await finishInteractiveSignIn(id);
-            resolve(true);
-            dialog.close();
-          } catch (failure) {
-            error.textContent = failure.message;
-            error.hidden = false;
-          } finally {
-            finishing = false;
-            for (const button of actions.children) button.disabled = false;
-          }
-        },
+        onDone: confirmConnection,
         onCancel: close,
       });
     } catch (failure) {
@@ -486,10 +531,12 @@ function connectorRow(id, name, after = () => {}, listed = false) {
   const site = state.sites.find((site) => site.id === id);
   const signedOut = active && site && needsAttention(site);
   const waiting = signedOut && site.auth.state === 'waiting-mfa';
+  const paused = signedOut && site.auth.passwordPaused;
   const time = site?.health?.lastOkAt;
-  const detail = !active ? 'Not connected' : waiting ? 'Approve on your phone' : signedOut ? 'Needs sign-in'
+  const detail = !active ? 'Not connected' : paused ? passwordPauseMessage(site) : waiting ? 'Approve on your phone' : signedOut ? 'Needs sign-in'
     : time ? `Synced ${ago(time)}` : 'Connected';
-  return connectionRow(name, detail, signedOut ? 'Sign in' : active ? 'Manage' : listed ? 'Add' : 'Connect', async () => {
+  return connectionRow(name, detail, paused ? 'Update password' : signedOut ? 'Sign in' : active ? 'Manage' : listed ? 'Add' : 'Connect', async () => {
+    if (paused) { await updateSchoolPassword(id); return; }
     if (waiting) { manageSchool(id, name, after, true); return; }
     if (signedOut) { await connectSchoolInteractively(id, true); return; }
     if (!active) {

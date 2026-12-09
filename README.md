@@ -10,7 +10,7 @@
 
 1. **Connect** — Link McMaster's D2L Brightspace (Avenue), Child's Math, LON-CAPA, selected Microsoft Teams channels and your calendars in **Settings > Connectors**.
 2. **See it on one board** — Cards from your courses and the **Add** menu sort into **Next 7 days**, **Later** and **Notices**, with **Done** behind the header toggle.
-3. **Stay current** — Confirmed Avenue submissions and finished Child's Math or LON-CAPA work check off automatically, while **Activity** logs changes and **Sync now** refreshes connected apps.
+3. **Stay current** — Confirmed Avenue submissions and finished Child's Math or LON-CAPA work check off automatically. The Activity screen is switched off for now.
 
 ## What you get
 
@@ -51,7 +51,7 @@ Build from source (Node 22 or newer): `npm install`, then `npm run install:app` 
 
 ## First run
 
-A new install opens a three-step setup flow (welcome, connectors, notifications, **Open at login** and **Theme**) followed by a five-stop tour; use **Resume setup** on the Board or **Replay the tour** in **Settings > General > Product tour** any time. **Open at login** is on by default in **Settings > General**, and [docs/first-run.md](docs/first-run.md) covers the full flow including **Keep this computer awake** on Windows and Linux.
+A new install opens a three-step setup flow (welcome, connectors, notifications, **Open at login** and **Theme**) followed by a four-stop tour. Use **Resume setup** on the Board or **Replay the tour** in **Settings > General > Product tour** any time. **Open at login** is on by default in **Settings > General**, and [docs/first-run.md](docs/first-run.md) covers the full flow including **Keep this computer awake** on Windows and Linux.
 
 ## Reference
 

@@ -39,7 +39,7 @@ Branch `feat/onboarding-revamp`. Design reference: `.design/` (not committed): t
 
 - `window.signinPanel.mount(container, { site, onDone, onCancel })`: see `docs/signin-contract.md`.
 - `window.tour.offer()`: shows the opt-in dialog when `state.settings.tourState === 'unseen'`, and saves `done` or `skipped`.
-  `window.tour.start()` and `window.tour.replay()` run the five coach marks (Board header, a ticket, the Add button, Activity, Settings).
+  `window.tour.start()` and `window.tour.replay()` run four coach marks (Board header, a ticket, the Add button, Settings). The Activity screen is switched off for now.
   Esc and a visible Skip always end it. Opt-in dialog and the onboarding landing offer are the same dialog.
 - `window.connectorCatalog`: `GROUPS`, `NAMES`, `logo(id, size)`, `groupOf(id)`.
 - `window.onboarding.run()`: runs when `state.settings.setupStep < 6`. It writes `setupStep: 6` when it finishes, then calls `tour.offer()`.

@@ -193,6 +193,8 @@ test('wrong password ends the attempt even when the site echoes the password', a
   assert.equal(await flow.open().complete, false);
   assert.deepEqual(flow.steps.map(({ step }) => step), ['password', 'failed']);
   assert.match(flow.steps[1].error, /Fixture rejected the password/);
+  assert.ok(!flow.steps[1].error.includes(SECRET.slice(0, 12)), 'redact a password echo even when it crosses the display limit');
+  assert.ok(!flow.steps[1].error.includes(ACCOUNT));
   assert.equal(flow.calls.length, 1);
   assert.deepEqual(flow.saved, []);
   assert.equal(flow.runner.blocked.mcmaster, '');
@@ -200,6 +202,67 @@ test('wrong password ends the attempt even when the site echoes the password', a
   assert.deepEqual(flow.pending.at(-1), {});
   assert.equal(flow.runner.submitted.avenue, false);
   assert.ok(!JSON.stringify([flow.logs, flow.statuses, flow.steps, flow.runner.status, flow.runner.blocked, flow.pending]).includes(SECRET));
+});
+
+test('password refusal on a replacement screen ends the attempt and keeps the entered email', async () => {
+  const flow = scenario('email', {
+    onStep(packet, { answer }) {
+      if (packet.step === 'email') answer(packet, { value: ACCOUNT });
+      if (packet.step === 'password') answer(packet, { value: SECRET, remember: true });
+    },
+    react({ node, name, show }) {
+      if (node.attrs.id !== 'idSIButton9') return;
+      if (name === 'email') show('password');
+      if (name === 'password') {
+        show('password-refused');
+        throw new Error('The page changed after submission');
+      }
+    },
+  });
+  assert.equal(await flow.open().complete, false);
+  assert.deepEqual(flow.steps.map(({ step }) => step), ['email', 'password', 'failed']);
+  assert.equal(flow.steps.at(-1).field, 'password');
+  assert.equal(flow.steps.at(-1).error, 'That password did not match our records.');
+  assert.equal(flow.steps.at(-1).email, ACCOUNT);
+  assert.equal(flow.steps.at(-1).recoverable, true);
+  assert.deepEqual(flow.saved, []);
+  assert.equal(flow.calls.filter(({ argument }) => argument?.value === SECRET).length, 1);
+  assert.deepEqual(flow.pending.at(-1), {});
+});
+
+test('checking a candidate password uses the live rejection without writing or exposing it', async () => {
+  const flow = scenario('password', {
+    blocked: { mcmaster: 'Existing saved password was refused.' },
+    react({ node, show }) {
+      if (node.attrs.id !== 'idSIButton9') return;
+      show('password-error');
+      throw new Error('The page changed after submission');
+    },
+  });
+  assert.equal(await flow.runner.ensure('avenue', { credentials: { email: ACCOUNT, password: SECRET } }), false);
+  assert.match(flow.runner.status.avenue.message, /not accepted/);
+  assert.equal(flow.runner.blocked.mcmaster, 'Existing saved password was refused.');
+  assert.deepEqual(flow.pending.at(-1), {});
+  assert.equal(flow.calls.length, 1);
+  assert.ok(!JSON.stringify([flow.logs, flow.notes, flow.statuses, flow.runner.blocked]).includes(SECRET));
+});
+
+test('LON-CAPA rejection keeps the typed username and retries only in a new attempt', async () => {
+  const flow = scenario('loncapa', {
+    site: 'loncapa',
+    onStep(packet, { answer }) {
+      if (packet.step === 'loncapa') answer(packet, { username: 'new-fixture-user', password: SECRET, remember: true });
+    },
+    react({ node, show }) { if (node.attrs.type === 'submit') show('loncapa-refused'); },
+  });
+  assert.equal(await flow.open().complete, false);
+  assert.equal(flow.calls.length, 1);
+  assert.deepEqual(flow.saved, []);
+  const { step, field, error, username, recoverable } = flow.steps.at(-1);
+  assert.deepEqual({ step, field, error, username, recoverable }, {
+    step: 'failed', field: 'loncapa', error: 'The username or password is incorrect.',
+    username: 'new-fixture-user', recoverable: true,
+  });
 });
 
 test('a typed McMaster address is saved as the MacID only after the site accepts the password', async () => {

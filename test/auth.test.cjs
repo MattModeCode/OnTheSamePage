@@ -295,5 +295,5 @@ test('blocking an account twice in one run notifies once', async () => {
 test('a LON-CAPA form that lingers after the password says how to resume', () => {
   const step = nextStep('loncapa', page(LC, { lcLogin: true }), { ...lcCredentials, passwordTried: true, triedFor: 20000 });
   assert.equal(step.unclear, true);
-  assert.match(step.message, /Save your password again in Settings \(even if unchanged\)/);
+  assert.match(step.message, /Choose Update password to resume/);
 });

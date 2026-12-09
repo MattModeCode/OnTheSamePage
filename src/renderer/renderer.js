@@ -3,7 +3,8 @@
 const api = window.ots;
 const { el, icon, textButton } = window.tickets;
 const $ = (id) => document.getElementById(id);
-const PAGES = ['board', 'activity', 'settings'];
+const ACTIVITY_ENABLED = false;
+const PAGES = ['board', 'settings', ...(ACTIVITY_ENABLED ? ['activity'] : [])];
 const SYNC_TICK_MS = 30_000;
 const state = {
   page: 'board', settings: null, sites: [], cards: [], notices: [], courses: [], events: [],
@@ -70,6 +71,11 @@ function mfaChip(number) {
   return chip;
 }
 
+function passwordPauseMessage(site) {
+  const reason = site.auth.detail?.split('Automatic sign-in is paused.')[0].trim();
+  return `Automatic sign-in paused. ${reason || 'The saved password could not be verified.'}`;
+}
+
 function signInRow(site) {
   const { mfaNumber, state: authState } = site.auth;
   if (authState === 'waiting-mfa') {
@@ -77,6 +83,12 @@ function signInRow(site) {
     const row = bannerRow(`Approve ${site.title} sign-in on your phone${mfaNumber ? ` with number ${mfaNumber}` : ''}.`, [show]);
     if (mfaNumber) row.prepend(mfaChip(mfaNumber));
     return row;
+  }
+  if (site.auth.passwordPaused) {
+    const update = textButton('Update password', 'ink-button small', () => report(updateSchoolPassword(site.id)));
+    update.setAttribute('aria-label', `Update password for ${site.title}`);
+    update.setAttribute('aria-haspopup', 'dialog');
+    return bannerRow(`${site.title} · ${passwordPauseMessage(site)}`, [update]);
   }
   const signIn = textButton('Sign in', 'ink-button small', async () => {
     signIn.disabled = true;
@@ -111,6 +123,7 @@ function peerRows() {
 
 function renderStatus(sites = state.sites) {
   state.sites = sites;
+  renderCredentialProgress();
   renderLastSync();
   const cloudRows = state.cloudConnectors.filter((item) => item.requiresSignIn).map((item) => {
     const button = textButton('Sign in', 'ink-button small', () => showCloud(item));
@@ -130,8 +143,9 @@ function renderStatus(sites = state.sites) {
 
 // ---- Pages ----
 
-function showPage(page) {
+function showPage(page, { animate = true } = {}) {
   const target = PAGES.includes(page) ? page : 'board';
+  const entering = state.page !== target;
   state.page = target;
   for (const section of document.querySelectorAll('[data-view]')) section.hidden = section.dataset.view !== target;
   for (const item of document.querySelectorAll('[data-page]')) {
@@ -139,6 +153,8 @@ function showPage(page) {
     else item.removeAttribute('aria-current');
   }
   if (target === 'settings') showSection(state.section);
+  if (target !== 'board' || !animate) cancelBoardEntry();
+  else if (entering && state.settings) animateBoardEntry();
   if (location.hash !== `#${target}`) history.replaceState(null, '', `#${target}`);
 }
 
@@ -203,6 +219,36 @@ function appendEvent(event) {
 
 // ---- Board ----
 
+const boardSkeleton = [...$('list-week').children].map((node) => node.cloneNode(true));
+let boardEntryTimer;
+
+function cancelBoardEntry() {
+  clearTimeout(boardEntryTimer);
+  for (const placeholder of document.querySelectorAll('.board-entry-skeleton')) placeholder.remove();
+  for (const node of document.querySelectorAll('.board-entry-up')) node.classList.remove('board-entry-up', 'up');
+}
+
+function animateBoardEntry() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const lists = state.showDone ? [$('list-done')] : ['list-week', 'list-later', 'list-notices'].map($);
+  for (const list of lists) {
+    const placeholder = el('div', list.className + ' board-entry-skeleton');
+    placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.append(...boardSkeleton.map((node) => node.cloneNode(true)));
+    list.before(placeholder);
+  }
+  boardEntryTimer = setTimeout(() => {
+    cancelBoardEntry();
+    lists.forEach((list, column) => {
+      [list.parentElement, ...list.children].forEach((node, row) => {
+        node.style.setProperty('--i', column + Math.min(row, 3));
+        node.classList.add('up', 'board-entry-up');
+      });
+    });
+    boardEntryTimer = setTimeout(cancelBoardEntry, 300);
+  }, 105);
+}
+
 const handlers = {
   done: (id) => api.doneCard(id).then(renderBoard, (error) => toast(error.message, 'error')),
   reopen: (id) => api.reopenCard(id).then(renderBoard, (error) => toast(error.message, 'error')),
@@ -240,6 +286,22 @@ function renderNotices(notices = state.notices) {
   const shown = notices.filter((notice) => notice.status !== 'dismissed' && inCourse(notice));
   fill('list-notices', null, shown, (notice) => window.tickets.notice(notice, noticeHandlers), 'No notices');
   $('count-notices').textContent = String(shown.length);
+  $('notices-clear').hidden = shown.length === 0;
+}
+
+async function clearNotices() {
+  const button = $('notices-clear');
+  if (button.disabled) return;
+  if (document.activeElement === button) $('col-notices').focus({ preventScroll: true });
+  button.disabled = true;
+  try {
+    renderNotices(await api.dismissAllNotices());
+    toast('Notices cleared');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderCourses() {
@@ -252,6 +314,7 @@ function renderCourses() {
 }
 
 function setDone(show) {
+  cancelBoardEntry();
   state.showDone = show;
   $('done-toggle').setAttribute('aria-pressed', String(show));
   $('board').hidden = show;
@@ -277,7 +340,7 @@ async function addCard(event) {
 }
 
 function focusCard(id) {
-  showPage('board');
+  showPage('board', { animate: false });
   setDone(['done', 'archive'].includes(state.cards.find((card) => card.id === id)?.lane));
   if (state.course) { state.course = ''; $('course-filter').value = ''; renderBoard(); renderNotices(); }
   const node = document.querySelector(`[data-card-id="${CSS.escape(String(id))}"]`);
@@ -290,12 +353,14 @@ function focusCard(id) {
 }
 
 function bind() {
+  document.querySelector('[data-page="activity"]').hidden = !ACTIVITY_ENABLED;
   for (const item of document.querySelectorAll('[data-page]')) item.addEventListener('click', () => showPage(item.dataset.page));
   window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
   $('add-card').addEventListener('submit', addCard);
   $('add-cancel').addEventListener('click', () => setAdding(false));
   $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
+  $('notices-clear').addEventListener('click', clearNotices);
   $('course-filter').addEventListener('change', () => { state.course = $('course-filter').value; renderBoard(); renderNotices(); });
   bindSettings();
   $('activity-sync').addEventListener('click', () => {

@@ -137,7 +137,9 @@ function createSessionManager(deps) {
 
   function status(site) {
     const current = stored(site);
-    return isEnabled(site) ? current : { ...current, state: 'disabled' };
+    if (!isEnabled(site)) return { ...current, state: 'disabled' };
+    if (current.state === 'blocked' && isBlocked(accountFor(site))) return { ...current, passwordPaused: true };
+    return current;
   }
 
   function setStatus(site, patch) {
@@ -361,7 +363,7 @@ function createSessionManager(deps) {
         await pause(SETTLE_MS);
         state = await probe(site);
       }
-      return { state, sawMfa: Boolean(active.get(site)?.sawMfa) };
+      return { state, finished, sawMfa: Boolean(active.get(site)?.sawMfa) };
     } finally {
       active.delete(site);
       closeWindow(site);
@@ -555,15 +557,37 @@ function createSessionManager(deps) {
     entry.handle.show();
   }
 
-  function connectWithSavedPassword(site) {
-    signIn.unblock(accountFor(site));
-    clearRetry(accountFor(site));
-    return ensure(site);
+  function connectWithCredentials(site, credentials, saveVerified) {
+    requireEnabled(site);
+    const account = accountFor(site);
+    return withAccountLock(account, async () => {
+      if (stopped) throw new Error('Sign-in stopped. Try again.');
+      if ([...windows].some(([id, entry]) => accountFor(id) === account && entry.shown)) {
+        throw new Error('Close the provider’s sign-in window and try again.');
+      }
+      const previous = stored(site);
+      try {
+        const { state, finished } = await drive(site, { credentials });
+        if (!finished || state !== 'signed-in') {
+          const result = signIn.status[site];
+          throw new Error(result?.value === 'error' ? result.message : 'Could not verify your sign-in. Try again.');
+        }
+        await saveVerified();
+        signIn.unblock(account);
+        clearRetry(account);
+        record(site, state);
+        if (account === 'mcmaster') void probeSiblings(site).catch(() => log('Could not refresh related sign-in status.', 'error'));
+      } catch (error) {
+        setStatus(site, previous);
+        throw error;
+      }
+    });
   }
 
-  async function connect(site) {
+  async function connect(site, { showWindow = true } = {}) {
     requireEnabled(site);
     if ((await probe(site)) === 'signed-in') return true;
+    if (!showWindow) return false;
     const entry = openWindow(site);
     windows.set(site, { ...entry, shown: true, connecting: true });
     return new Promise((resolve) => {
@@ -640,7 +664,7 @@ function createSessionManager(deps) {
     fetch: fetchThrough,
     showSignInWindow,
     connect,
-    connectWithSavedPassword,
+    connectWithCredentials,
     signInNow,
     signInForPeer,
     unblock,

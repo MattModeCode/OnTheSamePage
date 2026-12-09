@@ -10,6 +10,7 @@
 /* Entering content rises in; set --i on children to stagger them 70ms apart. */
 @keyframes ots-up { from { opacity: 0; transform: translateY(14px); } }
 .up { animation: ots-up 600ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.up.board-entry-up { animation-duration: 185ms; animation-delay: calc(var(--i, 0) * 22ms); }
 
 /* Whole-screen change: the old screen leaves left, the new one arrives from the right. */
 @keyframes ots-screen-in { from { opacity: 0; transform: translateX(34px); } }

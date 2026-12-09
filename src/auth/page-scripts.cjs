@@ -4,11 +4,14 @@
 // self-contained: no closures over this module.
 
 function inspectAuthPage(interactive = false) {
-  const visible = (element) => Boolean(element) && element.offsetParent !== null && !element.disabled;
+  const displayed = (element) => Boolean(element) && element.offsetParent !== null;
+  const visible = (element) => displayed(element) && !element.disabled;
   const text = (selector) => document.querySelector(selector)?.textContent.trim() || '';
   const body = document.body?.innerText || '';
-  const errorText = ['#usernameError', '#passwordError', '#idTD_Error', '.alert-error']
-    .map(text).find((value) => value) || '';
+  const shownText = (selector) => [...document.querySelectorAll(selector)].filter(displayed)
+    .map((element) => (element.innerText ?? element.textContent).trim()).find(Boolean) || '';
+  const passwordError = shownText('#passwordError, [data-testid="passwordError"]');
+  const errorText = passwordError || shownText('#usernameError, #idTD_Error, .alert-error');
   const page = {
     url: location.href,
     msEmail: visible(document.querySelector('input[name="loginfmt"]')),
@@ -18,18 +21,20 @@ function inspectAuthPage(interactive = false) {
     mfaNumber: text('#idRichContext_DisplaySign'),
     mfaPrompt: /Approve sign in request|Enter code|Verify your identity/i.test(body),
     error: errorText.slice(0, 300),
+    passwordError: interactive ? passwordError : passwordError.slice(0, 300),
+    identity: shownText('#displayName, #userDisplayName'),
     echoEmail: visible(document.querySelector('#email')) && Boolean(document.querySelector('#submitBtn')),
     cmMacIdLink: Boolean(document.querySelector('a[href*="login.microsoftonline.com"]')),
     ready: document.readyState === 'complete',
     lcLogin: Boolean(document.querySelector('form[name="client"] input[type="password"]')),
     lcError: (document.querySelector('form[name="client"]') && /could not be authenticated|incorrect|not a valid/i.test(body))
-      ? 'LON-CAPA rejected the username or password.' : '',
+      ? shownText('.alert-error, [role="alert"]') || 'LON-CAPA rejected the username or password.' : '',
   };
   if (!interactive) return page;
 
-  const plain = (value) => (value || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const plain = (value) => (value || '').replace(/\s+/g, ' ').trim();
   const shown = (selector) => [...document.querySelectorAll(selector)].filter(visible);
-  const read = (els) => els.map((el) => plain(el.innerText ?? el.textContent)).filter(Boolean).join(' ').slice(0, 300);
+  const read = (els) => els.map((el) => (el.innerText ?? el.textContent).trim()).filter(Boolean).join(' ');
   const title = read(shown('#loginHeader, #idDiv_SAOTCS_Proofs_Title, #idDiv_SAOTCC_Title, #idDiv_SAOTCAS_Title, [role="heading"], h1, h2').slice(0, 1));
   const instructions = shown('#loginDescription, #idDiv_SAOTCC_Description, #idDiv_SAOTCAS_Description, #idDiv_SAOTCS_Description, #idDiv_SAOTCC_OTCDescription, #idRichContext_DisplaySign_Info, #idDiv_KMSI_Description, .displaySignInfo, .auth-description, main > p');
   const description = read(instructions);
@@ -38,18 +43,17 @@ function inspectAuthPage(interactive = false) {
   const methods = [...document.querySelectorAll('#idDiv_SAOTCS_Proofs [role="option"], #idDiv_SAOTCS_Proofs [role="button"], #idDiv_SAOTCS_Proofs [data-value], #idDiv_SAOTCS_Proofs button')];
   const options = methods.flatMap((el, index) => {
     if (!visible(el) || methods.some((parent) => parent !== el && parent.contains(el))) return [];
-    const label = read([el.querySelector('.tile-text, .option-label') || el]);
+    const label = plain(read([el.querySelector('.tile-text, .option-label') || el]));
     const hint = read([el.querySelector('.tile-description, .option-hint')].filter(Boolean));
     return label ? [{ id: String(index), label, hint }] : [];
   });
   const switchMethod = shown('#signInAnotherWay, #idA_SAOTCAS_TroubleLink, #idA_SAOTCC_TroubleLink').length > 0;
   const errors = shown('#usernameError, #passwordError, #idTD_Error, #idDiv_SAOTCC_OTC_Error, #idSpan_SAOTCC_Error_OTC, #idDiv_SAOTCAS_Error, .alert-error, [role="alert"]');
-  const error = read(errors) || page.lcError;
+  const error = page.passwordError || read(errors) || page.lcError;
   return {
     ...page,
     title,
     kmsi: shown('#KmsiCheckboxField').length > 0 || /Stay signed in\?/i.test(title),
-    identity: read(shown('#displayName, #userDisplayName').slice(0, 1)),
     body: description,
     error,
     mfaNumber: shown('#idRichContext_DisplaySign').length && /^\d{1,3}$/.test(page.mfaNumber) ? page.mfaNumber : '',
@@ -117,7 +121,7 @@ function actOnChallenge({ action, value, option, checked, host }) {
     const methods = [...document.querySelectorAll('#idDiv_SAOTCS_Proofs [role="option"], #idDiv_SAOTCS_Proofs [role="button"], #idDiv_SAOTCS_Proofs [data-value], #idDiv_SAOTCS_Proofs button')];
     const method = methods[Number(option.id)];
     const label = method?.querySelector('.tile-text, .option-label') || method;
-    if (!visible(method) || (label.innerText ?? label.textContent).replace(/\s+/g, ' ').trim().slice(0, 300) !== option.label) return false;
+    if (!visible(method) || (label.innerText ?? label.textContent).replace(/\s+/g, ' ').trim() !== option.label) return false;
     method.click();
     return true;
   }
@@ -153,9 +157,18 @@ function actOnChallenge({ action, value, option, checked, host }) {
 }
 
 function pickAccount(argument) {
-  const { email, host } = typeof argument === 'string' ? { email: argument } : argument;
+  const { email, host, exact } = typeof argument === 'string' ? { email: argument } : argument;
   if (host && (location.protocol !== 'https:' || location.hostname !== host)) return false;
   const tiles = [...document.querySelectorAll('#tilesHolder [role="button"], #tilesHolder .table')];
+  if (exact) {
+    const match = tiles.find((tile) => {
+      const addresses = (tile.textContent.toLowerCase().match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/g) || []);
+      return addresses.length === 1 && addresses[0] === email.toLowerCase();
+    });
+    if (match) { match.click(); return 'matched'; }
+    document.querySelector('#otherTile')?.click();
+    return false;
+  }
   const match = tiles.find((tile) => tile.textContent.toLowerCase().includes(email.toLowerCase()))
     || (host && document.querySelector('#otherTile'));
   if (!match) return false;

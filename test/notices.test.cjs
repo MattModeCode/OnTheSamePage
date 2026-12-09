@@ -68,6 +68,33 @@ test('list filters by status and mark read is stamped as the user', () => {
   assert.throws(() => store.list({ status: 'bogus' }), /status must be/);
 });
 
+test('clear all dismisses read and unread notices with one shared user stamp', () => {
+  let time = T0;
+  const store = openNotices(':memory:', { now: () => time, deviceId: A });
+  const peer = openNotices(':memory:', { deviceId: B });
+  const add = (sourceKey) => store.upsertFromSource({ sourceKey, title: 'Fixture notice' }).notice;
+  const unread = add('unread');
+  const read = store.markRead(add('read').id);
+  const dismissed = store.dismiss(add('dismissed').id);
+  peer.applyReplica(store.list());
+  time = new Date(iso(1));
+  assert.equal(store.dismissAll(), 2);
+  for (const notice of [unread, read]) {
+    const result = store.get(notice.id);
+    assert.equal(result.status, 'dismissed');
+    assert.equal(result.updatedAt, iso(1));
+    assert.deepEqual(result.stamps.status, { at: iso(1), by: A, origin: 'user' });
+    assert.deepEqual(result.stamps.content, notice.stamps.content);
+    assert.deepEqual(store.markRead(notice.id), result, 'a pending open cannot bring back a cleared notice');
+  }
+  assert.deepEqual(store.get(dismissed.id), dismissed);
+  assert.equal(store.dismissAll(), 0);
+  peer.applyReplica(store.changedSince(iso(1)));
+  assert.equal(peer.list({ status: 'dismissed' }).length, 3);
+  store.close();
+  peer.close();
+});
+
 test('replica parsing drops malformed notices and hashes', () => {
   const file = buildReplica({ deviceId: A, now: T0 });
   const good = { id: cardIdFor('k'), status: 'unread', course: 'C', title: 'T', summary: 'S', readFull: false, postedAt: null, url: 'https://avenue.cllmcmaster.ca/a', stamps: {} };

@@ -20,6 +20,7 @@
     },
     {
       selectors: ['.rail-nav button[data-page="activity"]'],
+      activity: true,
       title: 'Activity',
       description: 'Every sync and sign-in request is logged here. A red dot means something needs you.',
     },
@@ -30,8 +31,9 @@
     },
   ];
 
-  function resolveStops(findVisible) {
+  function resolveStops(findVisible, activityEnabled = false) {
     return stops.flatMap((stop, order) => {
+      if (stop.activity && !activityEnabled) return [];
       for (const selector of stop.selectors) {
         const target = findVisible(selector);
         if (target) return [{ ...stop, order, target }];
@@ -232,8 +234,8 @@
   function start() {
     active?.end();
     completion?.hidePopover();
-    if (state.page !== 'board') showPage('board');
-    if (!resolveStops(findVisible).length) return;
+    showPage('board', { animate: false });
+    if (!resolveStops(findVisible, ACTIVITY_ENABLED).length) return;
 
     const { dialog, signal, end } = modal('tour-coach', 'tour-step-title');
     const spotlight = el('div', 'tour-spotlight');
@@ -273,7 +275,7 @@
     let current;
     const update = protect((direction = 0) => {
       if (state.page !== 'board') return end();
-      const available = resolveStops(findVisible);
+      const available = resolveStops(findVisible, ACTIVITY_ENABLED);
       let stop = available[0];
       if (current && direction > 0) stop = available.find(({ order }) => order > current.order);
       if (current && direction < 0) {
@@ -306,11 +308,12 @@
 
       const viewport = { width: dialog.clientWidth, height: dialog.clientHeight };
       const rect = stop.target.getBoundingClientRect();
+      const offsetTop = dialog.getBoundingClientRect().top;
       const hole = {
         left: Math.max(0, rect.left - 4),
-        top: Math.max(0, rect.top - 4),
+        top: Math.max(0, rect.top - offsetTop - 4),
         right: Math.min(viewport.width, rect.right + 4),
-        bottom: Math.min(viewport.height, rect.bottom + 4),
+        bottom: Math.min(viewport.height, rect.bottom - offsetTop + 4),
       };
       if (hole.right <= hole.left || hole.bottom <= hole.top) return end();
       setPosition(spotlight, {

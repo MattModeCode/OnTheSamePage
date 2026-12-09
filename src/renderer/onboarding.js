@@ -84,7 +84,7 @@
     const logo = mark(40);
     logo.classList.add('onbw-logo');
     rail.append(logo);
-    NAV.forEach(([name, label], index) => {
+    NAV.filter(([name]) => name !== 'activity' || ACTIVITY_ENABLED).forEach(([name, label], index) => {
       const item = el('span', `onbw-nav${index === 0 ? ' is-current' : ''}`);
       item.append(icon(name), document.createTextNode(label));
       rail.append(item);
@@ -120,7 +120,7 @@
   // Scale the mock uniformly and reflow it to the viewport's width for the final frame.
   function place() {
     if (!root) return;
-    const { innerWidth: vw, innerHeight: vh } = window;
+    const { clientWidth: vw, clientHeight: vh } = root;
     const fill = vh / WIN_HEIGHT;
     root.style.setProperty('--win-top', `${Math.round((vh - 32 - WIN_HEIGHT) / 2)}px`);
     root.style.setProperty('--win-top-fill', `${(vh - WIN_HEIGHT) / 2}px`);
