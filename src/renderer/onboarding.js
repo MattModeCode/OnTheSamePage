@@ -1,16 +1,13 @@
 'use strict';
 
-// Onboarding: the full-screen first run. Intro loader, welcome, connect, preferences, then the app window on the
+// Onboarding: welcome, connect, preferences, then the app window on the
 // right grows to fill the screen and becomes the board. Contract: docs/revamp-contracts.md.
 // Relies on renderer.js globals (state, api, applySettings, connectConnector, availableCloud, cloudConnected,
 // hasMacCalendar, showCourses, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
 (() => {
   const STEP_ORDER = ['welcome', 'connect', 'prefs'];
   const DONE = 6;
-  const DOTS_MS = 1400;
-  const LOGO_MS = 1500;
   const EXIT_MS = 250;
-  const LOADING_MS = 700;
   const GROW_MS = 1000;
   const LEAVE_MS = 350;
   const WIN_HEIGHT = 640;
@@ -22,11 +19,12 @@
   let root = null;
   let stage = null;
   let segs = null;
-  let win = null;
-  let current = 'intro';
+  let current = 'welcome';
   let running = null;
   let busy = false;
   let connectList = null;
+  const connectorStates = new Map();
+  let connectSignature;
   let stopCloud = () => {};
 
   function mark(size) {
@@ -67,15 +65,7 @@
     return card;
   }
 
-  function skeletonTicket() {
-    const card = el('div', 'onbw-ticket');
-    const pills = el('div', 'onbw-pills');
-    pills.append(el('span', 'skeleton onbw-sk onbw-sk--pill'), el('span', 'skeleton onbw-sk onbw-sk--pill-short'));
-    card.append(el('span', 'skeleton onbw-sk onbw-sk--course'), el('span', 'skeleton onbw-sk onbw-sk--title'), pills);
-    return card;
-  }
-
-  function buildWindow(loading) {
+  function buildWindow() {
     const frame = el('div', 'onb-win');
     frame.setAttribute('aria-hidden', 'true');
     const bar = el('div', 'onbw-bar');
@@ -97,9 +87,8 @@
     for (const [name, tickets] of SAMPLE) {
       const col = el('section', 'onbw-column');
       const title = el('h2', 'onbw-col-title');
-      if (loading) title.append(el('span', 'skeleton onbw-sk onbw-sk--head'));
-      else title.append(document.createTextNode(`${name} `), el('span', 'onbw-count', String(tickets.length)));
-      col.append(title, ...tickets.map((ticket) => (loading ? skeletonTicket() : sampleTicket(ticket))));
+      title.append(document.createTextNode(`${name} `), el('span', 'onbw-count', String(tickets.length)));
+      col.append(title, ...tickets.map(sampleTicket));
       columns.append(col);
     }
     const main = el('div', 'onbw-main');
@@ -108,13 +97,6 @@
     body.append(rail, main);
     frame.append(bar, body);
     return frame;
-  }
-
-  // A skeleton board while the connectors load, the real-looking one after.
-  function setLoading(on) {
-    const next = buildWindow(on);
-    win.replaceWith(next);
-    win = next;
   }
 
   // Scale the mock uniformly and reflow it to the viewport's width for the final frame.
@@ -131,7 +113,7 @@
   // ---- steps ----
   function setCurrent(name) {
     current = name;
-    for (const known of ['intro', 'welcome', 'connect', 'signin', 'prefs', 'grow']) root.classList.toggle(`onb--${known}`, known === name);
+    for (const known of ['welcome', 'connect', 'signin', 'prefs', 'grow']) root.classList.toggle(`onb--${known}`, known === name);
     const index = STEP_ORDER.indexOf(name === 'signin' ? 'connect' : name);
     segs.hidden = index < 0;
     [...segs.children].forEach((seg, at) => {
@@ -176,7 +158,7 @@
   function welcome() {
     const col = column();
     const actions = el('div', 'onb-actions');
-    actions.append(inkButton('Get started', () => go('connect')), quietButton('Skip setup', () => finish()));
+    actions.append(inkButton('Get started', () => go('connect')), quietButton('Skip setup', (event) => finish(event.currentTarget)));
     const items = [mark(44), heading('One board for every deadline.', true), para('Avenue, Child’s Math and LON-CAPA land on one wall, coloured only by how soon they are due.', 'onb-lead'), actions];
     stagger(items);
     col.append(...items);
@@ -210,6 +192,9 @@
   function paintConnect() {
     if (!connectList || current !== 'connect') return;
     const rows = connectorRows();
+    const signature = JSON.stringify([rows.map(({ id, on }) => [id, on]), state.cloudConnectors]);
+    if (connectSignature === signature) return;
+    connectSignature = signature;
     const sections = window.connectorCatalog.GROUPS.map((group) => {
       const inGroup = rows.filter((row) => row.group === group.id);
       if (!inGroup.length) return null;
@@ -218,14 +203,18 @@
       for (const row of inGroup) {
         const line = el('div', 'onb-row');
         let action;
-        if (row.on) action = connectedPill();
+        if (row.on) {
+          action = connectedPill();
+          if (connectorStates.get(row.id) === false) loading.enter([action], 'pop');
+        }
         else {
           action = textButton('Add', 'chip-button spring', async () => {
             action.disabled = true;
-            try { await row.add(); } catch (error) { toast(error.message, 'error'); } finally { action.disabled = false; }
+            try { await loading.during(action, row.add, { label: `Connecting ${row.name}` }); } catch (error) { toast(error.message, 'error'); } finally { action.disabled = false; }
           });
           action.setAttribute('aria-label', `Add ${row.name}`);
         }
+        connectorStates.set(row.id, row.on);
         line.append(window.connectorCatalog.logo(row.id), el('span', 'onb-row-name', row.name), action);
         section.append(line);
       }
@@ -238,33 +227,15 @@
   function connect() {
     const col = column(true);
     const list = el('div', 'onb-list');
-    const skeleton = el('div', 'onb-list');
-    skeleton.setAttribute('role', 'status');
-    skeleton.setAttribute('aria-label', 'Loading connectors');
-    for (const width of [150, 110, 130, 100, 140, 120, 150, 110]) {
-      const row = el('div', 'onb-row');
-      const text = el('span', 'skeleton onb-sk-text');
-      text.style.setProperty('--w', `${width}px`);
-      row.append(el('span', 'skeleton onb-sk-logo'), text);
-      skeleton.append(row);
-    }
     const actions = el('div', 'onb-actions');
     actions.append(inkButton('Continue', () => go('prefs')), quietButton('Skip for now', () => go('prefs')));
-    col.append(heading('Connect your courses'), skeleton);
-    connectList = null;
-    setLoading(true);
-    // The initial load and cloud subscription already supply the connector data.
-    void wait(LOADING_MS).then(() => {
-      if (current !== 'connect' || !root) return;
-      connectList = list;
-      paintConnect();
-      list.classList.add('up');
-      skeleton.replaceWith(list);
-      col.append(actions);
-      setLoading(false);
-      // Dialogs and background syncs change what is connected; keep the rows true.
-      stopCloud = api.onCloud((connectors) => { state.cloudConnectors = connectors; paintConnect(); });
-    });
+    col.append(heading('Connect your courses'), list, actions);
+    // The initial snapshot already contains the connector data.
+    connectList = list;
+    connectSignature = undefined;
+    paintConnect();
+    stagger([...list.children]);
+    stopCloud = api.onCloud((connectors) => { state.cloudConnectors = connectors; paintConnect(); });
     return col;
   }
 
@@ -274,12 +245,15 @@
     const box = el('div', 'onb-signin');
     let handle = { cancel() {}, destroy() {} };
     col.append(quietButton('Back', () => { handle.cancel(); go('connect'); }), box);
-    setLoading(false);
     queueMicrotask(() => {
       handle = window.signinPanel.mount(box, {
         site: id,
         onDone: async () => {
-          try { await connectConnector(id, { reconnect: true }); } catch (error) { toast(error.message, 'error'); }
+          try {
+            await loading.during(box, () => connectConnector(id, { reconnect: true }), {
+              label: 'Checking connection', placeholder: window.signinPanel.placeholder,
+            });
+          } catch (error) { toast(error.message, 'error'); }
           await go('connect');
           if (id === 'avenue' && connectedSchool('avenue')) showCourses();
         },
@@ -296,7 +270,12 @@
     input.type = 'checkbox';
     input.checked = checked;
     input.setAttribute('aria-label', label);
-    input.addEventListener('change', () => onChange(input.checked, input));
+    input.addEventListener('change', async () => {
+      input.disabled = true;
+      try {
+        await loading.during(row, () => onChange(input.checked, input), { label: 'Saving preference' });
+      } finally { input.disabled = false; }
+    });
     control.append(input, el('span'));
     row.append(el('span', 'onb-row-name', label), control);
     return row;
@@ -321,7 +300,7 @@
     const paintTheme = () => [...choices.children].forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.value === state.settings.theme)));
     for (const [value, label] of [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]) {
       const chip = textButton(label, 'chip-button chip-choice spring', async () => {
-        try { await applySettings({ theme: value }); paintTheme(); } catch (error) { toast(error.message, 'error'); }
+        try { await loading.during(chip, () => applySettings({ theme: value }), { label: 'Saving theme' }); paintTheme(); } catch (error) { toast(error.message, 'error'); }
       });
       chip.dataset.value = value;
       choices.append(chip);
@@ -329,7 +308,7 @@
     paintTheme();
     themeRow.append(el('span', 'onb-row-name', 'Theme'), choices);
     const actions = el('div', 'onb-actions');
-    actions.append(inkButton('Finish', () => finish()), quietButton('Back', () => go('connect')));
+    actions.append(inkButton('Finish', (event) => finish(event.currentTarget)), quietButton('Back', () => go('connect')));
     const items = [heading('Before you start'), notify, login, themeRow, actions];
     stagger(items);
     col.append(...items);
@@ -345,10 +324,10 @@
   }
 
   // ---- the end: the window grows to fill the screen, then the real board takes its place ----
-  async function finish() {
+  async function finish(button) {
     if (busy) return;
     busy = true;
-    try { await applySettings({ setupStep: DONE }); }
+    try { await loading.during(button, () => applySettings({ setupStep: DONE }), { label: 'Saving setup' }); }
     catch (error) {
       busy = false;
       toast(error.message, 'error');
@@ -373,8 +352,9 @@
     stopCloud = () => {};
     document.querySelector('.app')?.removeAttribute('inert');
     root?.remove();
-    root = null; stage = null; segs = null; win = null; connectList = null;
+    root = null; stage = null; segs = null; connectList = null;
     busy = false;
+    connectorStates.clear();
     const resolve = running?.resolve;
     running = null;
     resolve?.();
@@ -383,23 +363,7 @@
   async function sequence() {
     const resume = state.settings.setupStep;
     const start = resume >= 1 && resume < DONE ? STEP_ORDER[Math.min(resume, STEP_ORDER.length - 1)] : 'welcome';
-    const dots = el('div', 'dots');
-    dots.append(el('i'), el('i'), el('i'));
-    await show('intro', () => {
-      const wrap = el('div', 'onb-intro');
-      wrap.setAttribute('role', 'status');
-      wrap.setAttribute('aria-label', 'Loading OnTheSamePage');
-      wrap.append(dots);
-      return wrap;
-    }, { first: true });
-    await wait(DOTS_MS);
-    const logo = mark(72);
-    logo.classList.add('pop');
-    const name = el('div', 'onb-wordmark up', 'OnTheSamePage');
-    name.style.setProperty('--i', '3');
-    dots.parentElement.replaceChildren(logo, name);
-    await wait(LOGO_MS);
-    await go(start);
+    await show(start, BUILDERS[start], { first: true });
   }
 
   // Runs the first-run flow; resolves once the board is showing.
@@ -408,7 +372,7 @@
     const job = {};
     job.promise = new Promise((resolve) => { job.resolve = resolve; });
     running = job;
-    root = el('div', 'onb onb--intro');
+    root = el('div', 'onb');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Set up OnTheSamePage');
@@ -419,8 +383,7 @@
     stage = el('div', 'onb-stage');
     left.append(segs, stage);
     const panel = el('div', 'onb-panel');
-    win = buildWindow(false);
-    panel.append(win);
+    panel.append(buildWindow());
     root.append(left, panel);
     document.body.append(root);
     // The app behind is out of the tab order and out of reach of shortcuts until the board is shown.

@@ -78,14 +78,20 @@ function renderNotifications() {
 }
 
 async function answerNotifyPrompt(enable) {
+  const yes = $('notify-yes');
+  const no = $('notify-no');
+  yes.disabled = no.disabled = true;
   try {
-    await queueSettingsWrite(async () => {
-      state.settings = await api.save({ notifications: { ...state.settings.notifications, enabled: enable, firstAsked: true } });
-      if (!saveQueued) renderNotifications();
-    });
-    // The test notification is what makes the system ask for permission, so it comes straight after the yes.
-    if (enable) await api.testNotification();
+    await loading.during(enable ? yes : no, async () => {
+      await queueSettingsWrite(async () => {
+        state.settings = await api.save({ notifications: { ...state.settings.notifications, enabled: enable, firstAsked: true } });
+        if (!saveQueued) renderNotifications();
+      });
+      // The test notification is what makes the system ask for permission.
+      if (enable) await api.testNotification();
+    }, { label: 'Saving notification preference' });
   } catch (error) { toast(error.message, 'error'); }
+  finally { yes.disabled = no.disabled = false; }
 }
 
 function showSection(section) {
@@ -105,7 +111,7 @@ function renderSettings() {
   const setupIncomplete = settings.setupStep < 6;
   $('board-setup').hidden = !setupIncomplete && ['avenue', 'childsmath', 'loncapa'].some((id) => settings.enabled[id]);
   $('board-connect').textContent = setupIncomplete ? 'Resume setup' : 'Connect a course app';
-  for (const section of document.querySelectorAll('[data-settings-section][inert]')) section.inert = false;
+  for (const section of document.querySelectorAll('.settings-load-content[inert]')) section.inert = false;
   if (saveQueued) return;
   $('launch-at-login').checked = settings.launchAtLogin;
   selectTheme(settings.theme);
@@ -164,7 +170,10 @@ function saveFields() {
     saveQueued = false;
     const error = $('settings-error');
     try {
-      state.settings = await api.save(readSettingsForm());
+      state.settings = await loading.during($('settings-saved'), () => api.save(readSettingsForm()), {
+        label: 'Saving settings',
+        placeholder: () => el('span', 'skeleton settings-save-skeleton'),
+      });
       if (!saveQueued) {
         renderSettings();
         error.hidden = true;
@@ -204,7 +213,15 @@ function bindSettings() {
   });
   $('link-token-remove').addEventListener('click', () => api.removeLinkToken().then((link) => { renderLink(link); toast('Token removed'); }, (error) => toast(error.message, 'error')));
   $('link-check').addEventListener('click', checkLink);
-  $('notify-test').addEventListener('click', () => report(api.testNotification().then(({ shown }) => { if (!shown) toast('This computer cannot show notifications', 'error'); })));
+  $('notify-test').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const { shown } = await loading.during(button, () => api.testNotification(), { label: 'Sending test' });
+      if (!shown) toast('This computer cannot show notifications', 'error');
+    } catch (error) { toast(error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
   $('notify-open-os').addEventListener('click', () => report(api.openNotificationSettings()));
   $('notify-yes').addEventListener('click', () => void answerNotifyPrompt(true));
   $('notify-no').addEventListener('click', () => void answerNotifyPrompt(false));
@@ -278,7 +295,7 @@ function connectSchoolWithCredentials(id, { update = false } = {}) {
         const result = api.connect(id, credentials);
         if (credentials) delete credentials.password;
         password.value = '';
-        const settings = await result;
+        const settings = await loading.during($('credential-submit'), () => result, { label: 'Checking sign-in' });
         resolve(settings);
         dialog.close();
       } catch (failure) {
@@ -401,7 +418,9 @@ function connectSchoolInteractively(id, reconnect = false) {
       error.hidden = true;
       for (const button of actions.children) button.disabled = true;
       try {
-        await finishInteractiveSignIn(id);
+        await loading.during($('settings-signin-panel'), () => finishInteractiveSignIn(id), {
+          label: 'Checking connection', placeholder: window.signinPanel.placeholder,
+        });
         resolve(true);
         dialog.close();
       } catch (failure) {
@@ -463,17 +482,22 @@ function focusConnector(id) {
     || document.querySelector('.settings-nav [aria-current="true"]')).focus();
 }
 
-function connectionRow(name, detail, action, task, { id, alert = false } = {}) {
+function connectionRow(name, detail, action, task, { id, alert = false, syncing = false } = {}) {
   const row = el('div', 'row connection-row');
   const label = el('div', 'row-name', name);
-  if (detail) label.append(el('small', alert ? 'note connector-alert' : 'note', detail));
+  if (detail) {
+    const status = el('small', alert ? 'note connector-alert' : 'note');
+    status.append(el('span', 'connector-status-text', detail));
+    if (syncing) status.dataset.syncing = 'true';
+    label.append(status);
+  }
   let busy = false;
   const button = textButton(action, action === 'Sign in' ? 'ink-button' : 'chip-button', async () => {
     if (busy) return;
     busy = true;
     if (id) connectorInvoker = id;
     else button.disabled = true;
-    try { await task(); }
+    try { await loading.during(button, task, { label: `${action} ${name}` }); }
     catch (error) { toast(error.message, 'error'); }
     finally {
       busy = false;
@@ -534,7 +558,7 @@ function connectorRow(id, name, after = () => {}, listed = false) {
   const paused = signedOut && site.auth.passwordPaused;
   const time = site?.health?.lastOkAt;
   const detail = !active ? 'Not connected' : paused ? passwordPauseMessage(site) : waiting ? 'Approve on your phone' : signedOut ? 'Needs sign-in'
-    : time ? `Synced ${ago(time)}` : 'Connected';
+    : site?.syncing ? 'Syncing…' : time ? `Synced ${ago(time)}` : 'Connected';
   return connectionRow(name, detail, paused ? 'Update password' : signedOut ? 'Sign in' : active ? 'Manage' : listed ? 'Add' : 'Connect', async () => {
     if (paused) { await updateSchoolPassword(id); return; }
     if (waiting) { manageSchool(id, name, after, true); return; }
@@ -546,7 +570,7 @@ function connectorRow(id, name, after = () => {}, listed = false) {
       return;
     }
     manageSchool(id, name, after);
-  }, { id: listed ? id : undefined, alert: signedOut });
+  }, { id: listed ? id : undefined, alert: signedOut, syncing: active && !signedOut && site?.syncing });
 }
 
 function cloudRow(item, after = () => {}, listed = false) {
@@ -610,32 +634,59 @@ function connectorSkeleton() {
   return row;
 }
 
-function showConnectorLoadError() {
-  const host = $('connected-list');
-  host.removeAttribute('aria-busy');
-  host.dataset.loadFailed = 'true';
-  host.replaceChildren(el('p', 'form-error', 'Couldn’t load connectors.'));
-  $('connector-loading').textContent = 'Couldn’t load connectors.';
+function connectorGroup(title, rows) {
+  const section = el('section', 'group settings-connector-group');
+  const list = el('div', 'rows');
+  list.append(...rows);
+  section.append(el('h2', '', title), list);
+  return section;
+}
+
+function connectorPlaceholders() {
+  const groups = el('div', 'connector-groups');
+  for (const { title, ids } of window.connectorCatalog.GROUPS) {
+    const rows = ids.filter((id) => id !== 'echo' && (id !== 'apple' || document.body.classList.contains('is-mac'))
+      && (id !== 'icloud' || !document.body.classList.contains('is-mac'))).map(connectorSkeleton);
+    if (rows.length) groups.append(connectorGroup(title, rows));
+  }
+  return groups;
+}
+
+function settingsPlaceholders(section) {
+  const list = el('div', 'rows settings-placeholder-rows');
+  for (const current of section.querySelectorAll('.row')) {
+    const row = el('div', current.className);
+    const name = el('span', 'row-name');
+    name.append(el('span', 'skeleton connector-skeleton-name'));
+    row.append(name);
+    if (current.classList.contains('settings-reminder')) row.append(el('span', 'skeleton settings-reminder-skeleton'));
+    const control = current.querySelector('.switch') ? 'settings-switch-skeleton' : 'connector-skeleton-button';
+    row.append(el('span', `skeleton ${control}`));
+    list.append(row);
+  }
+  return list;
+}
+
+function showPendingSync(row) {
+  const status = row.querySelector('[data-syncing]');
+  if (status) loading.begin(status, { placeholder: () => el('span', 'skeleton connector-sync-skeleton') });
 }
 
 function renderConnectors() {
-  if (state.page !== 'settings' || state.section !== 'connectors') return;
   const host = $('connected-list');
-  if (host.dataset.loadFailed) return;
+  if (!state.settings) return;
+  if (!host.dataset.signature && (state.page !== 'settings' || state.section !== 'connectors')) return;
   const { GROUPS, NAMES } = window.connectorCatalog;
-  const loading = !state.settings;
   const cloud = new Map(availableCloud().map((item) => [item.id, item]));
   const focus = document.activeElement?.closest('#connected-list [data-connector]')?.dataset.connector;
   const sections = [];
-  const signature = [loading, state.platform, ...cloud.values()];
+  const signature = [state.platform, ...cloud.values()];
   for (const { title, ids } of GROUPS) {
     const rows = [];
     for (const id of ids) {
       // Echo360 follows Avenue and has no independent connection to manage.
       if (id === 'echo') continue;
-      if (loading) {
-        if (id !== 'icloud') rows.push(connectorSkeleton());
-      } else if (SCHOOL_CONNECTORS.some(([key]) => key === id)) {
+      if (SCHOOL_CONNECTORS.some(([key]) => key === id)) {
         rows.push(connectorRow(id, NAMES[id], undefined, true));
       } else if (id === 'apple' && hasMacCalendar()) {
         rows.push(appleRow(undefined, true));
@@ -644,12 +695,7 @@ function renderConnectors() {
       }
     }
     if (!rows.length) continue;
-    const section = el('section', 'group settings-connector-group up');
-    section.style.setProperty('--i', sections.length);
-    const list = el('div', 'rows');
-    list.append(...rows);
-    section.append(el('h2', '', title), list);
-    sections.push(section);
+    sections.push(connectorGroup(title, rows));
     signature.push(rows.map((row) => row.textContent));
   }
   const next = JSON.stringify(signature);
@@ -658,16 +704,33 @@ function renderConnectors() {
   const nextRows = sections.flatMap((section) => [...section.querySelectorAll('[data-connector]')]);
   const sameRows = currentRows.length > 0 && currentRows.map((row) => row.dataset.connector).join() === nextRows.map((row) => row.dataset.connector).join();
   host.dataset.signature = next;
-  host.setAttribute('aria-busy', String(loading));
-  $('connector-loading').textContent = loading ? 'Loading connectors…' : '';
   if (sameRows) {
-    // Keep group entrances for section changes, and keep unchanged controls in place during background syncs.
+    // Keep the connector controls in place when only the sync status changes.
     nextRows.forEach((row, index) => {
       const current = currentRows[index];
-      if (current.textContent !== row.textContent || current.dataset.item !== row.dataset.item) current.replaceWith(row);
+      const oldStatus = current.querySelector('.note');
+      const status = row.querySelector('.note');
+      const oldText = oldStatus?.querySelector('.connector-status-text').textContent;
+      const text = status?.querySelector('.connector-status-text').textContent;
+      const oldAction = current.querySelector('button').textContent;
+      const action = row.querySelector('button').textContent;
+      const sameAction = oldAction === action && current.dataset.item === row.dataset.item;
+      if (sameAction && oldText === text) return;
+      if (oldStatus) loading.cancel(oldStatus);
+      if (sameAction && action === 'Manage' && oldStatus && status) {
+        oldStatus.replaceWith(status);
+        showPendingSync(current);
+      } else {
+        current.replaceWith(row);
+        showPendingSync(row);
+      }
+      if (status && !status.dataset.syncing && oldText !== text) loading.enter([status.querySelector('.connector-status-text')]);
     });
   } else {
+    for (const status of host.querySelectorAll('[data-syncing]')) loading.cancel(status);
     host.replaceChildren(...sections);
+    nextRows.forEach(showPendingSync);
+    loading.enter(nextRows);
   }
   if (focus && !host.contains(document.activeElement)) {
     focusConnector(focus);
@@ -703,7 +766,7 @@ function showCloud(item, after = () => {}) {
       busy = true;
       const buttons = [...actions.querySelectorAll('button')];
       buttons.filter((node) => node.textContent !== 'Close').forEach((node) => { node.disabled = true; });
-      try { await callback(); }
+      try { await loading.during(control, callback, { label: text }); }
       catch (error) { if (view === cloudView && dialog.open) message.textContent = error.message; }
       finally { busy = false; buttons.forEach((node) => { node.disabled = false; }); }
     });
@@ -738,6 +801,7 @@ function showCloud(item, after = () => {}) {
       content.append(row);
       return input;
     });
+    loading.enter([...content.children]);
     if (!fields.length) message.textContent = item.schoolScoped ? 'There are no separate course pages to choose.' : item.id === 'teams' ? 'No teams found.' : 'No calendars found.';
     else button(item.schoolScoped ? 'Save courses' : item.id === 'teams' ? 'Save teams' : 'Publish here', async () => {
       const destinations = fields.filter(({ checked }) => checked).map(({ value }) => value);
@@ -773,8 +837,10 @@ function showCloud(item, after = () => {}) {
       content.append(emailLabel, keyLabel);
       message.textContent = 'Create an app-specific password in your Apple Account.';
       button('Connect', async () => {
-        try { choose(await api.cloudConnect(item.id, { username: email.value, password: password.value })); }
-        finally { password.value = ''; }
+        try {
+          const choices = await api.cloudConnect(item.id, { username: email.value, password: password.value });
+          if (view === cloudView && dialog.open) choose(choices);
+        } finally { password.value = ''; }
       }, true);
     } else {
       const autoCalendar = ['google', 'outlook'].includes(item.id);
@@ -784,7 +850,7 @@ function showCloud(item, after = () => {}) {
         message.textContent = 'Finish signing in in your browser.';
         try {
           if (autoCalendar) {
-            const result = await api.cloudConnectCalendar(item.id);
+            const result = await loading.during(content, () => api.cloudConnectCalendar(item.id), { placeholder: choicePlaceholder });
             if (view !== cloudView || !dialog.open) return;
             if (result.publishing) {
               dialog.close();
@@ -796,23 +862,25 @@ function showCloud(item, after = () => {}) {
               message.textContent = result.detail;
             }
           } else {
-            const choices = await api.cloudConnect(item.id);
+            const choices = await loading.during(content, () => api.cloudConnect(item.id), { placeholder: choicePlaceholder });
             if (view === cloudView && dialog.open) choose(choices);
           }
         } finally { signingIn = false; }
       }, true);
     }
   }
+  loading.cancel(content);
   reset();
   dialog.oncancel = (event) => {
     if (signingIn) report(api.cloudCancel(item.id));
     else if (busy) event.preventDefault();
   };
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
+  dialog.onclose = () => { if (!dialog.open) loading.cancel(content); };
   title.focus();
   if (item.status === 'connected') {
-    message.textContent = 'Loading choices…';
-    (item.schoolScoped ? api.courseAppChoices(item.id) : item.id === 'apple-native' ? api.calendarChoices() : api.cloudChoices(item.id)).then((choices) => { if (view === cloudView && dialog.open) choose(choices); }).catch((error) => {
+    loading.during(content, () => item.schoolScoped ? api.courseAppChoices(item.id)
+      : item.id === 'apple-native' ? api.calendarChoices() : api.cloudChoices(item.id), { placeholder: choicePlaceholder }).then((choices) => { if (view === cloudView && dialog.open) choose(choices); }).catch((error) => {
       if (view === cloudView && dialog.open) { if (item.id !== 'apple-native' && !item.schoolScoped) signIn(); message.textContent = error.message; }
     });
   } else signIn();

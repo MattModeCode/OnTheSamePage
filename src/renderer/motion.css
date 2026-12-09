@@ -10,7 +10,7 @@
 /* Entering content rises in; set --i on children to stagger them 70ms apart. */
 @keyframes ots-up { from { opacity: 0; transform: translateY(14px); } }
 .up { animation: ots-up 600ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.up.board-entry-up { animation-duration: 185ms; animation-delay: calc(var(--i, 0) * 22ms); }
+.board-entry-up { animation: ots-up 185ms var(--ease) both; animation-delay: calc(var(--i, 0) * 22ms); }
 
 /* Whole-screen change: the old screen leaves left, the new one arrives from the right. */
 @keyframes ots-screen-in { from { opacity: 0; transform: translateX(34px); } }
@@ -23,15 +23,20 @@
 .shake { animation: ots-shake 450ms cubic-bezier(0.36, 0.07, 0.19, 1); }
 
 /* Skeleton: put on a block that stands in for content that is still loading. Size it like the real thing. */
-@keyframes ots-sheen { to { background-position: -200% 0; } }
-.skeleton { background: linear-gradient(90deg, var(--sunken) 30%, var(--surface) 50%, var(--sunken) 70%) 0 0 / 200% 100%; animation: ots-sheen 1.2s linear infinite; border-radius: 6px; }
+@keyframes ots-sheen { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.skeleton { background: var(--sunken); animation: ots-sheen 1.2s ease-in-out infinite; border-radius: 6px; }
 
-/* Three-dot waiting indicator, for a wait with nothing to size a skeleton to. */
-@keyframes ots-dot { 0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; } 40% { transform: scale(1); opacity: 1; } }
-.dots { display: inline-flex; gap: 9px; }
-.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); animation: ots-dot 1.1s infinite both; }
-.dots i:nth-child(2) { animation-delay: 0.18s; }
-.dots i:nth-child(3) { animation-delay: 0.36s; }
+/* Pending actions keep their original label and dimensions. */
+button.is-loading { position: relative; }
+button.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: auto 20% 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: ots-sheen 1.2s ease-in-out infinite;
+}
 
 /* A thing arriving with weight: the logo, a tick, a card. */
 @keyframes ots-pop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -42,7 +47,7 @@
 .spring:active { transform: scale(0.95); }
 
 @media (prefers-reduced-motion: reduce) {
-  .up, .screen-in, .screen-out, .shake, .pop, .dots i { animation: none; }
+  .up, .screen-in, .screen-out, .shake, .pop, .board-entry-up, button.is-loading::after { animation: none; }
   .skeleton { animation: none; background: var(--sunken); }
   .spring, .switch span::after { transition: none; }
 }

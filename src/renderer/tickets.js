@@ -94,8 +94,8 @@
     }
     body.append(pills);
     node.append(body);
-    if (open) node.append(roundButton('check', `Mark ${item.title} done`, () => handlers.done(item.id)));
-    else if (item.status === 'done') node.append(roundButton('undo', `Move ${item.title} back to the board`, () => handlers.reopen(item.id)));
+    if (open) node.append(roundButton('check', `Mark ${item.title} done`, (event) => handlers.done(item.id, event.currentTarget)));
+    else if (item.status === 'done') node.append(roundButton('undo', `Move ${item.title} back to the board`, (event) => handlers.reopen(item.id, event.currentTarget)));
     return node;
   }
 
@@ -119,7 +119,7 @@
     body.append(el('span', 'ticket-course', item.course || provider));
     // Every notice with a link opens its whole announcement on Avenue, however long it is.
     if (item.url) {
-      const title = textButton(item.title, 'ticket-title title-link', () => handlers.open(item.id));
+      const title = textButton(item.title, 'ticket-title title-link', (event) => handlers.open(item.id, event.currentTarget));
       title.setAttribute('aria-label', `Open ${item.title} on ${provider}`);
       body.append(el('h3', 'ticket-heading', ''));
       body.lastChild.append(title);
@@ -128,14 +128,14 @@
     }
     if (item.summary) body.append(el('p', 'ticket-summary', item.summary));
     const actions = el('div', 'ticket-actions');
-    if (item.status === 'unread') actions.append(named(textButton('Mark read', 'chip-button small', () => handlers.read(item.id)), `Mark ${item.title} read`));
+    if (item.status === 'unread') actions.append(named(textButton('Mark read', 'chip-button small', (event) => handlers.read(item.id, event.currentTarget)), `Mark ${item.title} read`));
     if (item.url) {
-      const read = textButton(`Open on ${provider}`, 'text-button with-icon', () => handlers.open(item.id));
+      const read = textButton(`Open on ${provider}`, 'text-button with-icon', (event) => handlers.open(item.id, event.currentTarget));
       read.setAttribute('aria-label', `Open ${item.title} on ${provider}`);
       read.append(icon('link'));
       actions.append(read);
     }
-    actions.append(named(textButton('Dismiss', 'text-button', () => handlers.dismiss(item.id)), `Dismiss ${item.title}`));
+    actions.append(named(textButton('Dismiss', 'text-button', (event) => handlers.dismiss(item.id, event.currentTarget)), `Dismiss ${item.title}`));
     body.append(actions);
     node.append(body);
     return node;

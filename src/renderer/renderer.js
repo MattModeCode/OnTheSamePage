@@ -1,6 +1,7 @@
 'use strict';
 
 const api = window.ots;
+const loading = window.loading;
 const { el, icon, textButton } = window.tickets;
 const $ = (id) => document.getElementById(id);
 const ACTIVITY_ENABLED = false;
@@ -147,14 +148,17 @@ function showPage(page, { animate = true } = {}) {
   const target = PAGES.includes(page) ? page : 'board';
   const entering = state.page !== target;
   state.page = target;
-  for (const section of document.querySelectorAll('[data-view]')) section.hidden = section.dataset.view !== target;
+  for (const section of document.querySelectorAll('[data-view]')) {
+    section.hidden = section.dataset.view !== target;
+    if (section.hidden || !animate) section.classList.remove('screen-in');
+    else if (entering) loading.enter([section], 'screen-in');
+  }
   for (const item of document.querySelectorAll('[data-page]')) {
     if (item.dataset.page === target) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
   if (target === 'settings') showSection(state.section);
-  if (target !== 'board' || !animate) cancelBoardEntry();
-  else if (entering && state.settings) animateBoardEntry();
+  if (entering && animate && target === 'board' && state.settings) animateBoardEntry();
   if (location.hash !== `#${target}`) history.replaceState(null, '', `#${target}`);
 }
 
@@ -198,6 +202,7 @@ function feedRow(event) {
 
 // Show student-facing outcomes, newest first and grouped by day.
 function renderActivity() {
+  if (initialPending) return;
   const shown = state.events.filter(isVisibleEvent).slice().reverse();
   const nodes = [];
   let lastHeading = '';
@@ -207,7 +212,6 @@ function renderActivity() {
     nodes.push(feedRow(event));
   }
   $('activity-log').replaceChildren(...nodes);
-  $('activity-log').removeAttribute('aria-busy');
   $('activity-empty').hidden = shown.length > 0;
 }
 
@@ -219,44 +223,63 @@ function appendEvent(event) {
 
 // ---- Board ----
 
-const boardSkeleton = [...$('list-week').children].map((node) => node.cloneNode(true));
-let boardEntryTimer;
+const boardLists = ['list-week', 'list-later', 'list-notices', 'list-done'];
+let initialPending = true;
 
-function cancelBoardEntry() {
-  clearTimeout(boardEntryTimer);
-  for (const placeholder of document.querySelectorAll('.board-entry-skeleton')) placeholder.remove();
-  for (const node of document.querySelectorAll('.board-entry-up')) node.classList.remove('board-entry-up', 'up');
+function boardPlaceholder(id) {
+  const cards = el('div', id === 'list-done' ? 'stack grid' : 'stack');
+  const notices = id === 'list-notices';
+  for (let index = 0; index < 2; index += 1) {
+    const ticket = el('div', notices ? 'skeleton-ticket skeleton-notice' : 'skeleton-ticket');
+    const pills = el('span', 'skeleton-pills');
+    pills.append(el('span', 'skeleton'), el('span', 'skeleton'));
+    ticket.append(el('span', 'skeleton'), el('span', 'skeleton'), pills);
+    if (notices) ticket.append(el('span', 'skeleton skeleton-notice-action'));
+    cards.append(ticket);
+  }
+  return cards;
 }
 
 function animateBoardEntry() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const lists = state.showDone ? [$('list-done')] : ['list-week', 'list-later', 'list-notices'].map($);
-  for (const list of lists) {
-    const placeholder = el('div', list.className + ' board-entry-skeleton');
-    placeholder.setAttribute('aria-hidden', 'true');
-    placeholder.append(...boardSkeleton.map((node) => node.cloneNode(true)));
-    list.before(placeholder);
+  const lists = state.showDone ? ['list-done'] : boardLists.slice(0, 3);
+  lists.forEach((id) => loading.enter([...$(id).children], 'board-entry-up'));
+}
+
+function activityPlaceholder() {
+  const feed = el('div', 'feed');
+  for (let index = 0; index < 4; index += 1) {
+    const row = el('div', 'skeleton-feed');
+    row.append(el('span', 'skeleton'), el('span', 'skeleton'), el('span', 'skeleton'));
+    feed.append(row);
   }
-  boardEntryTimer = setTimeout(() => {
-    cancelBoardEntry();
-    lists.forEach((list, column) => {
-      [list.parentElement, ...list.children].forEach((node, row) => {
-        node.style.setProperty('--i', column + Math.min(row, 3));
-        node.classList.add('up', 'board-entry-up');
-      });
-    });
-    boardEntryTimer = setTimeout(cancelBoardEntry, 300);
-  }, 105);
+  return feed;
+}
+
+function choicePlaceholder() {
+  const list = el('div', 'setup-choices choice-skeleton');
+  for (let index = 0; index < 3; index += 1) {
+    const row = el('div', 'row setup-option');
+    row.append(el('span', 'skeleton choice-skeleton-check'), el('span', 'skeleton choice-skeleton-name'));
+    list.append(row);
+  }
+  return list;
+}
+
+async function boardAction(button, work, render, label) {
+  button.disabled = true;
+  try { render(await loading.during(button, work, { label })); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { button.disabled = false; }
 }
 
 const handlers = {
-  done: (id) => api.doneCard(id).then(renderBoard, (error) => toast(error.message, 'error')),
-  reopen: (id) => api.reopenCard(id).then(renderBoard, (error) => toast(error.message, 'error')),
+  done: (id, button) => boardAction(button, () => api.doneCard(id), renderBoard, 'Finishing ticket'),
+  reopen: (id, button) => boardAction(button, () => api.reopenCard(id), renderBoard, 'Reopening ticket'),
 };
 const noticeHandlers = {
-  open: (id) => api.openNotice(id).then(renderNotices, (error) => toast(error.message, 'error')),
-  read: (id) => api.readNotice(id).then(renderNotices, (error) => toast(error.message, 'error')),
-  dismiss: (id) => api.dismissNotice(id).then(renderNotices, (error) => toast(error.message, 'error')),
+  open: (id, button) => boardAction(button, () => api.openNotice(id), renderNotices, 'Opening notice'),
+  read: (id, button) => boardAction(button, () => api.readNotice(id), renderNotices, 'Marking notice read'),
+  dismiss: (id, button) => boardAction(button, () => api.dismissNotice(id), renderNotices, 'Dismissing notice'),
 };
 
 const inCourse = (item) => !state.course || item.course === state.course;
@@ -264,12 +287,15 @@ const byDue = (a, b) => (Date.parse(a.dueAt) || Infinity) - (Date.parse(b.dueAt)
 const byDoneAt = (a, b) => (Date.parse(b.doneAt) || 0) - (Date.parse(a.doneAt) || 0);
 
 function fill(listId, countId, items, build, emptyText) {
-  $(listId).replaceChildren(...(items.length ? items.map(build) : [el('p', 'empty', emptyText)]));
-  $(listId).removeAttribute('aria-busy');
+  const list = $(listId);
+  const hadItems = list.firstElementChild && !list.firstElementChild.classList.contains('empty');
+  list.replaceChildren(...(items.length ? items.map(build) : [el('p', 'empty', emptyText)]));
+  if (!items.length && hadItems) loading.enter([...list.children]);
   if (countId) $(countId).textContent = String(items.length);
 }
 
 function renderBoard(cards = state.cards) {
+  if (initialPending) return;
   if (state.cards !== cards) {
     state.cards = cards;
     if (renderCourses()) renderNotices();
@@ -285,6 +311,7 @@ function renderBoard(cards = state.cards) {
 }
 
 function renderNotices(notices = state.notices) {
+  if (initialPending) return;
   if (state.notices !== notices) {
     state.notices = notices;
     if (renderCourses()) renderBoard();
@@ -301,7 +328,7 @@ async function clearNotices() {
   if (document.activeElement === button) $('col-notices').focus({ preventScroll: true });
   button.disabled = true;
   try {
-    renderNotices(await api.dismissAllNotices());
+    renderNotices(await loading.during(button, () => api.dismissAllNotices(), { label: 'Clearing notices' }));
     toast('Notices cleared');
   } catch (error) {
     toast(error.message, 'error');
@@ -323,29 +350,41 @@ function renderCourses() {
 }
 
 function setDone(show) {
-  cancelBoardEntry();
+  const entering = state.showDone !== show;
   state.showDone = show;
   $('done-toggle').setAttribute('aria-pressed', String(show));
   $('board').hidden = show;
   $('done-view').hidden = !show;
+  if (entering && !initialPending) animateBoardEntry();
 }
 
 function setAdding(open) {
-  $('add-card').hidden = !open;
-  if (open) $('add-title').focus();
+  const form = $('add-card');
+  form.hidden = !open;
+  if (open) {
+    loading.enter([form]);
+    $('add-title').focus();
+  }
 }
 
 async function addCard(event) {
   event.preventDefault();
+  const submit = $('add-submit');
+  if (submit.disabled) return;
   const title = $('add-title').value.trim();
   if (!title) { window.addMenu.shake($('add-card')); $('add-title').focus(); return; }
   const due = $('add-due').value;
+  submit.disabled = true;
   try {
-    renderBoard(await api.addCard({ title, course: $('add-course').value, dueAt: due ? new Date(due).toISOString() : null }));
+    const cards = await loading.during(submit, () => api.addCard({
+      title, course: $('add-course').value, dueAt: due ? new Date(due).toISOString() : null,
+    }), { label: 'Adding ticket' });
+    renderBoard(cards);
     $('add-title').value = '';
     $('add-due').value = '';
     setAdding(false);
   } catch (error) { window.addMenu.shake($('add-card')); toast(error.message, 'error'); }
+  finally { submit.disabled = false; }
 }
 
 function focusCard(id) {
@@ -370,11 +409,26 @@ function bind() {
   $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
   $('notices-clear').addEventListener('click', clearNotices);
-  $('course-filter').addEventListener('change', () => { state.course = $('course-filter').value; renderBoard(); renderNotices(); });
+  $('course-filter').addEventListener('change', () => {
+    state.course = $('course-filter').value;
+    renderBoard();
+    renderNotices();
+    if (!initialPending) animateBoardEntry();
+  });
   bindSettings();
-  $('activity-sync').addEventListener('click', () => {
-    for (const site of state.sites) if (state.settings.enabled[site.id]) report(api.syncNow(site.id));
-    report(api.cloudSync());
+  $('setup-dialog').addEventListener('close', () => {
+    if (!$('setup-dialog').open) loading.cancel($('setup-content'));
+  });
+  $('activity-sync').addEventListener('click', async (event) => {
+    if (!state.settings) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await loading.during(button, () => Promise.all([
+        ...state.sites.filter(({ id }) => state.settings.enabled[id]).map(({ id }) => report(api.syncNow(id))),
+        report(api.cloudSync()),
+      ]), { label: 'Syncing' });
+    } finally { button.disabled = false; }
   });
   api.onFocusCard(focusCard);
   api.onLink(renderLink);
@@ -404,10 +458,21 @@ async function start() {
   bind();
   showSection(remembered('ots.settingsSection', 'connectors'));
   showPage(location.hash.slice(1) || 'board');
-  const initial = await api.initial().catch((error) => {
-    showConnectorLoadError();
+  const regions = [
+    ...boardLists.map((id) => [id, () => boardPlaceholder(id)]),
+    ['activity-log', activityPlaceholder],
+    ['connected-list', connectorPlaceholders],
+    ['settings-notifications', () => settingsPlaceholders($('settings-notifications'))],
+    ['settings-general', () => settingsPlaceholders($('settings-general'))],
+  ];
+  const finish = regions.map(([id, placeholder]) => loading.begin($(id), { placeholder }));
+  let initial;
+  try { initial = await api.initial(); }
+  catch (error) {
+    regions.forEach(([id]) => $(id).append(el('p', 'form-error', 'Couldn’t load this section.')));
     throw error;
-  });
+  } finally { finish.forEach((end) => end()); }
+  initialPending = false;
   Object.assign(state, { settings: initial.settings, courses: initial.courses, cloudConnectors: initial.cloudConnectors });
   renderCourses();
   renderBoard(initial.cards);
@@ -419,6 +484,9 @@ async function start() {
   state.platform = initial.platform;
   renderSettings();
   renderConnectors();
+  animateBoardEntry();
+  loading.enter([...$('activity-log').children, $('activity-empty')]);
+  loading.enter([...$('settings-form').querySelectorAll('.settings-load-content .row')]);
   document.body.dataset.ready = 'true';
   if (state.settings.setupStep < 6) window.onboarding.run();
 }
@@ -441,8 +509,7 @@ function showCourses() {
   error.hidden = true;
   const save = textButton('Cancel', 'text-button', () => dialog.close());
   actions.append(save);
-  content.append(el('p', 'note', 'Checking your enrolments…'));
-  api.avenueCourses().then((courses) => {
+  loading.during(content, () => api.avenueCourses(), { placeholder: choicePlaceholder }).then((courses) => {
     if (view !== setupView || !dialog.open) return;
     const list = el('div', 'setup-choices');
     content.replaceChildren(list);
@@ -454,8 +521,10 @@ function showCourses() {
       for (const item of buttons) item.disabled = true;
       error.hidden = true;
       try {
-        await applySettings({ avenueCourses: [...selected] });
-        if (selected.size) await api.syncNow('avenue');
+        await loading.during(follow, async () => {
+          await applySettings({ avenueCourses: [...selected] });
+          if (selected.size) await api.syncNow('avenue');
+        }, { label: 'Saving courses' });
         dialog.close();
       } catch (failure) { error.textContent = failure.message; error.hidden = false; }
       finally { for (const item of buttons) item.disabled = false; }
@@ -478,6 +547,7 @@ function showCourses() {
       count();
     }));
     count();
+    loading.enter([...list.children, ...content.querySelectorAll('.note')]);
   }).catch(() => {
     if (view === setupView && dialog.open) content.replaceChildren(el('p', 'note', 'Couldn’t load your courses.'), textButton('Try again', 'text-button', showCourses));
   });
