@@ -3,8 +3,9 @@
   <p>Deadlines, announcements and published progress from McMaster course sites on one board, synced to your calendar.</p>
 </div>
 
-<!-- Placeholder for the product video: wrap this image in a link to the video later. -->
-<img src="assets/readme/board-dark.png" alt="OnTheSamePage dark-mode board showing Next 7 days, Later and Notices columns" width="100%">
+[![Watch the 20-second OnTheSamePage launch video showing the McMaster course board](assets/readme/launch.jpg)](assets/readme/launch.mp4?raw=true)
+
+Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” by [Sascha Ende](https://ende.app/en), trimmed and faded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## How it works
 
