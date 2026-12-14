@@ -317,6 +317,7 @@ function moveTicket(id, lane, beforeId, afterId, { focus = false } = {}) {
   if (!card) return renderBoard();
   if (lane === 'later' && Date.parse(card.dueAt) < Date.now()) {
     renderBoard();
+    if (focus) $(LANE_LISTS.next7).querySelector(`[data-card-id="${CSS.escape(id)}"]`)?.focus();
     announce(`${card.title} is overdue, so it stays in Next 7 days`);
     return;
   }
@@ -354,7 +355,10 @@ function keyMove(event) {
   if (!moves[event.key]) return;
   event.preventDefault();
   const result = moves[event.key]();
-  if (!result) return;
+  if (!result) {
+    announce({ ArrowUp: 'Already first', ArrowDown: 'Already last', ArrowLeft: 'Already in Next 7 days', ArrowRight: 'Already in Later' }[event.key]);
+    return;
+  }
   if (Array.isArray(result)) { moveTicket(id, ...result, { focus: true }); return; }
   const other = [...$(LANE_LISTS[result]).querySelectorAll('.ticket[data-card-id]')].map((item) => item.dataset.cardId);
   moveTicket(id, result, other[index] ?? null, other.at(-1) ?? null, { focus: true });

@@ -116,9 +116,9 @@
     }
 
     function release({ idle = false } = {}) {
-      scroller.removeEventListener('pointermove', moveHandler);
-      scroller.removeEventListener('pointerup', upHandler);
-      scroller.removeEventListener('pointercancel', cancelHandler);
+      window.removeEventListener('pointermove', moveHandler);
+      window.removeEventListener('pointerup', upHandler);
+      window.removeEventListener('pointercancel', cancelHandler);
       if (pending && scroller.hasPointerCapture(pending.pointerId)) scroller.releasePointerCapture(pending.pointerId);
       pending = null;
       if (idle) onEnd();
@@ -126,6 +126,8 @@
 
     function moveHandler(event) {
       if (event.pointerId !== pending?.pointerId) return;
+      // The button came up somewhere this window never heard about: end the press instead of dragging.
+      if (event.buttons === 0) { cancelHandler(event); return; }
       if (!drag) {
         if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) < THRESHOLD) return;
         start(event);
@@ -160,9 +162,9 @@
       const card = event.target.closest('.ticket[data-card-id]:not(.finished)');
       if (!card || !lists.includes(card.parentNode)) return;
       pending = { card, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-      scroller.addEventListener('pointermove', moveHandler);
-      scroller.addEventListener('pointerup', upHandler);
-      scroller.addEventListener('pointercancel', cancelHandler);
+      window.addEventListener('pointermove', moveHandler);
+      window.addEventListener('pointerup', upHandler);
+      window.addEventListener('pointercancel', cancelHandler);
     }
 
     lists.forEach((list) => list.addEventListener('pointerdown', downHandler));
