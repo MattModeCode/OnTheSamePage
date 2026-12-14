@@ -61,6 +61,8 @@
         <div id="signin-rows" aria-live="polite"></div>
       </section>
       <section class="page board-page" data-view="board" aria-labelledby="board-title">
+        <span id="drag-hint" class="visually-hidden">Drag to reorder or move to the other lane. Option (Alt) with the arrow keys does the same.</span>
+        <p id="board-announce" class="visually-hidden" aria-live="polite"></p>
         <header class="page-head">
           <h1 id="board-title">Board</h1>
           <div class="head-tools">
@@ -100,8 +102,6 @@
           <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count"></span></h2>
             <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack"></div></section>
         </div>
-        <span id="drag-hint" class="visually-hidden">Drag to reorder or move to the other lane. Option (Alt) with the arrow keys does the same.</span>
-        <p id="board-announce" class="visually-hidden" aria-live="polite"></p>
         <div id="done-view" class="done-view" hidden>
           <section class="column wide" aria-labelledby="col-done"><h2 id="col-done">Done</h2><div id="list-done" class="stack grid"></div></section>
         </div>
