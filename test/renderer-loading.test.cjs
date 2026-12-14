@@ -129,6 +129,7 @@ function renderer(api, { reduced = false } = {}) {
   };
   const run = (source) => runInNewContext(source, context);
   run(read('loading.js'));
+  run(read('board-layout.js'));
   const source = read('renderer.js');
   run(source.slice(0, source.lastIndexOf('start().catch')));
   return { run, get };
