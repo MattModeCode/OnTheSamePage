@@ -283,7 +283,6 @@ const noticeHandlers = {
 };
 
 const inCourse = (item) => !state.course || item.course === state.course;
-const byDue = (a, b) => (Date.parse(a.dueAt) || Infinity) - (Date.parse(b.dueAt) || Infinity);
 const byDoneAt = (a, b) => (Date.parse(b.doneAt) || 0) - (Date.parse(a.doneAt) || 0);
 
 function fill(listId, countId, items, build, emptyText) {
@@ -294,18 +293,89 @@ function fill(listId, countId, items, build, emptyText) {
   if (countId) $(countId).textContent = String(items.length);
 }
 
+// ---- Hand-made board order ----
+
+const LAYOUT_KEY = 'ots.boardLayout';
+const LANE_LISTS = { next7: 'list-week', later: 'list-later' };
+const LANE_NAMES = { next7: 'Next 7 days', later: 'Later' };
+let boardLayout = window.boardLayout.parse(remembered(LAYOUT_KEY, ''));
+let drag = null;
+let boardDeferred = false;
+const laneOfList = (list) => Object.keys(LANE_LISTS).find((lane) => LANE_LISTS[lane] === list.id);
+
+function draggable(card) {
+  const node = window.tickets.card(card, handlers);
+  node.tabIndex = 0;
+  node.classList.add('draggable');
+  node.setAttribute('aria-describedby', 'drag-hint');
+  return node;
+}
+
+// Saves a move, redraws, keeps focus on the ticket and says where it went.
+function moveTicket(id, lane, beforeId, afterId, { focus = false } = {}) {
+  const card = state.cards.find((item) => item.id === id);
+  if (!card) return renderBoard();
+  if (lane === 'later' && Date.parse(card.dueAt) < Date.now()) {
+    renderBoard();
+    announce(`${card.title} is overdue, so it stays in Next 7 days`);
+    return;
+  }
+  boardLayout = window.boardLayout.move(boardLayout, state.cards, id, lane, beforeId, afterId);
+  remember(LAYOUT_KEY, JSON.stringify(boardLayout));
+  renderBoard();
+  const node = $(LANE_LISTS[lane]).querySelector(`[data-card-id="${CSS.escape(id)}"]`);
+  if (!node) return;
+  node.classList.add('drag-settle');
+  node.addEventListener('animationend', () => node.classList.remove('drag-settle'), { once: true });
+  if (focus) node.focus();
+  const shown = [...$(LANE_LISTS[lane]).querySelectorAll('.ticket[data-card-id]')];
+  announce(`Moved ${card.title} to ${LANE_NAMES[lane]}, position ${shown.indexOf(node) + 1} of ${shown.length}`);
+}
+
+function announce(text) {
+  $('board-announce').textContent = '';
+  requestAnimationFrame(() => { $('board-announce').textContent = text; });
+}
+
+// Alt with an arrow key moves the focused ticket: up and down inside its lane, left and right across.
+function keyMove(event) {
+  const node = event.target;
+  if (!event.altKey || !node.matches?.('.ticket.draggable')) return;
+  const lane = laneOfList(node.parentNode);
+  const ids = [...node.parentNode.querySelectorAll('.ticket[data-card-id]')].map((item) => item.dataset.cardId);
+  const index = ids.indexOf(node.dataset.cardId);
+  const id = node.dataset.cardId;
+  const moves = {
+    ArrowUp: () => index > 0 && [lane, ids[index - 1], null],
+    ArrowDown: () => index < ids.length - 1 && [lane, ids[index + 2] ?? null, ids[index + 1]],
+    ArrowLeft: () => lane === 'later' && 'next7',
+    ArrowRight: () => lane === 'next7' && 'later',
+  };
+  if (!moves[event.key]) return;
+  event.preventDefault();
+  const result = moves[event.key]();
+  if (!result) return;
+  if (Array.isArray(result)) { moveTicket(id, ...result, { focus: true }); return; }
+  const other = [...$(LANE_LISTS[result]).querySelectorAll('.ticket[data-card-id]')].map((item) => item.dataset.cardId);
+  moveTicket(id, result, other[index] ?? null, other.at(-1) ?? null, { focus: true });
+}
+
 function renderBoard(cards = state.cards) {
   if (initialPending) return;
   if (state.cards !== cards) {
     state.cards = cards;
     if (renderCourses()) renderNotices();
   }
-  const lanes = { next7: [], later: [], done: [], archive: [] };
+  // A redraw mid-drag would pull the ticket out from under the pointer; it runs when the drag ends.
+  if (drag?.active()) { boardDeferred = true; return; }
+  boardDeferred = false;
+  const lanes = { done: [], archive: [] };
   for (const card of cards.filter(inCourse)) lanes[card.lane]?.push(card);
   const now = Date.now();
   const build = (card) => window.tickets.card(card, handlers, now);
-  fill('list-week', 'count-week', [...lanes.next7].sort(byDue), build, 'Nothing due this week');
-  fill('list-later', 'count-later', [...lanes.later].sort(byDue), build, 'Nothing further out');
+  const open = window.boardLayout.arrange(cards.filter(inCourse), boardLayout, now);
+  fill('list-week', 'count-week', open.next7, draggable, 'Nothing due this week');
+  fill('list-later', 'count-later', open.later, draggable, 'Nothing further out');
   fill('list-done', null, [...lanes.done, ...lanes.archive].sort(byDoneAt), build, 'Nothing finished yet');
   $('count-done').textContent = String(lanes.done.length + lanes.archive.length);
 }
@@ -400,10 +470,30 @@ function focusCard(id) {
   setTimeout(() => node.classList.remove('flash'), 2500);
 }
 
+function toTop() {
+  $('app-main').scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 function bind() {
   document.querySelector('[data-page="activity"]').hidden = !ACTIVITY_ENABLED;
   for (const item of document.querySelectorAll('[data-page]')) item.addEventListener('click', () => showPage(item.dataset.page));
   window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+  // The logo links to #board, which is also the lane grid's id; following it would scroll the header away.
+  document.querySelector('.rail-logo').addEventListener('click', (event) => {
+    event.preventDefault();
+    showPage('board');
+    toTop();
+  });
+  document.querySelector('[data-page="board"]').addEventListener('click', toTop);
+  drag = window.boardDrag.attach({
+    lists: Object.values(LANE_LISTS).map($),
+    scroller: $('app-main'),
+    onDrop: (id, list, beforeId, afterId) => moveTicket(id, laneOfList(list), beforeId, afterId),
+    onEnd: () => { if (boardDeferred) renderBoard(); },
+  });
+  $('board').addEventListener('keydown', keyMove);
+  // Opening at #board would otherwise start scrolled down to the lane grid.
+  window.addEventListener('load', () => $('app-main').scrollTo({ top: 0 }), { once: true });
   $('add-card').addEventListener('submit', addCard);
   $('add-cancel').addEventListener('click', () => setAdding(false));
   $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });

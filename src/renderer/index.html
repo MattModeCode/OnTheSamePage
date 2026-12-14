@@ -22,6 +22,8 @@
   <script src="signin-panel.js" defer></script>
   <script src="tour.js" defer></script>
   <script src="add-menu.js" defer></script>
+  <script src="board-layout.js" defer></script>
+  <script src="board-drag.js" defer></script>
   <script src="renderer.js" defer></script>
   <script src="import.js" defer></script>
   <script src="onboarding.js" defer></script>
@@ -98,6 +100,8 @@
           <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count"></span></h2>
             <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack"></div></section>
         </div>
+        <span id="drag-hint" class="visually-hidden">Drag to reorder or move to the other lane. Alt with the arrow keys does the same.</span>
+        <p id="board-announce" class="visually-hidden" aria-live="polite"></p>
         <div id="done-view" class="done-view" hidden>
           <section class="column wide" aria-labelledby="col-done"><h2 id="col-done">Done</h2><div id="list-done" class="stack grid"></div></section>
         </div>
