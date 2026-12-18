@@ -210,3 +210,12 @@ test('moves are not capped when creations are', async () => {
   assert.equal(result.moved, total);
   assert.equal(result.deferred, 0);
 });
+
+test('a dated task without a course reaches the explicitly selected calendar', async () => {
+  const b = board();
+  const { calendar, state } = fakeHelper();
+  b.createImported({ title: 'Dentist', dueAt: at(2) });
+  await reconcileCalendar({ board: b, calendar, config: { ...config, calendarDestination: 'OnTheSamePage' } });
+  assert.equal(state.events[0].calendar, 'OnTheSamePage');
+  b.close();
+});

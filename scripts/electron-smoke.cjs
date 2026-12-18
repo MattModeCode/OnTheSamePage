@@ -443,6 +443,57 @@ module.exports = async function smoke(window, app) {
       return { rejected, added, skipped };
     })()`);
     if (!pasted.rejected || pasted.added !== 1 || pasted.skipped !== 1) failures.push(`paste tasks: ${JSON.stringify(pasted)}`);
+    // Real renderer, IPC, SQLite and board render. The smoke profile has no live calendars.
+    const instant = await run('instant preview and add', `(async () => {
+      const get = (id) => document.getElementById(id);
+      const waitFor = async (ready) => {
+        const until = performance.now() + 2000;
+        while (!ready()) {
+          if (performance.now() > until) throw new Error('Timed out waiting for preview or board');
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+      };
+      const samples = [];
+      for (let i = 1; i <= 12; i++) {
+        get('add-menu-button').click();
+        get('add-menu').querySelector('[data-action="describe"]').click();
+        const draft = get('import-text');
+        const preview = get('import-preview');
+        const title = 'Practice session ' + i;
+        const start = performance.now();
+        draft.value = title + ' tomorrow at 4pm' + (i === 1 ? ' and physics lab Friday at noon' : '');
+        draft.dispatchEvent(new Event('input'));
+        await waitFor(() => !get('import-submit').disabled && preview.textContent.includes(title));
+        if (i === 1) {
+          if (preview.children.length !== 2 || preview.textContent.includes('No date')) throw new Error('Missed date or task');
+          preview.lastElementChild.querySelector('button').click();
+          if (preview.children.length !== 1) throw new Error('Remove did not update preview');
+        }
+        const ready = performance.now();
+        get('import-submit').click();
+        await waitFor(() => !get('import-dialog').open && [...get('list-week').querySelectorAll('.ticket-title')].some((node) => node.textContent === title));
+        samples.push([Math.round(ready - start), Math.round(performance.now() - ready)]);
+      }
+      get('add-menu-button').click();
+      get('add-menu').querySelector('[data-action="describe"]').click();
+      const start = performance.now();
+      const draft = get('import-text');
+      draft.value = Array.from({ length: 50 }, (_, i) => 'Lab ' + (i + 1) + ' tomorrow at 10am').join('\\n');
+      draft.dispatchEvent(new Event('input'));
+      await waitFor(() => get('import-preview').children.length === 50 && !get('import-submit').disabled);
+      const ready = performance.now();
+      get('import-submit').click();
+      await waitFor(() => !get('import-dialog').open && [...get('list-week').querySelectorAll('.ticket-title')].filter((n) => n.textContent.startsWith('Lab ')).length === 50);
+      const batch = [Math.round(ready - start), Math.round(performance.now() - ready)];
+      get('add-menu-button').click();
+      get('add-menu').querySelector('[data-action="fill"]').click();
+      get('add-title').value = 'Manual event';
+      const manualStart = performance.now();
+      get('add-submit').click();
+      await waitFor(() => get('add-card').hidden && get('list-week').textContent.includes('Manual event'));
+      return { samples, batch, manual: Math.round(performance.now() - manualStart) };
+    })()`);
+    console.log('Instant preview and board add (ms):', JSON.stringify(instant));
     // Use the real Add menu with a copy of the Describe it dialog and mocked provider discovery.
     const importScript = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'import.js'), 'utf8');
     const selection = await run('Add menu and Describe it provider selection', `(async () => {
@@ -479,7 +530,7 @@ module.exports = async function smoke(window, app) {
         describe.click();
         const opened = dialog.open && menu.hidden;
         const openedBeforeDiscovery = pending[0]?.dialogOpen === true
-          && getElementById('import-model').getAttribute('aria-busy') === 'true'
+          && getElementById('import-provider').value === 'instant'
           && getElementById('import-submit').disabled;
         getElementById('import-close').click();
         const closed = !dialog.open;
@@ -488,12 +539,12 @@ module.exports = async function smoke(window, app) {
         }
         mockWindow.importTasks.open();
         const [old, current] = pending;
-        // Let the loading helper release aria-busy and the import renderer paint the options.
+        // Let the import renderer paint the optional models.
         current.resolve([{ id: 'claude', label: 'Claude' }]);
         await new Promise((resolve) => setTimeout(resolve, 0));
         const select = getElementById('import-provider');
         const cloudUnselected = select.options.length === 2 && select.options[1].value === 'claude'
-          && select.value === '' && getElementById('import-submit').disabled;
+          && select.value === 'instant' && getElementById('import-submit').disabled;
         old.resolve([{ id: 'ollama:old', label: 'Ollama (local)' }]);
         await new Promise((resolve) => setTimeout(resolve, 0));
         const staleIgnored = select.options.length === 2 && select.options[1].value === 'claude';

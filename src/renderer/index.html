@@ -73,7 +73,7 @@
               <div id="add-menu" class="add-menu" role="menu" aria-label="Add a ticket" hidden>
                 <button type="button" class="add-menu-item" role="menuitem" data-action="describe" tabindex="-1">
                   <span class="add-menu-icon ink"><svg aria-hidden="true"><use href="#i-sparkle"/></svg></span>
-                  <span class="add-menu-text"><span class="add-menu-title">Describe it</span><span class="add-menu-hint">Write it however you like. AI sorts out the course and due date.</span></span>
+                  <span class="add-menu-text"><span class="add-menu-title">Describe it</span><span class="add-menu-hint">Type or paste events and tasks for an instant preview.</span></span>
                 </button>
                 <button type="button" class="add-menu-item" role="menuitem" data-action="fill" tabindex="-1">
                   <span class="add-menu-icon"><svg aria-hidden="true"><use href="#i-pencil"/></svg></span>
@@ -225,8 +225,8 @@
       <h1 id="import-title">Describe it</h1>
       <div id="import-workspace">
         <div id="import-input" class="import-input">
-          <label for="import-text">Tasks, written however you like</label>
-          <textarea id="import-text" rows="8" maxlength="8000" placeholder="calc assignment friday&#10;physics lab report dec 12 5pm"></textarea>
+          <label for="import-text">Events and tasks, one per line</label>
+          <textarea id="import-text" rows="4" maxlength="8000" placeholder="Calc assignment Friday&#10;Meet Sam tomorrow at 5pm"></textarea>
           <label for="import-provider">Read with</label>
           <div id="import-model"><select id="import-provider" disabled></select></div>
         </div>
@@ -235,7 +235,7 @@
       <p id="import-message" class="note" role="status"></p>
       <div class="row-actions">
         <button type="submit" id="import-submit" class="ink-button">Make tickets</button>
-        <button type="button" id="import-back" class="text-button" hidden>Back</button>
+        <button type="button" id="import-back" class="text-button" hidden>Use instant</button>
         <button type="button" id="import-close" class="text-button">Close</button>
       </div>
     </form>

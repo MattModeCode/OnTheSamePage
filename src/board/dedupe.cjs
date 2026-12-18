@@ -1,5 +1,6 @@
 'use strict';
 
+const { sameTicket } = require('../ai/ticket.cjs');
 const { sameDeadline } = require('./match.cjs');
 const { cardIdFor } = require('./card-id.cjs');
 
@@ -20,7 +21,11 @@ function betterCard(a, b) {
 function findDuplicateGroups(cards) {
   const groups = [];
   for (const card of [...cards].filter((c) => c.dueAt && c.status !== 'archived').sort(betterCard)) {
-    const group = groups.find(([first]) => sameDeadline(first, card));
+    // Manual tickets are distinct unless their title, course and due time all match.
+    const group = groups.find(([first]) => {
+      if (first.source === 'manual' && card.source === 'manual') return sameTicket(first, card);
+      return sameDeadline(first, card);
+    });
     if (group) group.push(card); else groups.push([card]);
   }
   return groups.filter((group) => group.length > 1);

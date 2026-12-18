@@ -34,14 +34,6 @@
 .skeleton-feed .skeleton:nth-child(2) { width: 60%; height: 12px; }
 .skeleton-feed .skeleton:nth-child(3) { height: 10px; }
 
-/* Keep the draft's footprint through extraction and review. */
-#import-workspace { display: grid; }
-#import-workspace > :is(.import-input, .import-preview) { grid-area: 1 / 1; }
-#import-workspace.is-loading .import-input { opacity: 0; }
-#import-workspace.is-reviewing .import-input { visibility: hidden; }
-.import-preview-skeleton { align-self: start; }
-#import-model { position: relative; }
 #import-model select { width: 100%; }
-#import-model.is-loading select { opacity: 0; }
-.import-model-skeleton { position: absolute; inset: 0; }
+#import-preview { max-height: min(30vh, 240px); }
 #import-message { min-height: 1.4em; }

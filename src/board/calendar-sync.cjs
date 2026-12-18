@@ -9,10 +9,11 @@ const normalise = (value) => String(value).toUpperCase().replace(/[^A-Z0-9]/g, '
 
 // The calendar a course's deadlines go to, or null when the course is not configured.
 function calendarFor(course, config) {
+  if (config.calendarDestination) return config.calendarDestination;
   if (!course) return null;
   const wanted = normalise(course);
   const entry = config.courses.find((candidate) => [candidate.code, candidate.folder, candidate.calendar].some((name) => name && normalise(name) === wanted));
-  return config.calendarDestination || entry?.calendar || null;
+  return entry?.calendar || null;
 }
 
 // Puts one card on its course calendar. An event that already exists (the user's, or Vega's)

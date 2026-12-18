@@ -148,11 +148,9 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
   const one = (id) => toCard(db.prepare('SELECT * FROM cards WHERE id = ?').get(id));
   const must = (id) => one(id) || (() => { throw new BoardError('No such card.', 404); })();
   const stampNow = (origin) => ({ at: now().toISOString(), by: deviceId, origin });
-  const subjectConfig = (overrides) => ({
-    ...getCourseConfig(), ...overrides,
-    boardCourses: db.prepare("SELECT DISTINCT course FROM cards WHERE course <> '' AND source NOT IN ('childsmath', 'loncapa') ORDER BY course")
-      .all().map(({ course }) => course),
-  });
+  const boardCourses = () => db.prepare("SELECT DISTINCT course FROM cards WHERE course <> '' AND source NOT IN ('childsmath', 'loncapa') ORDER BY course")
+    .all().map(({ course }) => course);
+  const subjectConfig = (overrides) => ({ ...getCourseConfig(), ...overrides, boardCourses: boardCourses() });
   const infer = (item, config) => cleanCourse(item.course) || resolveCourse(item, subjectConfig(config));
 
   // Every write goes through here. Fields in a replicated group stamp that group with the origin and
@@ -229,6 +227,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     deviceId,
     get: one,
     resolveCourse: infer,
+    boardCourses,
 
     backfillCourses(pageEvidence = new Map()) {
       db.exec('BEGIN IMMEDIATE');

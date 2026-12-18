@@ -133,3 +133,18 @@ test('wording around the item does not split true duplicates', () => {
   ];
   for (const [a, b] of same) assert.ok(similar(a, b), `${a} / ${b}`);
 });
+
+test('separately scheduled occurrences of the same manual ticket survive reconciliation', () => {
+  const b = board();
+  for (const hour of ['10', '15']) b.createImported({ title: 'Practice', dueAt: '2026-10-21T' + hour + ':00' });
+  assert.equal(mergeDuplicates(b).length, 0);
+  assert.equal(b.list({ status: 'todo' }).length, 2);
+  b.close();
+});
+
+test('manual tasks for different people at the same time both stay visible', () => {
+  const b = board();
+  for (const name of ['Alice', 'Bob']) b.createImported({ title: 'Email project report to ' + name, dueAt: '2026-10-21' });
+  assert.equal(mergeDuplicates(b).length, 0);
+  b.close();
+});

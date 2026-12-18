@@ -237,42 +237,62 @@ test('Settings placeholders reuse connector row geometry and mirror reminder con
   ]);
 });
 
-test('Describe it opens immediately, shows placeholders and cancels late results after close', async (t) => {
-  const tick = timers(t);
+test('instant preview ignores stale input and works without waiting for model discovery', async () => {
   const providers = Promise.withResolvers();
-  const extraction = Promise.withResolvers();
-  let openWhenDiscoveryStarted;
+  const older = Promise.withResolvers();
   const { run, get } = renderer({
-    aiProviders: () => {
-      openWhenDiscoveryStarted = get('import-dialog').open;
-      return providers.promise;
+    aiProviders: () => providers.promise,
+    aiExtract: (id, text) => {
+      assert.equal(id, 'instant');
+      return text === 'old' ? older.promise : Promise.resolve([{ title: text }]);
     },
-    aiExtract: () => extraction.promise,
   });
   run(read('import.js'));
   run('window.importTasks.open();');
-  assert.equal(get('import-dialog').open, true);
-  assert.equal(openWhenDiscoveryStarted, true);
-  assert.equal(get('import-model').firstElementChild.textContent, 'Loading');
-  assert.equal(get('import-submit').disabled, true);
-  tick(120);
-  assert.ok(get('import-model').children[1].classList.contains('import-model-skeleton'));
-  providers.resolve([{ id: 'ollama:fixture', label: 'Fixture model' }]);
-  await new Promise(setImmediate);
-  assert.equal(get('import-model').getAttribute('aria-busy'), undefined);
+  const draft = get('import-text');
   const submit = get('import-submit');
-  const workspace = get('import-workspace');
-  const form = get('import-form');
-  const pending = form.fire('submit', { preventDefault() {} });
+  const preview = get('import-preview');
+  draft.value = 'old';
+  const pending = draft.fire('input');
   assert.equal(submit.disabled, true);
-  tick(120);
-  assert.equal(workspace.getAttribute('aria-busy'), 'true');
-  assert.ok(workspace.children[1].classList.contains('import-preview-skeleton'));
-  assert.equal(workspace.children[1].firstElementChild.tag, 'li');
+  draft.value = 'new';
+  await draft.fire('input');
+  assert.equal(submit.disabled, false);
+  older.resolve([{ title: 'stale' }]);
+  await pending;
+  assert.equal(preview.firstElementChild.firstElementChild.firstElementChild.textContent, 'new');
+  providers.reject(new Error('offline'));
+  await new Promise(setImmediate);
+  assert.equal(submit.disabled, false);
+  draft.value = '';
+  await draft.fire('input');
+  assert.equal(submit.disabled, true);
+  assert.equal(preview.hidden, true);
+});
+
+test('switching to instant or closing ignores a late model answer', async () => {
+  const extraction = Promise.withResolvers();
+  const { run, get } = renderer({
+    aiProviders: async () => [{ id: 'claude', label: 'Claude' }],
+    aiExtract: (id) => id === 'instant' ? Promise.resolve([{ title: 'local' }]) : extraction.promise,
+  });
+  run(read('import.js'));
+  run('window.importTasks.open();');
+  await new Promise(setImmediate);
+  const select = get('import-provider');
+  const submit = get('import-submit');
+  get('import-text').value = 'local';
+  select.value = 'claude';
+  await select.fire('change');
+  const pending = get('import-form').fire('submit', { preventDefault() {} });
+  assert.equal(submit.getAttribute('aria-busy'), 'true');
+  get('import-back').fire('click');
+  await new Promise(setImmediate);
+  assert.equal(select.value, 'instant');
+  assert.equal(submit.disabled, false);
+  assert.equal(submit.getAttribute('aria-busy'), undefined);
   get('import-dialog').close();
-  assert.equal(workspace.getAttribute('aria-busy'), undefined);
   extraction.resolve([{ title: 'An old result' }]);
   await pending;
   assert.deepEqual(get('import-preview').children, []);
-  assert.equal(submit.getAttribute('aria-busy'), undefined);
 });

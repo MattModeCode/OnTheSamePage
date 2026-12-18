@@ -86,7 +86,7 @@ Due-date notifications and **Add > Describe it** model options live in Settings 
 <details>
 <summary>Notifications defaults and Add menu model options</summary>
 
-- **Add > Describe it** and **Add > Fill it in**: Enter a title, course and due date yourself with **Fill it in**, or paste a task list into **Describe it**, choose a model and select **Make tickets** to preview before adding (dated tickets go to connected calendars). Ollama (tested with 0.40) and LM Studio run locally when their servers are up; Claude and ChatGPT send the pasted text, course labels and local date and time through the signed-in Claude Code or Codex CLI.
+- **Add > Describe it** and **Add > Fill it in**: Enter a title, course and due date yourself with **Fill it in**, or type events and tasks into **Describe it**. **Instant** previews each line on your device as you type. Check the dates, then select **Add** to save the tickets. Connected calendars sync in the background. For complex prose, choose a model and select **Make tickets**. Ollama (tested with 0.40) and LM Studio run locally when their servers are up; Claude and ChatGPT send the pasted text, course labels and local date and time through the signed-in Claude Code or Codex CLI.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
 </details>
 
