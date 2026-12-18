@@ -1,6 +1,6 @@
 'use strict';
 
-// Describe it: typing only invokes the offline parser. Other providers require an explicit submit.
+// Describe it: preview locally while typing and save only on explicit submission.
 (() => {
   const api = window.ots;
   const { loading } = window;
@@ -8,7 +8,6 @@
   const $ = (id) => document.getElementById(id);
   const dialog = $('import-dialog');
   const draft = $('import-text');
-  const select = $('import-provider');
   const submit = $('import-submit');
   const preview = $('import-preview');
   const dueFormat = new Intl.DateTimeFormat(undefined, {
@@ -17,8 +16,6 @@
   const plural = (count) => `${count} ticket${count === 1 ? '' : 's'}`;
   let tickets = [];
   let saving = false;
-  let reading = false;
-  let session = 0;
   let revision = 0;
   const removed = new Set();
   const keyOf = (ticket) => ticket.sourceText ?? JSON.stringify(ticket);
@@ -29,12 +26,9 @@
   }
 
   function controls() {
-    const busy = saving || reading;
-    draft.readOnly = busy;
-    select.disabled = saving || select.options.length < 2;
-    submit.textContent = tickets.length ? `Add ${plural(tickets.length)}` : select.value === 'instant' ? 'Add tickets' : 'Make tickets';
-    submit.disabled = busy || !draft.value.trim() || (!tickets.length && select.value === 'instant');
-    $('import-back').hidden = !reading;
+    draft.readOnly = saving;
+    submit.textContent = tickets.length ? `Add ${plural(tickets.length)}` : 'Add tickets';
+    submit.disabled = saving || !tickets.length;
   }
 
   function show(found) {
@@ -63,10 +57,8 @@
   async function refresh() {
     if (saving) return;
     const mine = ++revision;
-    reading = false;
-    loading.cancel(submit);
     const text = draft.value;
-    if (!text.trim() || select.value !== 'instant') {
+    if (!text.trim()) {
       removed.clear();
       show([]);
       return;
@@ -75,7 +67,7 @@
     submit.disabled = true;
     preview.inert = true;
     try {
-      const found = await api.aiExtract('instant', text);
+      const found = await api.previewTickets(text);
       if (mine !== revision || !dialog.open) return;
       for (const key of removed) {
         if (!found.some((ticket) => keyOf(ticket) === key)) removed.delete(key);
@@ -90,19 +82,10 @@
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (saving || reading || submit.disabled) return;
+    if (saving || submit.disabled || !tickets.length) return;
     const mine = ++revision;
     const current = () => mine === revision && dialog.open;
     try {
-      if (!tickets.length) {
-        removed.clear();
-        reading = true;
-        controls();
-        say('Reading tasks…');
-        const found = await loading.during(submit, () => api.aiExtract(select.value, draft.value), { label: 'Reading tasks' });
-        if (current()) show(found);
-        return;
-      }
       saving = true;
       controls();
       const { added, skipped, failed } = await loading.during(submit, () => api.addCards(tickets), { label: 'Adding tickets' });
@@ -117,39 +100,28 @@
     } catch (error) {
       if (current()) say(error.message, true);
     } finally {
-      if (current()) { saving = reading = false; controls(); }
+      if (current()) { saving = false; controls(); }
     }
   }
 
   function reset() {
-    session++;
     revision++;
     loading.cancel(submit);
-    saving = reading = false;
+    saving = false;
     removed.clear();
     show([]);
   }
 
   function open() {
-    select.replaceChildren(new Option('Instant (on this device)', 'instant'));
-    select.value = 'instant';
     reset();
     dialog.showModal();
     draft.focus();
     void refresh();
-    const mine = session;
-    api.aiProviders().then((providers) => {
-      if (mine !== session || !dialog.open) return;
-      select.append(...providers.map(({ id, label }) => new Option(label, id)));
-      select.disabled = saving || !providers.length;
-    }).catch(() => { /* Optional models are unavailable. */ });
   }
 
   window.importTasks = { open };
   draft.addEventListener('input', refresh);
-  select.addEventListener('change', refresh);
   $('import-form').addEventListener('submit', onSubmit);
-  $('import-back').addEventListener('click', () => { select.value = 'instant'; void refresh(); draft.focus(); });
   $('import-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { if (!dialog.open) reset(); });
 })();

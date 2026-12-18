@@ -211,7 +211,7 @@ test('loading regions are mounted and the shared script precedes their consumers
   for (const consumer of ['settings.js', 'signin-panel.js', 'renderer.js', 'import.js', 'onboarding.js']) {
     assert.ok(scripts.indexOf('loading.js') >= 0 && scripts.indexOf('loading.js') < scripts.indexOf(consumer));
   }
-  for (const id of ['list-done', 'activity-log', 'connected-list', 'setup-content', 'cloud-content', 'import-model', 'import-workspace', 'settings-signin-panel']) {
+  for (const id of ['list-done', 'activity-log', 'connected-list', 'setup-content', 'cloud-content', 'import-workspace', 'settings-signin-panel']) {
     assert.ok(html.includes(`id="${id}"`));
   }
   for (const file of ['motion.css', 'signin-panel.js', 'onboarding.js']) {
@@ -237,15 +237,10 @@ test('Settings placeholders reuse connector row geometry and mirror reminder con
   ]);
 });
 
-test('instant preview ignores stale input and works without waiting for model discovery', async () => {
-  const providers = Promise.withResolvers();
+test('instant preview ignores stale input and clears when the draft is empty', async () => {
   const older = Promise.withResolvers();
   const { run, get } = renderer({
-    aiProviders: () => providers.promise,
-    aiExtract: (id, text) => {
-      assert.equal(id, 'instant');
-      return text === 'old' ? older.promise : Promise.resolve([{ title: text }]);
-    },
+    previewTickets: (text) => text === 'old' ? older.promise : Promise.resolve([{ title: text }]),
   });
   run(read('import.js'));
   run('window.importTasks.open();');
@@ -261,38 +256,23 @@ test('instant preview ignores stale input and works without waiting for model di
   older.resolve([{ title: 'stale' }]);
   await pending;
   assert.equal(preview.firstElementChild.firstElementChild.firstElementChild.textContent, 'new');
-  providers.reject(new Error('offline'));
-  await new Promise(setImmediate);
-  assert.equal(submit.disabled, false);
   draft.value = '';
   await draft.fire('input');
   assert.equal(submit.disabled, true);
   assert.equal(preview.hidden, true);
 });
 
-test('switching to instant or closing ignores a late model answer', async () => {
+test('closing Describe it discards a late preview', async () => {
   const extraction = Promise.withResolvers();
-  const { run, get } = renderer({
-    aiProviders: async () => [{ id: 'claude', label: 'Claude' }],
-    aiExtract: (id) => id === 'instant' ? Promise.resolve([{ title: 'local' }]) : extraction.promise,
-  });
+  const { run, get } = renderer({ previewTickets: () => extraction.promise });
   run(read('import.js'));
   run('window.importTasks.open();');
-  await new Promise(setImmediate);
-  const select = get('import-provider');
-  const submit = get('import-submit');
-  get('import-text').value = 'local';
-  select.value = 'claude';
-  await select.fire('change');
-  const pending = get('import-form').fire('submit', { preventDefault() {} });
-  assert.equal(submit.getAttribute('aria-busy'), 'true');
-  get('import-back').fire('click');
-  await new Promise(setImmediate);
-  assert.equal(select.value, 'instant');
-  assert.equal(submit.disabled, false);
-  assert.equal(submit.getAttribute('aria-busy'), undefined);
+  const draft = get('import-text');
+  draft.value = 'local';
+  const pending = draft.fire('input');
   get('import-dialog').close();
   extraction.resolve([{ title: 'An old result' }]);
   await pending;
   assert.deepEqual(get('import-preview').children, []);
+  assert.equal(get('import-submit').disabled, true);
 });

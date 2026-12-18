@@ -40,7 +40,10 @@ async function applyCardToCalendar({ card, board, calendar, config, log = () => 
   }
   const existing = await calendar.findMatch(name, card.title, card.dueAt);
   if (existing && !board.list().some((other) => other.id !== card.id && other.calendarEventId === existing.id)) {
-    board.setCalendarEvent(card.id, existing.id);
+    const eventId = existing.managed && Date.parse(existing.start) !== Date.parse(card.dueAt)
+      ? await calendar.upsert({ calendar: name, eventId: existing.id, title: card.title, dueAt: card.dueAt, notes })
+      : existing.id;
+    board.setCalendarEvent(card.id, eventId);
     return 'adopted';
   }
   board.setCalendarEvent(card.id, await calendar.upsert({ calendar: name, title: card.title, dueAt: card.dueAt, notes }));

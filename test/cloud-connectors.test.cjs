@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { authorize, createOAuth } = require('../src/connectors/oauth.cjs');
-const { createApi, calendarAdapter, teamsAdapter } = require('../src/connectors/sync.cjs');
+const { createApi, calendarAdapter, teamsAdapter, digest } = require('../src/connectors/sync.cjs');
 const { appleAdapter, eventData, appleFetch, validCredentials } = require('../src/connectors/icloud.cjs');
+const { sourceProgress } = require('../src/board/auto-done.cjs');
 
 const card = {
   id: 'card-1', title: 'Essay', dueAt: '2026-12-08T19:00:00.000Z', course: 'Writing',
@@ -58,6 +59,14 @@ test('authenticated requests reject an external pagination URL and retry one 401
   assert.deepEqual(requests.map(([, header]) => header), ['Bearer old', 'Bearer fresh']);
 });
 
+function checkTimes(body, dueAt, outlook = false) {
+  const time = (dateTime) => outlook ? { dateTime: dateTime.slice(0, -1), timeZone: 'UTC' } : { dateTime };
+  assert.deepEqual(body.start, time(dueAt));
+  assert.deepEqual(body.end, time(new Date(Date.parse(dueAt) + 30 * 60_000).toISOString()));
+}
+
+const moved = { ...card, dueAt: '2026-12-10T23:59:00.000Z' };
+
 test('Google reuses a deterministic event ID and publishes progress on update', async () => {
   const calls = [];
   const calendar = calendarAdapter('google', async (path, options) => {
@@ -68,7 +77,10 @@ test('Google reuses a deterministic event ID and publishes progress on update', 
   assert.equal(calls[0][1].body.id, key);
   assert.ok(calls[1][0].endsWith(key));
   assert.match(calls[1][1].body.description, /Submitted on Avenue/);
-  assert.equal(await calendar.put('writing@example.com', card, key), key);
+  checkTimes(calls[0][1].body, card.dueAt);
+  checkTimes(calls[1][1].body, card.dueAt);
+  assert.equal(await calendar.put('writing@example.com', moved, key), key);
+  checkTimes(calls[2][1].body, moved.dueAt);
   assert.equal(calls.filter(([, options]) => options.method === 'POST').length, 1);
 });
 
@@ -81,7 +93,9 @@ test('Outlook finds an event from another device before attempting to create one
   assert.equal(await calendar.put('writing', card), 'written-by-peer');
   assert.match(decodeURIComponent(calls[0][0]), /singleValueExtendedProperties/);
   assert.equal(calls[1][1].method, 'PATCH');
-  assert.equal(calls[1][1].body.end.timeZone, 'UTC');
+  checkTimes(calls[1][1].body, card.dueAt, true);
+  assert.equal(await calendar.put('writing', moved, 'written-by-peer'), 'written-by-peer');
+  checkTimes(calls[2][1].body, moved.dueAt, true);
 });
 
 test('Teams fetches only followed teams and imports plain-text posts with provider links', async () => {
@@ -103,7 +117,7 @@ test('iCloud uploads the same event key and uses its ETag for an update', async 
   let url;
   let body;
   const adapter = appleAdapter(async (input, options) => {
-    calls.push(options.headers);
+    calls.push(options);
     url = input;
     if (options.headers['If-None-Match']) {
       body = options.body;
@@ -114,8 +128,15 @@ test('iCloud uploads the same event key and uses its ETag for an update', async 
   }, async () => validCredentials({ username: 'student@example.com', password: 'abcd-efgh-ijkl-mnop' }));
   const key = await adapter.put('https://p01-caldav.icloud.com/calendar/', card);
   assert.ok(url.endsWith(`${key}.ics`));
-  assert.equal(calls[2]['If-Match'], '"version-1"');
+  assert.equal(calls[2].headers['If-Match'], '"version-1"');
   assert.match(body, /Submitted on Avenue/);
+  for (const index of [0, 2]) {
+    assert.match(calls[index].body, /DTSTART:20261208T190000Z/);
+    assert.match(calls[index].body, /DTEND:20261208T193000Z/);
+  }
+  assert.equal(await adapter.put('https://p01-caldav.icloud.com/calendar/', moved), key);
+  assert.match(calls[5].body, /DTSTART:20261210T235900Z/);
+  assert.match(calls[5].body, /DTEND:20261211T002900Z/);
   assert.match(eventData({ ...card, title: 'a, b; c\nline' }, 'key'), /SUMMARY:a\\, b\\; c\\nline/);
 });
 
@@ -197,6 +218,10 @@ test('Teams, Google and Outlook use the full connect, select and sync lifecycle'
       if (endpoint.endsWith('/channels')) return Response.json({ value: [{ id: 'classroom', displayName: 'General' }] });
       if (endpoint.endsWith('/messages')) return Response.json({ value: [{ id: 'post', messageType: 'message', body: { content: 'Hello.' } }] });
       if (endpoint.endsWith('/events') && method === 'GET') return Response.json({ value: [] });
+      if (method === 'PATCH' && endpoint.includes('/events/')) {
+        writes.push({ endpoint, data: JSON.parse(body) });
+        return Response.json({});
+      }
       if (endpoint.endsWith('/events') && method === 'POST') {
         writes.push({ endpoint, data: JSON.parse(body) });
         return Response.json({ id: 'saved-event' });
@@ -222,12 +247,26 @@ test('Teams, Google and Outlook use the full connect, select and sync lifecycle'
   assert.match(writes[1].data.body.content, /Submitted on Avenue/);
   assert.equal(posts[0].sourceKey, 'teams:team:classroom:post');
 
+  checkTimes(writes[0].data, card.dueAt);
+  checkTimes(writes[1].data, card.dueAt, true);
+
+  // Recreate the saved signature from before events started at the deadline.
+  const file = path.join(directory, 'connector-google.json');
+  const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+  const entry = saved.events[card.id];
+  entry.signature = digest(JSON.stringify([card.title, card.dueAt, card.course, card.url, sourceProgress(card)]));
+  await fs.writeFile(file, JSON.stringify(saved));
+
   const restarted = createConnectorService(options);
   await restarted.load();
   assert.equal(restarted.views().find(({ id }) => id === 'outlook').selection[0].id, 'outlook-calendar');
   await restarted.sync('google');
   await restarted.sync('outlook');
-  assert.equal(writes.length, 2);
+  assert.equal(writes.length, 3);
+  assert.ok(writes[2].endpoint.endsWith('/events/' + entry.id));
+  checkTimes(writes[2].data, card.dueAt);
+  await restarted.sync('google');
+  assert.equal(writes.length, 3);
   await restarted.disconnect('teams');
   assert.equal(restarted.views().find(({ id }) => id === 'teams').status, 'ready');
 });

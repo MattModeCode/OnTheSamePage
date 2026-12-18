@@ -23,7 +23,7 @@ const { decideDeadlineRun } = require('./sync/deadline-mode.cjs');
 const { loadLedger } = require('./sync/ledger.cjs');
 const { openBoard } = require('./board/store.cjs');
 const { createBoardApi } = require('./board/api.cjs');
-const { listProviders, extractTickets } = require('./ai/providers.cjs');
+const { extractTickets } = require('./ai/providers.cjs');
 const { MAX_TICKETS, cleanTicket, addTickets } = require('./ai/ticket.cjs');
 const { loadOrCreateToken } = require('./board/token.cjs');
 const { ingestAvenue, ingestChildsMath, ingestLoncapa } = require('./board/ingest.cjs');
@@ -899,13 +899,10 @@ function registerIPC() {
     ticketsAdded([card.id]);
     return board.lanes();
   });
-  handle('ai:providers', () => listProviders());
-  // Only reads the text into tickets; nothing reaches the board until board:add-many.
-  handle('ai:extract', async (input) => {
-    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Paste at least one task.');
-    const { provider, text } = input;
+  // Preview is always local. Only board:add-many writes to the board.
+  handle('board:preview', (text) => {
     const courses = [...new Set([...loadConfig().courses.map((entry) => entry.code || entry.folder), ...board.boardCourses()].filter(Boolean))];
-    return extractTickets({ provider, text, courses });
+    return extractTickets({ provider: 'instant', text, courses });
   });
   handle('board:add-many', async (input) => {
     if (!Array.isArray(input) || !input.length || input.length > MAX_TICKETS) throw new Error(`Add 1 to ${MAX_TICKETS} tickets at a time.`);

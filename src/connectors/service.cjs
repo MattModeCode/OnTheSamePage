@@ -7,6 +7,7 @@ const { credentialFile } = require('./vault.cjs');
 const { providers } = require('./providers.cjs');
 const { createApi, calendarAdapter, teamsAdapter, digest } = require('./sync.cjs');
 const { appleAdapter, validCredentials } = require('./icloud.cjs');
+const { eventTimes } = require('../board/event-times.cjs');
 const { sourceProgress } = require('../board/auto-done.cjs');
 
 function createConnectorService({ store, secureStorage, fetch, openBrowser, env, onChange, onPosts, cards }) {
@@ -142,7 +143,8 @@ function createConnectorService({ store, secureStorage, fetch, openBrowser, env,
           const valid = cards().filter((card) => card.dueAt && card.status !== 'archived').sort((a, b) => a.dueAt.localeCompare(b.dueAt));
           let remaining = 30;
           for (const card of valid) {
-            const signature = digest(JSON.stringify([card.title, card.dueAt, card.course, card.url, sourceProgress(card)]));
+            // Include the published interval so older events are corrected once, using their stored IDs.
+            const signature = digest(JSON.stringify([card.title, eventTimes(card.dueAt), card.course, card.url, sourceProgress(card)]));
             const entry = selection.events[card.id];
             if (entry?.signature === signature) continue;
             if (!remaining--) break;

@@ -2,6 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { ConnectionError } = require('./oauth.cjs');
+const { eventTimes } = require('../board/event-times.cjs');
 const { sourceProgress } = require('../board/auto-done.cjs');
 const { firstSentence } = require('../notices/text.cjs');
 
@@ -67,8 +68,7 @@ function calendarAdapter(id, request) {
       const key = digest(`${calendar}:${card.id}`);
       const path = google ? `calendars/${encoded(calendar)}/events` : `me/calendars/${encoded(calendar)}/events`;
       const notes = ['Added by OnTheSamePage.', card.course, sourceProgress(card), card.url].filter(Boolean).join('\n');
-      const end = new Date(card.dueAt).toISOString();
-      const start = new Date(Date.parse(end) - 30 * 60_000).toISOString();
+      const { start, end } = eventTimes(card.dueAt);
       if (google) {
         const fields = { summary: card.title, description: notes, start: { dateTime: start }, end: { dateTime: end } };
         const created = known ? { status: 409 } : await request(path, { method: 'POST', body: { ...fields, id: key }, allow: [409] });

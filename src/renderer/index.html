@@ -227,15 +227,12 @@
         <div id="import-input" class="import-input">
           <label for="import-text">Events and tasks, one per line</label>
           <textarea id="import-text" rows="4" maxlength="8000" placeholder="Calc assignment Friday&#10;Meet Sam tomorrow at 5pm"></textarea>
-          <label for="import-provider">Read with</label>
-          <div id="import-model"><select id="import-provider" disabled></select></div>
         </div>
         <ul id="import-preview" class="import-preview" aria-label="Tickets to add" hidden></ul>
       </div>
       <p id="import-message" class="note" role="status"></p>
       <div class="row-actions">
-        <button type="submit" id="import-submit" class="ink-button">Make tickets</button>
-        <button type="button" id="import-back" class="text-button" hidden>Use instant</button>
+        <button type="submit" id="import-submit" class="ink-button" disabled>Add tickets</button>
         <button type="button" id="import-close" class="text-button">Close</button>
       </div>
     </form>

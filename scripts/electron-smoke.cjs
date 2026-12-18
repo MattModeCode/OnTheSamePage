@@ -494,69 +494,26 @@ module.exports = async function smoke(window, app) {
       return { samples, batch, manual: Math.round(performance.now() - manualStart) };
     })()`);
     console.log('Instant preview and board add (ms):', JSON.stringify(instant));
-    // Use the real Add menu with a copy of the Describe it dialog and mocked provider discovery.
-    const importScript = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'import.js'), 'utf8');
-    const selection = await run('Add menu and Describe it provider selection', `(async () => {
+    const selection = await run('Describe it has no model picker', `(() => {
       const add = document.getElementById('add-menu-button');
       const menu = document.getElementById('add-menu');
-      const fill = menu.querySelector('[data-action="fill"]');
-      const describe = menu.querySelector('[data-action="describe"]');
+      const dialog = document.getElementById('import-dialog');
+      add.click();
+      const menuShown = !menu.hidden;
+      const labels = [...menu.querySelectorAll('.add-menu-title')].map(({ textContent }) => textContent);
+      menu.querySelector('[data-action="fill"]').click();
       const manual = document.getElementById('add-card');
-      const cancel = document.getElementById('add-cancel');
-      const fixture = document.createElement('div');
-      const dialog = document.getElementById('import-dialog').cloneNode(true);
-      fixture.append(dialog);
-      document.body.append(fixture);
-      const getElementById = (id) => fixture.querySelector('#' + id);
-      const pending = [];
-      const ots = { aiProviders: () => new Promise((resolve) => pending.push({ resolve, dialogOpen: dialog.open })) };
-      const originalImport = window.importTasks;
-      try {
-        const mockWindow = { ots, tickets: window.tickets, loading: window.loading, addMenu: window.addMenu };
-        ((window, document, localStorage) => {
-          ${importScript}
-        })(mockWindow, { getElementById }, { getItem: () => 'ollama:removed' });
-        window.importTasks = mockWindow.importTasks;
-
-        add.click();
-        const menuShown = !menu.hidden;
-        const labels = [...menu.querySelectorAll('.add-menu-title')].map(({ textContent }) => textContent);
-        fill.click();
-        const manualOpened = !manual.hidden && menu.hidden;
-        cancel.click();
-        const manualClosed = manual.hidden;
-
-        add.click();
-        describe.click();
-        const opened = dialog.open && menu.hidden;
-        const openedBeforeDiscovery = pending[0]?.dialogOpen === true
-          && getElementById('import-provider').value === 'instant'
-          && getElementById('import-submit').disabled;
-        getElementById('import-close').click();
-        const closed = !dialog.open;
-        if (!opened || !openedBeforeDiscovery || !closed) {
-          return { menuShown, labels, manualOpened, manualClosed, opened, openedBeforeDiscovery, closed };
-        }
-        mockWindow.importTasks.open();
-        const [old, current] = pending;
-        // Let the import renderer paint the optional models.
-        current.resolve([{ id: 'claude', label: 'Claude' }]);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const select = getElementById('import-provider');
-        const cloudUnselected = select.options.length === 2 && select.options[1].value === 'claude'
-          && select.value === 'instant' && getElementById('import-submit').disabled;
-        old.resolve([{ id: 'ollama:old', label: 'Ollama (local)' }]);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const staleIgnored = select.options.length === 2 && select.options[1].value === 'claude';
-        return { menuShown, labels, manualOpened, manualClosed, opened, openedBeforeDiscovery, closed, cloudUnselected, staleIgnored };
-      } finally {
-        window.importTasks = originalImport;
-        dialog.close();
-        fixture.remove();
-      }
+      const manualOpened = !manual.hidden && menu.hidden;
+      document.getElementById('add-cancel').click();
+      const manualClosed = manual.hidden;
+      add.click();
+      menu.querySelector('[data-action="describe"]').click();
+      const opened = dialog.open && menu.hidden && document.activeElement === document.getElementById('import-text');
+      const localOnly = !dialog.querySelector('select') && !dialog.textContent.includes('Read with');
+      document.getElementById('import-close').click();
+      return { menuShown, labels, manualOpened, manualClosed, opened, localOnly, closed: !dialog.open };
     })()`);
-    if (!selection.menuShown || selection.labels.join(',') !== 'Describe it,Fill it in' || !selection.manualOpened || !selection.manualClosed || !selection.opened || !selection.openedBeforeDiscovery || !selection.closed) failures.push(`Add menu and forms: ${JSON.stringify(selection)}`);
-    if (!selection.cloudUnselected || !selection.staleIgnored) failures.push(`Describe it provider selection: ${JSON.stringify(selection)}`);
+    if (!selection.menuShown || selection.labels.join(',') !== 'Describe it,Fill it in' || !selection.manualOpened || !selection.manualClosed || !selection.opened || !selection.localOnly || !selection.closed) failures.push(`Add menu and forms: ${JSON.stringify(selection)}`);
     // The Mac hides the power preference.
     const computer = await run('computer settings rows', `(async () => {
       const ids = ['keep-awake', 'connected-list', 'settings-connectors'];

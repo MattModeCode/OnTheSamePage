@@ -62,7 +62,7 @@ Manage course sites, calendars and Microsoft Teams in **Settings > Connectors**;
 <summary>Connectors, calendar behaviour and OAuth registrations</summary>
 
 - **Settings > Connectors** groups **Course sites**, **Calendars** and **Chat** (**Add** to set up; **Manage** to pick followed courses, followed Teams, the target calendar or disconnect).
-- Google Calendar and Outlook publish to an `OnTheSamePage` calendar after sign-in; Apple Calendar uses macOS Calendar permission or an iCloud app-specific password (30-minute events ending at the deadline, adopting an existing same-day event with a similar title and marking created events `"Added by OnTheSamePage"`).
+- Calendar events start at the ticket time and last 30 minutes. Google Calendar and Outlook publish to an `OnTheSamePage` calendar after sign-in. Apple Calendar uses macOS Calendar permission or an iCloud app-specific password. On macOS, the app can link to a personal event with a similar title and the same start time. It only moves events it created.
 - **OAuth registrations** (included in packaged builds; required when launching from source or packaging): set Microsoft mobile/desktop redirect to `http://127.0.0.1/oauth/callback` (the app picks a free loopback port per attempt). Unconfigured connectors show as unavailable.
 
 | Setting | Registration |
@@ -81,12 +81,12 @@ Sign-in runs inside the app and can save passwords to Keychain; open the details
 - **Automatic sign-in and probes**: Sessions verify before each sync; Brightspace also checks on wake and periodically (`src/session/probe.cjs`). Automatic sign-in runs between 08:00 and 23:00 and fills saved passwords only on Microsoft's or LON-CAPA's own page. Unanswered **Approve on your phone** prompts retry after 15 minutes, then every 30; **Show sign-in** reveals the hidden window. A refused password or interrupted sign-in triggers **Automatic sign-in paused** on that computer until you update the saved sign-in in Connectors. Calling **Sign in** on a linked computer asks the other to sign in (at most once per 5 minutes per site and 6 times an hour). See [docs/signin-contract.md](docs/signin-contract.md).
 </details>
 
-Due-date notifications and **Add > Describe it** model options live in Settings and the Add menu; open the details below for defaults and supported models.
+Use Settings for due-date notifications and the Add menu for new tickets.
 
 <details>
-<summary>Notifications defaults and Add menu model options</summary>
+<summary>Notification defaults and adding tickets</summary>
 
-- **Add > Describe it** and **Add > Fill it in**: Enter a title, course and due date yourself with **Fill it in**, or type events and tasks into **Describe it**. **Instant** previews each line on your device as you type. Check the dates, then select **Add** to save the tickets. Connected calendars sync in the background. For complex prose, choose a model and select **Make tickets**. Ollama (tested with 0.40) and LM Studio run locally when their servers are up; Claude and ChatGPT send the pasted text, course labels and local date and time through the signed-in Claude Code or Codex CLI.
+- Choose **Add > Fill it in** to enter a title, course and due date, or type events and tasks into **Add > Describe it**. The app previews each line on your device as you type. Check the dates, then select **Add** to save the tickets. Connected calendars sync in the background.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
 </details>
 
@@ -102,7 +102,7 @@ Connect an MCP client (`src/mcp.cjs`) or query `127.0.0.1:8770` while OnTheSameP
 <details>
 <summary>MCP client setup, local API endpoints and ots CLI</summary>
 
-Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update and complete tickets directly (skipping the **Describe it** preview); ChatGPT on the web cannot reach this local server, and Ollama is not an MCP client (use **Describe it** instead).
+Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update and complete tickets directly (skipping the **Describe it** preview). ChatGPT on the web cannot reach this local server.
 
 Packaged builds set `ELECTRON_RUN_AS_NODE=1` and pass the app executable and `src/mcp.cjs` inside `app.asar` (from source, use `node src/mcp.cjs` without `ELECTRON_RUN_AS_NODE`):
 - **Mac**: `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` and `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs`
