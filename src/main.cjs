@@ -611,7 +611,7 @@ function createScheduling() {
     },
   });
   // Lanes depend on the clock, so refresh them hourly and after sleep even when no sync changes a card.
-  const refreshLanes = () => { board.archiveStale(); publishBoard(); };
+  const refreshLanes = () => { if (shuttingDown) return; board.archiveStale(); publishBoard(); };
   setInterval(refreshLanes, LANE_REFRESH_MS).unref();
   setInterval(checkReminders, REMINDER_CHECK_MS).unref();
   setTimeout(checkReminders, 15 * 1000).unref();
@@ -643,7 +643,7 @@ function showNotification({ title, body, cardId = null }) {
 }
 
 function checkReminders() {
-  if (smokeTest || !settings.notifications.enabled) return;
+  if (smokeTest || shuttingDown || !settings.notifications.enabled) return;
   try {
     reminderSent ??= createSentStore(path.join(app.getPath('userData'), 'reminders-sent.json'));
     const now = Date.now();
@@ -1087,11 +1087,11 @@ const QUIT_LINK_WAIT_MS = 3000;
 // Saving a block for a sign-in cut short by the quit; the marker saved before the fill covers a miss.
 const QUIT_SIGN_IN_WAIT_MS = 1000;
 let shuttingDown = false;
-let shutDown = false;
 const within = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => {}), new Promise((resolve) => { setTimeout(resolve, ms).unref(); })]);
 
 async function shutdown() {
   shuttingDown = true;
+  scheduler?.stop();
   // One deadline for every wait, so quitting never takes much longer than QUIT_LINK_WAIT_MS.
   const deadline = Date.now() + QUIT_LINK_WAIT_MS;
   const left = () => Math.max(0, deadline - Date.now());
@@ -1109,12 +1109,11 @@ async function shutdown() {
 
 app.on('before-quit', (event) => {
   quitting = true;
-  if (shutDown) return;
   event.preventDefault();
   if (shuttingDown) return;
   shutdown()
     .catch((error) => log(`Quit: ${error.message}`, 'error'))
-    .finally(() => { shutDown = true; app.quit(); });
+    .finally(() => app.exit(0)); // not app.quit(): a quit that stalls here leaves the app running on a closed board
 });
 app.on('activate', showWindow);
 app.on('window-all-closed', () => { if (smokeTest) app.quit(); });

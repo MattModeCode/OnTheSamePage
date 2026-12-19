@@ -154,11 +154,11 @@ async function serve(input, output, handle) {
   await reply();
 }
 
-if (require.main === module) {
-  serve(process.stdin, process.stdout, createServer()).catch((error) => {
-    process.stderr.write(`onthesamepage mcp: ${error.message}\n`);
-    process.exitCode = 1;
-  });
-}
+const run = () => serve(process.stdin, process.stdout, createServer()).catch((error) => {
+  process.stderr.write(`onthesamepage mcp: ${error.message}\n`);
+  process.exitCode = 1;
+});
 
-module.exports = { createServer };
+if (require.main === module) run();
+
+module.exports = { createServer, run };
