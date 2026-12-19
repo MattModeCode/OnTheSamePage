@@ -4,7 +4,7 @@
   "version": "0.4.0",
   "description": "Collects course deadlines, completion and notices on one board and syncs them to connected calendars.",
   "private": true,
-  "main": "src/main.cjs",
+  "main": "src/start.cjs",
   "bin": {
     "ots": "src/cli.cjs"
   },

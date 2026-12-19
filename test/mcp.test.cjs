@@ -38,6 +38,18 @@ test('stdio discards oversized lines and resumes reading newline-delimited messa
   assert.deepEqual(replies.slice(1).map(({ id, result }) => [id, result]), [[1, {}], [2, {}]]);
 });
 
+test('the app started with mcp.cjs but without ELECTRON_RUN_AS_NODE serves MCP and exits', { timeout: 30000 }, async () => {
+  const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env;
+  const root = path.join(__dirname, '..');
+  const child = spawn(require('electron'), [root, path.join(root, 'src', 'mcp.cjs')], { env });
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  const closed = once(child, 'close');
+  child.stdin.end('{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
+  assert.deepEqual(await closed, [0, null]);
+  assert.deepEqual(JSON.parse(stdout), { jsonrpc: '2.0', id: 1, result: {} });
+});
+
 // The real server process against a real board API on a throwaway data folder.
 test('an MCP client can add, list, change and finish tickets', { timeout: 10000 }, async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ots-mcp-'));

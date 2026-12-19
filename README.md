@@ -108,10 +108,10 @@ Packaged builds set `ELECTRON_RUN_AS_NODE=1` and pass the app executable and `sr
 - **Mac**: `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` and `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs`
 - **Windows**: `C:\Users\you\AppData\Local\Programs\OnTheSamePage\OnTheSamePage.exe` and `C:\Users\you\AppData\Local\Programs\OnTheSamePage\resources\app.asar\src\mcp.cjs`
 
-Claude Code / Codex (Mac paths; substitute Windows paths above and keep quotes):
+Claude Code / Codex (Mac paths; substitute Windows paths above and keep quotes). Codex can drop a server's `env`, so on a Mac the variable goes in the command itself; on Windows use `--env ELECTRON_RUN_AS_NODE=1 --`:
 ```sh
 claude mcp add onthesamepage -s user -e ELECTRON_RUN_AS_NODE=1 -- "/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage" "/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs"
-codex mcp add onthesamepage --env ELECTRON_RUN_AS_NODE=1 -- "/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage" "/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs"
+codex mcp add onthesamepage -- /usr/bin/env ELECTRON_RUN_AS_NODE=1 "/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage" "/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs"
 ```
 Claude Desktop (**Settings > Developer > Edit Config**) / LM Studio (**Program > Install > Edit mcp.json**, Windows paths):
 ```json
@@ -120,9 +120,8 @@ Claude Desktop (**Settings > Developer > Edit Config**) / LM Studio (**Program >
 ChatGPT desktop app (`~/.codex/config.toml`, shared with Codex; Mac paths):
 ```toml
 [mcp_servers.onthesamepage]
-command = '/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage'
-args = ['/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs']
-env = { ELECTRON_RUN_AS_NODE = "1" }
+command = '/usr/bin/env'
+args = ['ELECTRON_RUN_AS_NODE=1', '/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage', '/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs']
 ```
 Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?}`), `POST /cards/import` (`card: null` if duplicate), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
 </details>
