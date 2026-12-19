@@ -211,7 +211,7 @@ test('loading regions are mounted and the shared script precedes their consumers
   for (const consumer of ['settings.js', 'signin-panel.js', 'renderer.js', 'import.js', 'onboarding.js']) {
     assert.ok(scripts.indexOf('loading.js') >= 0 && scripts.indexOf('loading.js') < scripts.indexOf(consumer));
   }
-  for (const id of ['list-done', 'activity-log', 'connected-list', 'setup-content', 'cloud-content', 'import-model', 'import-workspace', 'settings-signin-panel']) {
+  for (const id of ['list-done', 'activity-log', 'connected-list', 'setup-content', 'cloud-content', 'import-workspace', 'settings-signin-panel']) {
     assert.ok(html.includes(`id="${id}"`));
   }
   for (const file of ['motion.css', 'signin-panel.js', 'onboarding.js']) {
@@ -237,42 +237,42 @@ test('Settings placeholders reuse connector row geometry and mirror reminder con
   ]);
 });
 
-test('Describe it opens immediately, shows placeholders and cancels late results after close', async (t) => {
-  const tick = timers(t);
-  const providers = Promise.withResolvers();
-  const extraction = Promise.withResolvers();
-  let openWhenDiscoveryStarted;
+test('instant preview ignores stale input and clears when the draft is empty', async () => {
+  const older = Promise.withResolvers();
   const { run, get } = renderer({
-    aiProviders: () => {
-      openWhenDiscoveryStarted = get('import-dialog').open;
-      return providers.promise;
-    },
-    aiExtract: () => extraction.promise,
+    previewTickets: (text) => text === 'old' ? older.promise : Promise.resolve([{ title: text }]),
   });
   run(read('import.js'));
   run('window.importTasks.open();');
-  assert.equal(get('import-dialog').open, true);
-  assert.equal(openWhenDiscoveryStarted, true);
-  assert.equal(get('import-model').firstElementChild.textContent, 'Loading');
-  assert.equal(get('import-submit').disabled, true);
-  tick(120);
-  assert.ok(get('import-model').children[1].classList.contains('import-model-skeleton'));
-  providers.resolve([{ id: 'ollama:fixture', label: 'Fixture model' }]);
-  await new Promise(setImmediate);
-  assert.equal(get('import-model').getAttribute('aria-busy'), undefined);
+  const draft = get('import-text');
   const submit = get('import-submit');
-  const workspace = get('import-workspace');
-  const form = get('import-form');
-  const pending = form.fire('submit', { preventDefault() {} });
+  const preview = get('import-preview');
+  draft.value = 'old';
+  const pending = draft.fire('input');
   assert.equal(submit.disabled, true);
-  tick(120);
-  assert.equal(workspace.getAttribute('aria-busy'), 'true');
-  assert.ok(workspace.children[1].classList.contains('import-preview-skeleton'));
-  assert.equal(workspace.children[1].firstElementChild.tag, 'li');
+  draft.value = 'new';
+  await draft.fire('input');
+  assert.equal(submit.disabled, false);
+  older.resolve([{ title: 'stale' }]);
+  await pending;
+  assert.equal(preview.firstElementChild.firstElementChild.firstElementChild.textContent, 'new');
+  draft.value = '';
+  await draft.fire('input');
+  assert.equal(submit.disabled, true);
+  assert.equal(preview.hidden, true);
+});
+
+test('closing Describe it discards a late preview', async () => {
+  const extraction = Promise.withResolvers();
+  const { run, get } = renderer({ previewTickets: () => extraction.promise });
+  run(read('import.js'));
+  run('window.importTasks.open();');
+  const draft = get('import-text');
+  draft.value = 'local';
+  const pending = draft.fire('input');
   get('import-dialog').close();
-  assert.equal(workspace.getAttribute('aria-busy'), undefined);
   extraction.resolve([{ title: 'An old result' }]);
   await pending;
   assert.deepEqual(get('import-preview').children, []);
-  assert.equal(submit.getAttribute('aria-busy'), undefined);
+  assert.equal(get('import-submit').disabled, true);
 });

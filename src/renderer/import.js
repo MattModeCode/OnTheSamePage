@@ -1,138 +1,127 @@
 'use strict';
 
-// Describe it (paste tasks): text in, a list of tickets to check, then onto the board. The board redraws itself from app:board.
+// Describe it: preview locally while typing and save only on explicit submission.
 (() => {
   const api = window.ots;
   const { loading } = window;
   const { el, textButton } = window.tickets;
   const $ = (id) => document.getElementById(id);
-  const PROVIDER_KEY = 'importProvider';
-  const DUE = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  const dialog = $('import-dialog');
+  const draft = $('import-text');
+  const submit = $('import-submit');
+  const preview = $('import-preview');
+  const dueFormat = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
   const plural = (count) => `${count} ticket${count === 1 ? '' : 's'}`;
   let tickets = [];
-  let busy = false;
-  // Closing or going back makes an answer still on its way irrelevant.
-  let run = 0;
+  let saving = false;
+  let revision = 0;
+  const removed = new Set();
+  const keyOf = (ticket) => ticket.sourceText ?? JSON.stringify(ticket);
 
-  function say(text, isError = false) {
+  function say(text, error = false) {
     $('import-message').textContent = text;
-    $('import-message').className = isError ? 'form-error' : 'note';
-    if (isError) window.addMenu.shake($('import-form'));
+    $('import-message').className = error ? 'form-error' : 'note';
   }
 
-  function show({ reveal = false } = {}) {
-    const reviewing = tickets.length > 0;
-    const workspace = $('import-workspace');
-    workspace.classList.toggle('is-reviewing', reviewing);
-    $('import-input').inert = reviewing;
-    $('import-text').readOnly = busy;
-    $('import-provider').disabled = busy || !$('import-provider').options.length;
-    $('import-preview').hidden = !reviewing;
-    $('import-back').hidden = !reviewing;
-    $('import-back').disabled = busy;
-    $('import-submit').textContent = reviewing ? `Add ${plural(tickets.length)}` : 'Make tickets';
-    $('import-submit').disabled = busy || (!reviewing && !$('import-provider').value);
-    const preview = $('import-preview');
-    const rows = tickets.map((ticket, index) => {
+  function controls() {
+    draft.readOnly = saving;
+    submit.textContent = tickets.length ? `Add ${plural(tickets.length)}` : 'Add tickets';
+    submit.disabled = saving || !tickets.length;
+  }
+
+  function show(found) {
+    tickets = found.filter((ticket) => !removed.has(keyOf(ticket)));
+    preview.inert = false;
+    preview.hidden = !tickets.length;
+    preview.replaceChildren(...tickets.map((ticket, index) => {
       const row = el('li');
       const body = el('div', 'ticket-body');
-      const due = ticket.dueAt ? new Date(ticket.dueAt).toLocaleString([], DUE) : 'No date';
+      const due = ticket.dueAt ? dueFormat.format(new Date(ticket.dueAt)) : 'No date';
       body.append(el('span', 'ticket-title', ticket.title), el('span', 'ticket-course', [due, ticket.course].filter(Boolean).join(' · ')));
-      const remove = textButton('Remove', 'text-button', () => { tickets = tickets.filter((_, other) => other !== index); say(''); show(); $('import-submit').focus(); });
+      const remove = textButton('Remove', 'text-button', () => {
+        if (saving) return;
+        removed.add(keyOf(ticket));
+        show(tickets);
+        (preview.children[index]?.lastChild || preview.lastElementChild?.lastChild || draft).focus();
+      });
       remove.setAttribute('aria-label', `Remove ${ticket.title}`);
-      remove.disabled = busy;
       row.append(body, remove);
       return row;
-    });
-    preview.replaceChildren(...rows);
-    if (reveal) loading.enter(rows);
+    }));
+    say(tickets.length ? `${plural(tickets.length)} ready. Check the dates before adding.` : '');
+    controls();
   }
 
-  function previewPlaceholder() {
-    const list = el('ul', 'import-preview import-preview-skeleton');
-    for (let index = 0; index < 3; index += 1) {
-      const row = el('li');
-      const body = el('div', 'ticket-body');
-      body.append(el('span', 'skeleton connector-skeleton-name'), el('span', 'skeleton connector-skeleton-status'));
-      row.append(body, el('span', 'skeleton connector-skeleton-button'));
-      list.append(row);
+  async function refresh() {
+    if (saving) return;
+    const mine = ++revision;
+    const text = draft.value;
+    if (!text.trim()) {
+      removed.clear();
+      show([]);
+      return;
     }
-    return list;
-  }
-
-  async function loadProviders(mine) {
-    const providers = await loading.during($('import-model'), () => api.aiProviders(), {
-      placeholder: () => el('span', 'skeleton import-model-skeleton'),
-    });
-    if (mine !== run || !$('import-dialog').open) return;
-    const select = $('import-provider');
-    select.replaceChildren(new Option('Choose a model', ''), ...providers.map(({ id, label }) => new Option(label, id)));
-    const last = localStorage.getItem(PROVIDER_KEY);
-    const local = providers.find(({ id }) => id.startsWith('ollama:') || id.startsWith('lmstudio:'));
-    select.value = providers.some(({ id }) => id === last) ? last : (local?.id ?? '');
-    if (!providers.length) say('No model found. Start Ollama or LM Studio, or install Claude Code or Codex.', true);
-    show();
-    loading.enter([select]);
-  }
-
-  async function submit(event) {
-    event.preventDefault();
-    if (busy || $('import-submit').disabled) return;
-    const mine = ++run;
-    busy = true;
-    show();
-    let reveal = false;
+    // Keep the previous rows steady while typing, but never submit an outdated preview.
+    submit.disabled = true;
+    preview.inert = true;
     try {
-      if (tickets.length) {
-        const { added, skipped, failed } = await loading.during($('import-submit'), () => api.addCards(tickets), {
-          label: 'Adding tickets',
-        });
-        if (mine !== run || !$('import-dialog').open) return;
-        tickets = [];
-        $('import-text').value = '';
-        $('import-dialog').close();
-        toast([`Added ${plural(added)}.`, skipped && `${skipped} already on the board.`, failed && `${failed} could not be added.`].filter(Boolean).join(' '), failed > 0 ? 'error' : 'info');
-      } else {
-        const provider = $('import-provider').value;
-        const draft = $('import-text').value;
-        say('');
-        const found = await loading.during($('import-workspace'), () =>
-          loading.during($('import-submit'), () => api.aiExtract(provider, draft), { label: 'Reading tasks' }),
-        { placeholder: previewPlaceholder, label: 'Loading ticket preview' });
-        if (mine !== run || !$('import-dialog').open) return;
-        localStorage.setItem(PROVIDER_KEY, provider);
-        tickets = found;
-        reveal = found.length > 0;
-        say(reveal ? 'Check the dates, then add.' : 'No tasks found. Try adding more detail.');
+      const found = await api.previewTickets(text);
+      if (mine !== revision || !dialog.open) return;
+      for (const key of removed) {
+        if (!found.some((ticket) => keyOf(ticket) === key)) removed.delete(key);
       }
+      show(found);
     } catch (error) {
-      if (mine === run) say(error.message, true);
+      if (mine !== revision || !dialog.open) return;
+      show([]);
+      say(error.message, true);
+    }
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (saving || submit.disabled || !tickets.length) return;
+    const mine = ++revision;
+    const current = () => mine === revision && dialog.open;
+    try {
+      saving = true;
+      controls();
+      const { added, skipped, failed } = await loading.during(submit, () => api.addCards(tickets), { label: 'Adding tickets' });
+      if (!current()) return;
+      if (failed) {
+        say(`Added ${added}. ${failed} could not be added. Retry to add the missing tickets.`, true);
+        return;
+      }
+      draft.value = '';
+      dialog.close();
+      toast([`Added ${plural(added)}.`, skipped && `${skipped} already on the board.`].filter(Boolean).join(' '), 'info');
+    } catch (error) {
+      if (current()) say(error.message, true);
     } finally {
-      if (mine === run && $('import-dialog').open) { busy = false; show({ reveal }); }
+      if (current()) { saving = false; controls(); }
     }
   }
 
   function reset() {
-    run += 1;
-    for (const id of ['import-model', 'import-workspace', 'import-submit']) loading.cancel($(id));
-    busy = false;
-    tickets = [];
-    say('');
-    show();
+    revision++;
+    loading.cancel(submit);
+    saving = false;
+    removed.clear();
+    show([]);
   }
 
   function open() {
-    $('import-provider').replaceChildren();
     reset();
-    $('import-dialog').showModal();
-    $('import-text').focus();
-    const mine = run;
-    loadProviders(mine).catch((error) => { if (mine === run) say(error.message, true); });
+    dialog.showModal();
+    draft.focus();
+    void refresh();
   }
+
   window.importTasks = { open };
-  $('import-provider').addEventListener('change', show);
-  $('import-form').addEventListener('submit', submit);
-  $('import-back').addEventListener('click', () => { reset(); $('import-text').focus(); });
-  $('import-close').addEventListener('click', () => $('import-dialog').close());
-  $('import-dialog').addEventListener('close', () => { if (!$('import-dialog').open) reset(); });
+  draft.addEventListener('input', refresh);
+  $('import-form').addEventListener('submit', onSubmit);
+  $('import-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { if (!dialog.open) reset(); });
 })();

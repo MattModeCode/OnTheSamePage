@@ -52,14 +52,14 @@ test('titles match on words and numbers, not on loose resemblance', () => {
   assert.ok(!similar('', 'Assignment 5'));
 });
 
-test('a new card creates a thirty minute event ending at the due time', async () => {
+test('a new card creates a thirty minute event starting at the due time', async () => {
   const b = board();
   const { calendar, state } = fakeHelper();
   const card = newCard(b);
   assert.equal(await applyCardToCalendar({ card, board: b, calendar, config }), 'created');
   const event = state.events[0];
   assert.equal(event.calendar, 'MATH 1ZC3');
-  assert.equal(event.end, card.dueAt);
+  assert.equal(event.start, card.dueAt);
   assert.equal(Date.parse(event.end) - Date.parse(event.start), 30 * 60 * 1000);
   assert.equal(b.get(card.id).calendarEventId, event.id);
 });
@@ -67,11 +67,37 @@ test('a new card creates a thirty minute event ending at the due time', async ()
 test('an event someone already entered is adopted, not duplicated', async () => {
   const b = board();
   const card = newCard(b, { title: 'Assignment 5', dueAt: at(3) });
-  const { calendar, state } = fakeHelper([{ id: 'mine', calendar: 'MATH 1ZC3', title: 'assignment 5 due', start: at(3, -1), end: at(3) }]);
+  const { calendar, state } = fakeHelper([{ id: 'mine', calendar: 'MATH 1ZC3', title: 'assignment 5 due', start: at(3), end: at(3, 1) }]);
   assert.equal(await applyCardToCalendar({ card, board: b, calendar, config }), 'adopted');
   assert.equal(state.events.length, 1);
   assert.equal(b.get(card.id).calendarEventId, 'mine');
   assert.ok(!state.calls.some((call) => call.cmd === 'upsert'), 'the existing event is left untouched');
+});
+
+test('a similar personal event ending at the deadline is left alone', async () => {
+  const b = board();
+  const card = newCard(b);
+  const personal = { id: 'personal', title: card.title, calendar: card.course, start: at(3, -0.5), end: at(3), managed: false };
+  const { calendar, state } = fakeHelper([personal]);
+  assert.equal(await applyCardToCalendar({ card, board: b, calendar, config }), 'created');
+  assert.deepEqual(state.events[0], personal);
+  assert.equal(state.events[1].start, card.dueAt);
+  assert.notEqual(b.get(card.id).calendarEventId, personal.id);
+  b.close();
+});
+
+test('first adoption corrects an app-managed legacy event in place', async () => {
+  const b = board();
+  const card = newCard(b);
+  const { calendar, state } = fakeHelper([{
+    id: 'legacy', calendar: card.course, title: card.title, managed: true, start: at(3, -0.5), end: card.dueAt,
+  }]);
+  await applyCardToCalendar({ card, board: b, calendar, config });
+  assert.equal(b.get(card.id).calendarEventId, 'legacy');
+  assert.equal(state.events.length, 1);
+  assert.equal(state.events[0].id, 'legacy');
+  assert.equal(state.events[0].start, card.dueAt);
+  assert.equal(state.events[0].end, at(3, 0.5));
 });
 
 test('a different assignment on the same day is not mistaken for a match', async () => {
@@ -90,7 +116,8 @@ test('a changed due date moves the event instead of adding one', async () => {
   const moved = b.upsertFromSource({ source: 'x', sourceKey: 'stable', course: 'MATH 1ZC3', title: 'Assignment 5', kind: 'assignment', dueAt: at(6) }).card;
   assert.equal(await applyCardToCalendar({ card: moved, board: b, calendar, config }), 'moved');
   assert.equal(state.events.length, 1);
-  assert.equal(state.events[0].end, at(6));
+  assert.equal(state.events[0].start, moved.dueAt);
+  assert.equal(state.events[0].end, at(6, 0.5));
 });
 
 test('a finished card keeps its event, and an undated or unconfigured card makes none', async () => {
@@ -209,4 +236,13 @@ test('moves are not capped when creations are', async () => {
   const result = await reconcileCalendar({ board: b, calendar, config, changedIds: new Set(cards.map((card) => card.id)) });
   assert.equal(result.moved, total);
   assert.equal(result.deferred, 0);
+});
+
+test('a dated task without a course reaches the explicitly selected calendar', async () => {
+  const b = board();
+  const { calendar, state } = fakeHelper();
+  b.createImported({ title: 'Dentist', dueAt: at(2) });
+  await reconcileCalendar({ board: b, calendar, config: { ...config, calendarDestination: 'OnTheSamePage' } });
+  assert.equal(state.events[0].calendar, 'OnTheSamePage');
+  b.close();
 });

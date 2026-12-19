@@ -5,7 +5,7 @@ import Foundation
 //   status                                          -> { status }
 //   access                                          -> { granted }          (may show the system prompt)
 //   ensureCalendar { name }                         -> { calendarId, created }
-//   list { calendar, from, to }                     -> { events: [{ id, title, start, end }] }
+//   list { calendar, from, to }                     -> { events: [{ id, title, start, end, managed }] }
 //   upsert { calendar, eventId?, title, start, end, notes? } -> { eventId }
 //   remove { eventId }                              -> { removed }
 
@@ -112,7 +112,7 @@ case "list":
     }
     guard let target = calendar(named: name) else { reply(["events": []]) }
     let events = store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: [target])).map { event -> [String: Any] in
-        ["id": event.eventIdentifier ?? "", "title": event.title ?? "", "start": formatter.string(from: event.startDate), "end": formatter.string(from: event.endDate)]
+        ["id": event.eventIdentifier ?? "", "title": event.title ?? "", "start": formatter.string(from: event.startDate), "end": formatter.string(from: event.endDate), "managed": isManaged(event)]
     }
     reply(["events": events])
 
@@ -126,8 +126,10 @@ case "upsert":
     var found: EKEvent? = nil
     if let id = request["eventId"] as? String, !id.isEmpty { found = store.event(withIdentifier: id) }
     if let existing = found, !isManaged(existing) {
-        // Preserve calendar events owned by the student or another app.
-        reply(["eventId": existing.eventIdentifier ?? ""])
+        // Never move a personal event. A previously adopted event at a different time
+        // needs its own app-managed counterpart when the ticket changes.
+        if existing.startDate == start { reply(["eventId": existing.eventIdentifier ?? ""]) }
+        found = nil
     }
     let record = found ?? EKEvent(eventStore: store)
     record.calendar = target

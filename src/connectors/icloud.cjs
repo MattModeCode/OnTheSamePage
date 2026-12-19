@@ -2,6 +2,7 @@
 
 const { digest } = require('./sync.cjs');
 const { ConnectionError } = require('./oauth.cjs');
+const { eventTimes } = require('../board/event-times.cjs');
 const { sourceProgress } = require('../board/auto-done.cjs');
 
 const SERVER = 'https://caldav.icloud.com';
@@ -52,11 +53,12 @@ function fold(line) {
 }
 
 function eventData(card, key) {
+  const { start, end } = eventTimes(card.dueAt);
   const description = ['Added by OnTheSamePage.', card.course, sourceProgress(card), card.url].filter(Boolean).join('\n');
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OnTheSamePage//Course Calendar//EN',
     'BEGIN:VEVENT', `UID:${key}@onthesamepage`, `DTSTAMP:${date(Date.now())}`,
-    `DTSTART:${date(Date.parse(card.dueAt) - 30 * 60_000)}`, `DTEND:${date(card.dueAt)}`,
+    `DTSTART:${date(start)}`, `DTEND:${date(end)}`,
     `SUMMARY:${escapeText(card.title)}`, `DESCRIPTION:${escapeText(description)}`,
     'END:VEVENT', 'END:VCALENDAR', '',
   ].map(fold).join('\r\n');

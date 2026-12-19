@@ -9,10 +9,11 @@ const normalise = (value) => String(value).toUpperCase().replace(/[^A-Z0-9]/g, '
 
 // The calendar a course's deadlines go to, or null when the course is not configured.
 function calendarFor(course, config) {
+  if (config.calendarDestination) return config.calendarDestination;
   if (!course) return null;
   const wanted = normalise(course);
   const entry = config.courses.find((candidate) => [candidate.code, candidate.folder, candidate.calendar].some((name) => name && normalise(name) === wanted));
-  return config.calendarDestination || entry?.calendar || null;
+  return entry?.calendar || null;
 }
 
 // Puts one card on its course calendar. An event that already exists (the user's, or Vega's)
@@ -39,7 +40,10 @@ async function applyCardToCalendar({ card, board, calendar, config, log = () => 
   }
   const existing = await calendar.findMatch(name, card.title, card.dueAt);
   if (existing && !board.list().some((other) => other.id !== card.id && other.calendarEventId === existing.id)) {
-    board.setCalendarEvent(card.id, existing.id);
+    const eventId = existing.managed && Date.parse(existing.start) !== Date.parse(card.dueAt)
+      ? await calendar.upsert({ calendar: name, eventId: existing.id, title: card.title, dueAt: card.dueAt, notes })
+      : existing.id;
+    board.setCalendarEvent(card.id, eventId);
     return 'adopted';
   }
   board.setCalendarEvent(card.id, await calendar.upsert({ calendar: name, title: card.title, dueAt: card.dueAt, notes }));

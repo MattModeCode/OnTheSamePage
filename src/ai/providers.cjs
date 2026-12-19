@@ -10,6 +10,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { findClaude, findCodex, childEnvironment } = require('./binary.cjs');
 const { MAX_TICKETS, KINDS, cleanTicket } = require('./ticket.cjs');
+const { instantTickets } = require('./instant.cjs');
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const LMSTUDIO = 'http://127.0.0.1:1234';
@@ -243,6 +244,7 @@ async function extractTickets({ provider, text, courses = [], now = new Date(), 
   if (text.length > MAX_TEXT) throw new Error(`Paste at most ${MAX_TEXT} characters at a time.`);
   const input = text.trim();
   if (!input) throw new Error('Paste at least one task.');
+  if (provider === 'instant') return instantTickets(input, now, courses);
   if (typeof provider !== 'string' || provider.length > 512) throw new Error('Choose a model.');
   const [kind, ...rest] = provider.split(':');
   const model = rest.join(':');

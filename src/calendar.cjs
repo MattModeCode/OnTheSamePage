@@ -3,11 +3,11 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { eventTimes, EVENT_MINUTES } = require('./board/event-times.cjs');
 
 const HELPER_TIMEOUT_MS = 30 * 1000;
 // The access request waits for the person to answer the system prompt.
 const ACCESS_TIMEOUT_MS = 5 * 60 * 1000;
-const EVENT_MINUTES = 30;
 const MATCH_WINDOW_HOURS = 24;
 const MIN_SIMILARITY = 0.6;
 const STOP_WORDS = new Set(['the', 'an', 'of', 'due', 'for', 'and', 'to', 'in', 'on']);
@@ -87,8 +87,6 @@ function similar(a, b, ignore = []) {
   return contained || shared / (uniqueLeft.length + uniqueRight.length - shared) >= MIN_SIMILARITY;
 }
 
-const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
-
 // Apple Calendar exists only on the Mac; elsewhere every call does nothing and the board stays the only list.
 const NO_CALENDAR = Object.freeze({
   status: async () => 'unavailable',
@@ -102,24 +100,24 @@ const NO_CALENDAR = Object.freeze({
 
 function createCalendar({ run = runHelper, platform = process.platform } = {}) {
   if (platform !== 'darwin') return NO_CALENDAR;
-  const eventTimes = (dueAt) => {
-    const end = new Date(dueAt);
-    return { start: new Date(end.getTime() - EVENT_MINUTES * 60 * 1000).toISOString(), end: end.toISOString() };
-  };
-
   return {
     status: async () => (await run({ cmd: 'status' })).status,
     requestAccess: async () => (await run({ cmd: 'access' }, { timeoutMs: ACCESS_TIMEOUT_MS })).granted,
     choices: async () => (await run({ cmd: 'choices' })).calendars,
     ensureCalendar: (name) => run({ cmd: 'ensureCalendar', name }),
 
-    // An event you or Vega already entered for this item, found by day and similar title.
+    // Personal events must already start at the ticket time.
     async findMatch(calendar, title, dueAt) {
       const centre = new Date(dueAt).getTime();
       const from = new Date(centre - MATCH_WINDOW_HOURS * 3600 * 1000).toISOString();
       const to = new Date(centre + MATCH_WINDOW_HOURS * 3600 * 1000).toISOString();
       const { events } = await run({ cmd: 'list', calendar, from, to });
-      return events.find((event) => (sameDay(event.start, dueAt) || sameDay(event.end, dueAt)) && similar(event.title, title)) || null;
+      const matches = events.filter((event) => similar(event.title, title));
+      // Prefer an exact start, then a managed event from the old end-at-deadline layout.
+      return matches.find((event) => Date.parse(event.start) === centre)
+        || matches.find((event) => event.managed && Date.parse(event.end) === centre
+          && Date.parse(event.start) === centre - EVENT_MINUTES * 60_000)
+        || null;
     },
 
     async upsert({ calendar, eventId, title, dueAt, notes }) {

@@ -23,7 +23,7 @@ const { decideDeadlineRun } = require('./sync/deadline-mode.cjs');
 const { loadLedger } = require('./sync/ledger.cjs');
 const { openBoard } = require('./board/store.cjs');
 const { createBoardApi } = require('./board/api.cjs');
-const { listProviders, extractTickets } = require('./ai/providers.cjs');
+const { extractTickets } = require('./ai/providers.cjs');
 const { MAX_TICKETS, cleanTicket, addTickets } = require('./ai/ticket.cjs');
 const { loadOrCreateToken } = require('./board/token.cjs');
 const { ingestAvenue, ingestChildsMath, ingestLoncapa } = require('./board/ingest.cjs');
@@ -80,6 +80,7 @@ let sessions;
 let scheduler;
 let cloudConnectors;
 const cloudChecks = new Map();
+const cloudPending = new Set();
 const connecting = new Set();
 let settingsWrites = Promise.resolve();
 
@@ -358,12 +359,14 @@ async function flushWidget() {
 // Cards that arrived or moved get their calendar events; a calendar problem is logged, never fatal.
 // Sync jobs, the API and the window can all report changes at once; one pass at a time keeps a card from getting two events.
 // `orphanedEventIds` are events of cards folded into another that already had one (a key clash between computers).
-let calendarPass = Promise.resolve();
+let calendarPass = null;
 const pendingCalendarCards = new Set();
 function afterCardChanges(changedIds, orphanedEventIds = []) {
   // A board or calendar problem is logged here and never fails the sync that reported the change.
-  const pass = calendarPass.then(() => applyCardChanges(changedIds, orphanedEventIds)).catch((error) => log(`Board: ${error.message}`, 'error'));
+  const apply = () => applyCardChanges(changedIds, orphanedEventIds);
+  const pass = (calendarPass ? calendarPass.then(apply) : apply()).catch((error) => log(`Board: ${error.message}`, 'error'));
   calendarPass = pass;
+  pass.finally(() => { if (calendarPass === pass) calendarPass = null; });
   return pass;
 }
 
@@ -389,17 +392,31 @@ async function applyCardChanges(changedIds, orphanedEventIds = []) {
   }
 }
 
+// A previous calendar write may take seconds. Show the committed cards immediately while
+// keeping merges and calendar links serialized, so a late event cannot attach to an archived card.
+function ticketsAdded(ids) {
+  if (calendarPass) publishBoard();
+  void afterCardChanges(ids);
+}
+
 const visibleNotices = () => notices.list().filter((notice) => notice.status !== 'dismissed').map(({ stamps, sourceKey, ...notice }) => ({
   ...notice, provider: sourceKey.startsWith('teams:') || isTeamsUrl(notice.url) ? 'Teams' : 'Avenue',
 }));
 const publishNotices = () => send('app:notices', visibleNotices());
 
-function syncCloud(includeTeams = true) {
+function syncCloud(includeTeams = true, only = null) {
   if (smokeTest || shuttingDown) return;
   for (const { id, name, status, selection } of cloudConnectors?.views() || []) {
-    if (status !== 'connected' || !selection.length || cloudChecks.has(id) || (id === 'teams' && !includeTeams)) continue;
+    if ((only && id !== only) || status !== 'connected' || !selection.length || (id === 'teams' && !includeTeams)) continue;
+    if (cloudChecks.has(id)) {
+      if (!includeTeams) cloudPending.add(id);
+      continue;
+    }
     const task = cloudConnectors.sync(id).catch((error) => log(`${name}: ${error.message}`, 'error'))
-      .finally(() => cloudChecks.delete(id));
+      .finally(() => {
+        cloudChecks.delete(id);
+        if (cloudPending.delete(id)) syncCloud(false, id);
+      });
     cloudChecks.set(id, task);
   }
 }
@@ -879,23 +896,21 @@ function registerIPC() {
   handle('app:show-signin', async (id) => { sessions.showSignInWindow(siteId(id)); });
   handle('board:add', async (input) => {
     const card = board.create(input);
-    await afterCardChanges([card.id]);
+    ticketsAdded([card.id]);
     return board.lanes();
   });
-  handle('ai:providers', () => listProviders());
-  // Only reads the text into tickets; nothing reaches the board until board:add-many.
-  handle('ai:extract', async (input) => {
-    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Paste at least one task.');
-    const { provider, text } = input;
-    const courses = [...new Set([...loadConfig().courses.map((entry) => entry.code || entry.folder), ...board.list().map(({ course }) => course)].filter(Boolean))];
-    return extractTickets({ provider, text, courses });
+  // Preview is always local. Only board:add-many writes to the board.
+  handle('board:preview', (text) => {
+    const courses = [...new Set([...loadConfig().courses.map((entry) => entry.code || entry.folder), ...board.boardCourses()].filter(Boolean))];
+    return extractTickets({ provider: 'instant', text, courses });
   });
   handle('board:add-many', async (input) => {
     if (!Array.isArray(input) || !input.length || input.length > MAX_TICKETS) throw new Error(`Add 1 to ${MAX_TICKETS} tickets at a time.`);
     const results = await addTickets(input.map((item) => cleanTicket(item)), (ticket) => board.createImported(ticket));
     const count = (outcome) => results.filter((result) => result.outcome === outcome).length;
-    await afterCardChanges(results.flatMap((result) => (result.card ? [result.card.id] : [])));
-    return { added: count('added'), skipped: count('skipped'), failed: count('failed') };
+    const ids = results.flatMap(({ card }) => card ? [card.id] : []);
+    if (ids.length) ticketsAdded(ids);
+    return { added: ids.length, skipped: count('skipped'), failed: count('failed') };
   });
   handle('board:done', async (id) => {
     if (typeof id !== 'string') throw new Error('Invalid card.');
@@ -997,7 +1012,7 @@ async function startBoard() {
   if (smokeTest) return;
   boardApi = createBoardApi({
     board, notices, token: loadOrCreateToken(directory), port: settings.apiPort,
-    onChange: (card) => afterCardChanges([card.id]),
+    onChange: (card, change) => change === 'created' ? ticketsAdded([card.id]) : afterCardChanges([card.id]),
     onSyncRequest: requestSync, isSourceEnabled: siteEnabled,
     getStatus: () => buildStatus({ device: deviceInfo(), localHealth: localHealth(), peers: replicator?.peers() ?? [] }),
   });
