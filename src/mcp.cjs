@@ -6,7 +6,7 @@
 
 const { once } = require('node:events');
 const { request, dataDirectory } = require('./cli.cjs');
-const { MAX_TICKETS, KINDS, localDue, cleanTicket, addTickets } = require('./ai/ticket.cjs');
+const { MAX_TICKETS, MAX_SUBTASKS, KINDS, localDue, cleanTicket, addTickets } = require('./ai/ticket.cjs');
 const { version } = require('../package.json');
 
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -26,13 +26,20 @@ const fields = {
   course: { type: 'string', maxLength: 60, description: 'Course code or project. Reuse one already on the board when it fits.' },
   dueAt: { type: 'string', description: 'Local YYYY-MM-DD or YYYY-MM-DDTHH:MM, or ISO 8601 with an offset. A bare date means 23:59. Leave out if unknown.' },
   kind: { type: 'string', enum: [...KINDS] },
+  subtasks: {
+    type: 'array', maxItems: MAX_SUBTASKS, description: 'Checklist under this ticket. Updates replace the whole list. Use [] to clear it.',
+    items: {
+      type: 'object', additionalProperties: false, required: ['title'],
+      properties: { title: { type: 'string', minLength: 1, maxLength: 200 }, done: { type: 'boolean' } },
+    },
+  },
 };
 const id = { type: 'string', description: 'Ticket id from list_tickets or create_tickets.' };
 
 const tools = () => [
   {
     name: 'create_tickets',
-    description: `Put tasks on the OnTheSamePage board, one ticket per task. Infer each title, due date, course and kind from what the person wrote. ${clock()} A ticket already on the board is skipped.`,
+    description: `Put tasks on the OnTheSamePage board, one ticket per task. Infer each title, due date, course and kind from what the person wrote. ${clock()} New subtasks are merged into matching tickets. Unchanged duplicates are skipped.`,
     inputSchema: {
       type: 'object', additionalProperties: false, required: ['tickets'],
       properties: { tickets: { type: 'array', minItems: 1, maxItems: MAX_TICKETS, items: { type: 'object', additionalProperties: false, required: ['title'], properties: fields } } },
@@ -46,7 +53,7 @@ const tools = () => [
   },
   {
     name: 'update_ticket',
-    description: `Change a ticket's title, course, kind or due date. An empty dueAt removes the date. ${clock()}`,
+    description: `Change a ticket's title, course, kind, due date or subtasks. An empty dueAt removes the date. ${clock()}`,
     inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id, ...fields } },
   },
   {
@@ -56,8 +63,8 @@ const tools = () => [
   },
 ];
 
-const compact = ({ id: cardId, title, course, kind, dueAt, status, source }) => ({
-  id: cardId, title, course, kind, status, source,
+const compact = ({ id: cardId, title, course, kind, dueAt, status, source, subtasks }) => ({
+  id: cardId, title, course, kind, status, source, subtasks,
   due: dueAt ? new Date(dueAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null,
 });
 
@@ -73,7 +80,8 @@ function createHandlers(call) {
       const results = await addTickets(tickets, async (input) => {
         if (!isObject(input)) throw new Error('A ticket must be an object.');
         const ticket = cleanTicket({ kind: 'assignment', ...input });
-        return (await call('POST', '/cards/import', ticket)).card;
+        const { card, updated } = await call('POST', '/cards/import', ticket);
+        return updated ? { ...card, importUpdated: true } : card;
       });
       return results.map(({ ticket, outcome, card, error }) => (card ? { outcome, ...compact(card) } : {
         outcome, title: typeof ticket?.title === 'string' ? ticket.title.slice(0, fields.title.maxLength) : null, error,
@@ -84,7 +92,7 @@ function createHandlers(call) {
       return (await call('GET', `/cards?status=${status}`)).cards.map(compact);
     },
     async update_ticket(args) {
-      const changes = Object.fromEntries(['title', 'course', 'kind', 'dueAt'].filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+      const changes = Object.fromEntries(Object.keys(fields).filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
       if ('dueAt' in changes) changes.dueAt = localDue(changes.dueAt);
       return compact((await call('PATCH', `/cards/${cardId(args.id)}`, changes)).card);
     },

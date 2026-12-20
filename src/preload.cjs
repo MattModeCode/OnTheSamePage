@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   onSignInStep: (callback) => subscribe('app:signin-step', callback),
   showSignIn: (site) => invoke('app:show-signin', site),
   addCard: (input) => invoke('board:add', input),
+  editCard: (id, changes, previous) => invoke('board:edit', { id, changes, previous }),
   previewTickets: (text) => invoke('board:preview', text),
   addCards: (tickets) => invoke('board:add-many', tickets),
   doneCard: (id) => invoke('board:done', id),

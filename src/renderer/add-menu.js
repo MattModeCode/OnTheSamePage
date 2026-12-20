@@ -7,7 +7,7 @@
   const menu = $('add-menu');
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
   // Opening the form or dialog is wired in at click time: renderer.js and import.js load after this file.
-  const ACTIONS = { describe: () => window.importTasks.open(), fill: () => setAdding(true) };
+  const ACTIONS = { describe: () => window.importTasks.open(), fill: () => window.ticketEditor.open() };
 
   // Replays the shared .shake class on a form after an error.
   function shake(element) {
@@ -50,7 +50,7 @@
     act();
   });
   for (const item of items) {
-    item.addEventListener('click', () => { close(false); ACTIONS[item.dataset.action](); });
+    item.addEventListener('click', () => { close(); ACTIONS[item.dataset.action](); });
   }
   document.addEventListener('pointerdown', (event) => {
     if (!menu.hidden && !event.target.closest('.add-wrap')) close(false);

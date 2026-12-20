@@ -2,7 +2,7 @@
 
 const chrono = require('chrono-node');
 const { resolveCourse } = require('../board/course.cjs');
-const { cleanTicket, MAX_TICKETS } = require('./ticket.cjs');
+const { cleanTicket, cleanSubtasks, MAX_TICKETS } = require('./ticket.cjs');
 
 const BULLET = /^(?:[-*•–—]|\d+[.)])\s+|^\[[ xX]\]\s*/;
 const ACTION = /^(?:buy|call|email|finish|submit|send|meet|pay|pick up|book|write|read|review|study|prepare|schedule|remind me to)\b/i;
@@ -85,10 +85,42 @@ function readTask(words, now, courses) {
 }
 
 function instantTickets(input, now, courses) {
-  const normalized = input.replace(/(\d\s*)([ap])\.m\./gi, '$1$2m');
-  const tasks = normalized.split(/[\r\n;]+/).map((line) => line.trim().replace(BULLET, '').trim()).filter(Boolean).flatMap((line) => splitLine(line, now));
-  if (tasks.length > MAX_TICKETS) throw new Error(`Paste at most ${MAX_TICKETS} tasks at a time.`);
-  return tasks.map((task) => ({ ...readTask(task.trim(), now, courses), sourceText: task.trim() }));
+  const lines = input.replace(/(\d\s*)([ap])\.m\./gi, '$1$2m').split(/[\r\n]+/).filter((line) => line.trim());
+  const indent = (line) => line.length - line.trimStart().length;
+  const baseline = Math.min(...lines.map(indent));
+  const tasks = [];
+  // Only top-level tasks infer dates and courses. A checklist item keeps its words intact.
+  function addSubtask(line) {
+    const parent = tasks.at(-1);
+    if (!parent) throw new Error('Put a ticket above its subtasks.');
+    const words = line.trim().replace(/^(?:[-*•–—]|\d+[.)])\s+/, '');
+    const title = words.replace(/^\[[ xX]\]\s*/, '').trim();
+    if (!title) return;
+    (parent.subtasks ??= []).push({ title, done: /^\[[xX]\]/.test(words) });
+    parent.sourceText += '\n' + line;
+  }
+  const isStep = (line) => indent(line) > baseline || /^subtask:/i.test(line.trim());
+  for (const [index, line] of lines.entries()) {
+    const explicit = line.trim().match(/^subtask:\s*(.*)$/i);
+    if (explicit || (tasks.length && indent(line) > baseline)) {
+      addSubtask(explicit ? explicit[1] : line);
+      continue;
+    }
+    const parts = line.split(';');
+    for (const [position, part] of parts.entries()) {
+      const [heading, checklist] = part.trim().replace(BULLET, '').split(/\s+with subtasks?:\s*/i, 2);
+      if (!heading.trim()) continue;
+      const next = lines[index + 1];
+      const hasSteps = checklist !== undefined || (position === parts.length - 1 && next && isStep(next));
+      for (const task of hasSteps ? [heading] : splitLine(heading.trim(), now)) {
+        if (tasks.length >= MAX_TICKETS) throw new Error(`Paste at most ${MAX_TICKETS} tasks at a time.`);
+        tasks.push({ ...readTask(task.trim(), now, courses), sourceText: task.trim() });
+      }
+      if (checklist) checklist.split(',').forEach(addSubtask);
+    }
+  }
+  for (const task of tasks) if (task.subtasks) task.subtasks = cleanSubtasks(task.subtasks);
+  return tasks;
 }
 
 module.exports = { instantTickets };

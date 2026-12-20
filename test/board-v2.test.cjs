@@ -368,3 +368,65 @@ test('only a current reading checks off an existing open ticket with previously 
   assert.equal(changes[0].card.id, card.id);
   assert.equal(changes[0].card.status, 'done');
 });
+
+test('subtasks stay on one ticket through edits, completion, reopen and replication', (t) => {
+  const board = clocked(':memory:');
+  const peer = clocked(':memory:', { deviceId: '22222222-2222-4222-8222-222222222222' });
+  t.after(() => { board.close(); peer.close(); });
+  const card = board.create({ title: 'Essay', subtasks: [{ title: '  Outline  ' }, { title: 'Write' }] });
+  assert.deepEqual(card.subtasks, [{ title: 'Outline', done: false }, { title: 'Write', done: false }]);
+  peer.applyReplica([card]);
+  const subtasks = [{ title: 'Outline', done: true }, { title: 'Write draft', done: false }];
+  const edited = board.patch(card.id, { subtasks });
+  assert.equal(edited.status, 'todo');
+  assert.deepEqual(edited.stamps.content, card.stamps.content);
+  board.markDone(card.id);
+  assert.deepEqual(board.reopen(card.id).subtasks, subtasks);
+  peer.applyReplica(board.list());
+  assert.deepEqual(peer.list().map((item) => item.subtasks), [subtasks]);
+  peer.applyReplica([board.patch(card.id, { subtasks: [] })]);
+  assert.deepEqual(peer.get(card.id).subtasks, []);
+});
+
+test('invalid subtasks reject the whole edit', (t) => {
+  const board = clocked(':memory:');
+  t.after(() => board.close());
+  const card = board.create({ title: 'Essay' });
+  for (const subtasks of ['write', [{ title: ' ' }], [{ title: 'x'.repeat(201) }], [{ title: 'Draft', done: 'false' }], Array(51).fill({ title: 'Read' })]) {
+    assert.throws(() => board.patch(card.id, { title: 'Changed', subtasks }), BoardError);
+  }
+  assert.deepEqual(board.get(card.id), card);
+});
+
+test('site refresh keeps edited fields and subtasks while untouched fields still follow the site', (t) => {
+  const board = clocked(':memory:');
+  t.after(() => board.close());
+  const source = { source: 'avenue', sourceKey: 'avenue:7:9', course: 'X', title: 'Work', kind: 'assignment', dueAt: at(2) };
+  const { id } = board.upsertFromSource(source).card;
+  const subtasks = [{ title: 'Prepare', done: true }];
+  board.patch(id, { title: 'My lab', subtasks });
+  const refreshed = board.upsertFromSource({ ...source, course: 'Y', kind: 'lab', dueAt: at(3) }).card;
+  assert.deepEqual([refreshed.title, refreshed.course, refreshed.kind, refreshed.dueAt], ['My lab', 'Y', 'lab', at(3)]);
+  board.patch(id, { course: 'Z', kind: 'quiz' });
+  const next = board.upsertFromSource({ ...source, progressDone: 2, progressTotal: 4 }).card;
+  assert.deepEqual([next.title, next.course, next.kind, next.progressDone, next.subtasks], ['My lab', 'Z', 'quiz', 2, subtasks]);
+});
+
+test('existing v2 boards gain empty checklists without changing their history', (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board.db');
+  const initial = clocked(file);
+  const card = initial.create({ title: 'Report' });
+  initial.close();
+  const db = new DatabaseSync(file);
+  db.exec('ALTER TABLE cards DROP COLUMN subtasks; ALTER TABLE cards DROP COLUMN edits');
+  db.close();
+  const upgraded = clocked(file);
+  assert.deepEqual(upgraded.get(card.id), card);
+  const edited = upgraded.patch(card.id, { title: 'Final report', subtasks: [{ title: 'Proofread' }] });
+  upgraded.close();
+  const reopened = clocked(file);
+  assert.deepEqual(reopened.get(card.id), edited);
+  reopened.close();
+});

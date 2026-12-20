@@ -3,6 +3,7 @@
 // The ticket rules shared by the MCP server and the Paste tasks box.
 
 const MAX_TICKETS = 50;
+const MAX_SUBTASKS = 50;
 const MAX_TITLE = 200;
 const MAX_COURSE = 60;
 const LATEST_DUE_YEAR = 2100;
@@ -11,6 +12,16 @@ const KINDS = Object.freeze(['assignment', 'midterm', 'exam', 'lab', 'quiz', 'ot
 const DUE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 const squash = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
+
+function cleanSubtasks(items = []) {
+  if (!Array.isArray(items) || items.length > MAX_SUBTASKS) throw new Error(`Give a list of at most ${MAX_SUBTASKS} subtasks.`);
+  return items.map((item) => {
+    const title = squash(item?.title);
+    if (!title || title.length > MAX_TITLE) throw new Error(`Each subtask needs a title of 1 to ${MAX_TITLE} characters.`);
+    if (item.done !== undefined && typeof item.done !== 'boolean') throw new Error('Subtask completion must be true or false.');
+    return { title, done: item.done ?? false };
+  });
+}
 
 // A bare date means the end of that day here. Date.parse would read it as UTC midnight, the evening before.
 function localDue(value) {
@@ -51,7 +62,9 @@ function cleanTicket(input, { lenientDate = false } = {}) {
   if (input.kind != null && typeof input.kind !== 'string') throw new Error('A ticket kind must be text.');
   let dueAt = null;
   try { dueAt = localDue(input.dueAt); } catch (error) { if (!lenientDate) throw error; }
-  return { title, course: squash(input.course).slice(0, MAX_COURSE), kind: KINDS.includes(input.kind) ? input.kind : 'other', dueAt };
+  const ticket = { title, course: squash(input.course).slice(0, MAX_COURSE), kind: KINDS.includes(input.kind) ? input.kind : 'other', dueAt };
+  if (input.subtasks !== undefined) ticket.subtasks = cleanSubtasks(input.subtasks);
+  return ticket;
 }
 
 // Sending the same list twice must not double the board. A finished undated task may be added again.
@@ -68,10 +81,10 @@ async function addTickets(tickets, create) {
   for (const ticket of tickets) {
     try {
       const card = await create(ticket);
-      results.push(card ? { ticket, outcome: 'added', card } : { ticket, outcome: 'skipped' });
+      results.push(card ? { ticket, outcome: card.importUpdated ? 'updated' : 'added', card } : { ticket, outcome: 'skipped' });
     } catch (error) { results.push({ ticket, outcome: 'failed', error: error.message }); }
   }
   return results;
 }
 
-module.exports = { MAX_TICKETS, KINDS, LATEST_DUE_YEAR, localDue, cleanTicket, sameTicket, addTickets };
+module.exports = { MAX_TICKETS, MAX_SUBTASKS, KINDS, LATEST_DUE_YEAR, localDue, cleanSubtasks, cleanTicket, sameTicket, addTickets };

@@ -158,7 +158,7 @@
     }
 
     function downHandler(event) {
-      if (busy || pending || event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
+      if (busy || pending || event.button !== 0 || event.target.closest('button, a, input, select, textarea, label')) return;
       const card = event.target.closest('.ticket[data-card-id]:not(.finished)');
       if (!card || !lists.includes(card.parentNode)) return;
       pending = { card, pointerId: event.pointerId, x: event.clientX, y: event.clientY };

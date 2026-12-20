@@ -46,7 +46,7 @@ function readJson(request) {
 function createBoardApi({ board, notices = null, token, port, now = () => new Date(), onChange = async () => {}, getStatus = null, onSyncRequest = null, isSourceEnabled = () => true }) {
   const lastSyncRequest = new Map();
   const present = (card) => {
-    const { stamps, reopenMark, progressDone, progressTotal, ...visible } = card;
+    const { stamps, edits, reopenMark, progressDone, progressTotal, ...visible } = card;
     return { ...visible, progress: progressTotal > 0 ? { done: progressDone ?? 0, total: progressTotal } : null, lane: laneOf(card, now()) };
   };
   // The card is already saved by now, so a calendar failure must not turn into a failed request.
@@ -76,6 +76,10 @@ function createBoardApi({ board, notices = null, token, port, now = () => new Da
     if (request.method === 'POST' && pathname === '/cards/import') {
       const card = board.createImported(await readJson(request));
       if (!card) return [200, { card: null }];
+      if (card.importUpdated) {
+        await changed(card, 'edited');
+        return [200, { card: present(board.get(card.id)), updated: true }];
+      }
       await changed(card, 'created');
       return [201, { card: present(board.get(card.id)) }];
     }

@@ -10,9 +10,9 @@ const { laneOf, DAY_MS, ARCHIVE_AFTER_DAYS } = require('./lanes.cjs');
 const { CARD_GROUPS, mergeCards, toReplica, clampStamps } = require('../replica/merge.cjs');
 const { cardIdFor } = require('./card-id.cjs');
 const { winnerId } = require('../replica/clash.cjs');
-const { SCHEMA_VERSION, backupBeforeV2, migrateToV2 } = require('./migrate.cjs');
+const { ensureTicketColumns, SCHEMA_VERSION, backupBeforeV2, migrateToV2 } = require('./migrate.cjs');
 const { progressKey } = require('./auto-done.cjs');
-const { LATEST_DUE_YEAR, cleanTicket, sameTicket } = require('../ai/ticket.cjs');
+const { LATEST_DUE_YEAR, MAX_SUBTASKS, cleanTicket, cleanSubtasks, sameTicket } = require('../ai/ticket.cjs');
 const { resolveCourse, DISCIPLINES } = require('./course.cjs');
 
 const KINDS = Object.freeze(['assignment', 'midterm', 'exam', 'lab', 'quiz', 'other']);
@@ -89,6 +89,36 @@ function cleanDue(value) {
   return new Date(time).toISOString();
 }
 
+function checkedSubtasks(value) {
+  try { return cleanSubtasks(value); }
+  catch (error) { throw new BoardError(error.message); }
+}
+
+// Match repeated titles one-to-one so importing the same checklist twice is harmless.
+function mergeSubtasks(existing, incoming) {
+  const subtasks = existing.map((task) => ({ ...task }));
+  const unmatched = [...subtasks];
+  for (const task of incoming) {
+    const index = unmatched.findIndex((other) => other.title === task.title);
+    if (index < 0) subtasks.push(task);
+    else {
+      unmatched[index].done ||= task.done;
+      unmatched.splice(index, 1);
+    }
+  }
+  return subtasks;
+}
+
+// Only explicit edits override later course-site refreshes.
+function checkedEdits(value = {}) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BoardError('Invalid ticket edits.');
+  const edits = {};
+  if ('title' in value) edits.title = cleanTitle(value.title);
+  if ('course' in value) edits.course = cleanCourse(value.course);
+  if ('kind' in value) edits.kind = cleanKind(value.kind);
+  return edits;
+}
+
 function cleanCount(value, name) {
   if (value === null || value === undefined) return null;
   if (!Number.isInteger(value) || value < 0 || value > MAX_PROGRESS) throw new BoardError(`${name} must be a whole number from 0 to ${MAX_PROGRESS}.`);
@@ -112,20 +142,24 @@ const COLUMNS = Object.freeze({
   dueAt: 'due_at', sourceDueAt: 'source_due_at', duePinned: 'due_pinned',
   status: 'status', doneBy: 'done_by', doneAt: 'done_at',
   progressDone: 'progress_done', progressTotal: 'progress_total', submittedAt: 'submitted_at',
-  reopenMark: 'reopen_mark',
+  reopenMark: 'reopen_mark', subtasks: 'subtasks', edits: 'edits',
 });
 const groupOf = (field) => Object.keys(CARD_GROUPS).find((group) => CARD_GROUPS[group].includes(field));
 
 const toCard = (row) => row && ({
   id: row.id, source: row.source, sourceKey: row.source_key, course: row.course, title: row.title,
   kind: row.kind, url: row.url, dueAt: row.due_at, sourceDueAt: row.source_due_at, duePinned: Boolean(row.due_pinned),
+  subtasks: JSON.parse(row.subtasks), edits: JSON.parse(row.edits),
   status: row.status, doneBy: row.done_by, doneAt: row.done_at,
   progressDone: row.progress_done, progressTotal: row.progress_total, submittedAt: row.submitted_at,
   calendarEventId: row.calendar_event_id, reopenMark: row.reopen_mark,
   createdAt: row.created_at, updatedAt: row.updated_at, stamps: parseStamps(row.stamps),
 });
 
-const sqlValue = (field, value) => (field === 'duePinned' ? Number(Boolean(value)) : value ?? null);
+function sqlValue(field, value) {
+  if (field === 'subtasks' || field === 'edits') return JSON.stringify(value);
+  return field === 'duePinned' ? Number(Boolean(value)) : value ?? null;
+}
 
 function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomUUID(), deviceId = crypto.randomUUID(), getCourseConfig = () => ({}) } = {}) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -138,6 +172,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       if (existed && file !== ':memory:') backupBeforeV2(db, file);
       migrateToV2(db, deviceId);
     }
+    ensureTicketColumns(db);
     if (file !== ':memory:') fs.chmodSync(file, 0o600);
   } catch (error) {
     db.close();
@@ -174,11 +209,14 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
   function insert(id, card, origin) {
     const stamp = stampNow(origin);
     const stamps = Object.fromEntries(Object.keys(CARD_GROUPS).map((group) => [group, stamp]));
-    db.prepare(`INSERT INTO cards (id, source, source_key, course, title, kind, url, due_at, source_due_at, due_pinned, status,
+    // An empty field from a newly discovered source must never replace a user's work on another device.
+    delete stamps.edits;
+    if (!card.subtasks?.length) delete stamps.subtasks;
+    db.prepare(`INSERT INTO cards (id, source, source_key, course, title, kind, url, due_at, source_due_at, due_pinned, status, subtasks,
       progress_done, progress_total, submitted_at, created_at, updated_at, stamps)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'todo', ?, ?, ?, ?, ?, ?)`)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'todo', ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, card.source, card.sourceKey, card.course, card.title, card.kind, card.url ?? null, card.dueAt, card.dueAt,
-        card.progressDone ?? null, card.progressTotal ?? null, card.submittedAt ?? null, stamp.at, stamp.at, JSON.stringify(stamps));
+        JSON.stringify(card.subtasks ?? []), card.progressDone ?? null, card.progressTotal ?? null, card.submittedAt ?? null, stamp.at, stamp.at, JSON.stringify(stamps));
     return one(id);
   }
 
@@ -198,7 +236,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     }
     if (remote.doneBy !== null && remote.doneBy !== undefined && !['user', 'auto'].includes(remote.doneBy)) throw new BoardError('A replicated card has an unknown doneBy.');
     return {
-      ...remote,
+      ...remote, subtasks: checkedSubtasks(remote.subtasks), edits: checkedEdits(remote.edits),
       title: cleanTitle(remote.title), course: cleanCourse(remote.course), kind: cleanKind(remote.kind),
       dueAt: cleanDue(remote.dueAt), sourceDueAt: cleanDue(remote.sourceDueAt), duePinned: Boolean(remote.duePinned),
       doneAt: cleanDue(remote.doneAt), submittedAt: cleanDue(remote.submittedAt), url: cleanUrl(remote.url),
@@ -210,16 +248,16 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
   function writeReplica(merged, local, reopened) {
     const stamp = now().toISOString();
     const row = {
-      ...merged, calendarEventId: local?.calendarEventId ?? null, updatedAt: stamp,
+      ...merged, ...merged.edits, calendarEventId: local?.calendarEventId ?? null, updatedAt: stamp,
       reopenMark: reopened ? progressKey(merged) : local?.reopenMark ?? null,
       createdAt: merged.createdAt ?? stamp,
     };
     db.prepare(`INSERT INTO cards (id, source, source_key, course, title, kind, url, due_at, source_due_at, due_pinned,
-      status, done_by, done_at, progress_done, progress_total, submitted_at, calendar_event_id, reopen_mark, created_at, updated_at, stamps)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET source = excluded.source, source_key = excluded.source_key, course = excluded.course, title = excluded.title, kind = excluded.kind, url = excluded.url, due_at = excluded.due_at, source_due_at = excluded.source_due_at, due_pinned = excluded.due_pinned, status = excluded.status, done_by = excluded.done_by, done_at = excluded.done_at, progress_done = excluded.progress_done, progress_total = excluded.progress_total, submitted_at = excluded.submitted_at, calendar_event_id = excluded.calendar_event_id, reopen_mark = excluded.reopen_mark, created_at = excluded.created_at, updated_at = excluded.updated_at, stamps = excluded.stamps`)
+      subtasks, edits, status, done_by, done_at, progress_done, progress_total, submitted_at, calendar_event_id, reopen_mark, created_at, updated_at, stamps)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET subtasks = excluded.subtasks, edits = excluded.edits, source = excluded.source, source_key = excluded.source_key, course = excluded.course, title = excluded.title, kind = excluded.kind, url = excluded.url, due_at = excluded.due_at, source_due_at = excluded.source_due_at, due_pinned = excluded.due_pinned, status = excluded.status, done_by = excluded.done_by, done_at = excluded.done_at, progress_done = excluded.progress_done, progress_total = excluded.progress_total, submitted_at = excluded.submitted_at, calendar_event_id = excluded.calendar_event_id, reopen_mark = excluded.reopen_mark, created_at = excluded.created_at, updated_at = excluded.updated_at, stamps = excluded.stamps`)
       .run(row.id, row.source, row.sourceKey, row.course, row.title, row.kind, row.url, row.dueAt, row.sourceDueAt, Number(Boolean(row.duePinned)),
-        row.status, row.doneBy, row.doneAt, row.progressDone, row.progressTotal, row.submittedAt, row.calendarEventId, row.reopenMark,
+        JSON.stringify(row.subtasks), JSON.stringify(row.edits), row.status, row.doneBy, row.doneAt, row.progressDone, row.progressTotal, row.submittedAt, row.calendarEventId, row.reopenMark,
         row.createdAt, row.updatedAt, JSON.stringify(row.stamps));
   }
 
@@ -235,6 +273,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
         const config = subjectConfig();
         const changed = [];
         for (const card of select("WHERE trim(course) = ''")) {
+          if ('course' in card.edits) continue;
           const page = pageEvidence.get(card.sourceKey);
           const course = resolveCourse({ ...card, page: page?.page, pageUrl: page?.source }, config);
           if (!course) continue;
@@ -267,11 +306,11 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     },
 
     // A card typed in by the user, or by Vega on their behalf.
-    create({ title, course, kind, dueAt }) {
+    create({ title, course, kind, dueAt, subtasks }) {
       const id = makeId();
       const due = cleanDue(dueAt);
       title = cleanTitle(title);
-      return insert(id, { source: 'manual', sourceKey: `manual:${id}`, course: infer({ course, title }), title, kind: cleanKind(kind), dueAt: due }, 'user');
+      return insert(id, { subtasks: checkedSubtasks(subtasks), source: 'manual', sourceKey: `manual:${id}`, course: infer({ course, title }), title, kind: cleanKind(kind), dueAt: due }, 'user');
     },
 
     createImported(input) {
@@ -280,8 +319,12 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       catch (error) { throw new BoardError(error.message); }
       ticket.course = infer(ticket);
       // The IPC and HTTP handlers share this synchronous check and insert.
-      if (select('WHERE due_at IS ?', ticket.dueAt).some((card) => sameTicket(card, ticket))) return null;
-      return this.create(ticket);
+      const match = select('WHERE due_at IS ?', ticket.dueAt).find((card) => sameTicket(card, ticket));
+      if (!match) return this.create(ticket);
+      if (!ticket.subtasks?.length) return null;
+      const subtasks = mergeSubtasks(match.subtasks, ticket.subtasks);
+      if (JSON.stringify(subtasks) === JSON.stringify(match.subtasks)) return null;
+      return { ...this.patch(match.id, { subtasks }), importUpdated: true };
     },
 
     // One card per source item. A repeat sighting only moves the date or renames; it never
@@ -308,7 +351,8 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       }
       const fallback = Object.hasOwn(DISCIPLINES, source) ? DISCIPLINES[source] : '';
       if (found.course && (!fields.course || (!reportedCourse && fields.course === fallback)
-        || (!reportedCourse && found.stamps.content?.origin === 'user'))) fields.course = found.course;
+        || (!reportedCourse && found.stamps.content?.origin === 'user' && !found.stamps.edits))) fields.course = found.course;
+      Object.assign(fields, found.edits);
       const reported = fields.dueAt;
       const sourceMoved = found.sourceDueAt !== reported;
       const keepPinned = found.duePinned && !sourceMoved;
@@ -340,6 +384,12 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       };
       next.duePinned = card.source !== 'manual' && next.dueAt !== card.dueAt ? true : card.duePinned;
       const changes = Object.fromEntries(Object.entries(next).filter(([field, value]) => value !== card[field]));
+      const edits = checkedEdits(changes);
+      if (Object.keys(edits).length) changes.edits = { ...card.edits, ...edits };
+      if ('subtasks' in input) {
+        const subtasks = checkedSubtasks(input.subtasks);
+        if (JSON.stringify(subtasks) !== JSON.stringify(card.subtasks)) changes.subtasks = subtasks;
+      }
       update(id, changes, 'user');
       return one(id);
     },
@@ -385,6 +435,11 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     absorb(keepId, dropId) {
       const keeper = must(keepId);
       const dropped = must(dropId);
+      if (dropped.subtasks.length) {
+        const subtasks = mergeSubtasks(keeper.subtasks, dropped.subtasks);
+        if (subtasks.length > MAX_SUBTASKS) return null;
+        update(keepId, { subtasks }, 'system');
+      }
       if (!keeper.calendarEventId && dropped.calendarEventId) db.prepare('UPDATE cards SET calendar_event_id = ? WHERE id = ?').run(dropped.calendarEventId, keepId);
       update(dropId, { status: 'archived' }, 'system');
       db.prepare('UPDATE cards SET calendar_event_id = NULL WHERE id = ?').run(dropId);
@@ -426,7 +481,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
           const merged = toReplica(cards[0]);
           const reopened = merged.status === 'todo' && merged.stamps.status?.origin === 'user';
           writeReplica(merged, local, reopened);
-          const course = !merged.course && infer(merged);
+          const course = !merged.course && !('course' in merged.edits) && infer(merged);
           if (course) update(remote.id, { course }, 'system');
           changedIds.push(remote.id);
         }
@@ -467,7 +522,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       try {
         if (!localWins) db.prepare('DELETE FROM cards WHERE id = ?').run(local.id);
         writeReplica(merged, holder, merged.status === 'todo' && merged.stamps.status?.origin === 'user');
-        const course = !merged.course && infer(merged);
+        const course = !merged.course && !('course' in merged.edits) && infer(merged);
         if (course) update(keepId, { course }, 'system');
         db.exec('COMMIT');
       } catch (error) {

@@ -35,6 +35,8 @@ const CARD_GROUPS = Object.freeze({
   due: Object.freeze(['dueAt', 'sourceDueAt', 'duePinned']),
   content: Object.freeze(['course', 'title', 'kind', 'url', 'source', 'sourceKey']),
   progress: Object.freeze(['progressDone', 'progressTotal', 'submittedAt']),
+  subtasks: Object.freeze(['subtasks']),
+  edits: Object.freeze(['edits']),
 });
 const NOTICE_GROUPS = Object.freeze({
   status: Object.freeze(['status']),
@@ -78,7 +80,11 @@ function cleanStamps(stamps, groups) {
   return clean;
 }
 
-const groupValue = (entity, fields) => Object.fromEntries(fields.map((field) => [field, entity[field] ?? null]));
+function groupValue(entity, fields) {
+  // Legacy replicas have neither of these optional fields. Preserve their shape on round trips.
+  if ((fields === CARD_GROUPS.subtasks || fields === CARD_GROUPS.edits) && !has(entity, fields[0])) return {};
+  return Object.fromEntries(fields.map((field) => [field, entity[field] ?? null]));
+}
 const groupJson = (value, fields) => JSON.stringify(fields.map((field) => value[field]));
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

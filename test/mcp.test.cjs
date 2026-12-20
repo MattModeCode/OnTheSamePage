@@ -92,13 +92,27 @@ test('an MCP client can add, list, change and finish tickets', { timeout: 10000 
   const { result } = await send('tools/list');
   assert.deepEqual(result.tools.map(({ name }) => name), ['create_tickets', 'list_tickets', 'update_ticket', 'complete_ticket']);
 
-  const added = await call('create_tickets', { tickets: [{ title: 'Quiz', dueAt: 'someday' }, { title: 'Essay', dueAt: '2026-12-12' }] });
+  const steps = [{ title: 'Draft', done: false }];
+  const added = await call('create_tickets', { tickets: [{ title: 'Quiz', dueAt: 'someday' }, { title: 'Essay', dueAt: '2026-12-12', subtasks: steps }] });
   assert.deepEqual(added.map(({ outcome }) => outcome), ['failed', 'added']);
   assert.equal(board.list()[0].dueAt, new Date(2026, 11, 12, 23, 59).toISOString());
   assert.equal((await call('create_tickets', { tickets: [{ title: 'Essay', dueAt: '2026-12-12' }] }))[0].outcome, 'skipped');
 
-  const [{ id }] = await call('list_tickets', {});
+  assert.deepEqual(added[1].subtasks, steps);
+  const [{ id, subtasks }] = await call('list_tickets', {});
+  assert.deepEqual(subtasks, steps);
   assert.equal((await call('update_ticket', { id, title: 'Final essay', dueAt: '' })).due, null);
+  assert.deepEqual(board.get(id).subtasks, steps);
+  const finished = [{ title: 'Draft', done: true }];
+  assert.deepEqual((await call('update_ticket', { id, subtasks: finished })).subtasks, finished);
+  assert.deepEqual(board.get(id).subtasks, finished);
+  const retry = { tickets: [{ title: 'Final essay', subtasks: [...steps, { title: 'Proofread' }] }] };
+  const [merged] = await call('create_tickets', retry);
+  assert.equal(merged.outcome, 'updated');
+  assert.equal(merged.id, id);
+  assert.deepEqual(merged.subtasks, [...finished, { title: 'Proofread', done: false }]);
+  assert.equal((await call('create_tickets', retry))[0].outcome, 'skipped');
+  assert.deepEqual(board.list().map((item) => item.subtasks), [merged.subtasks]);
   assert.equal((await call('complete_ticket', { id })).status, 'done');
   assert.match((await call('complete_ticket', { id: '../status' })).error, /ticket id/);
 

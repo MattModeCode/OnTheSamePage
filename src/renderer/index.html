@@ -25,6 +25,7 @@
   <script src="board-layout.js" defer></script>
   <script src="board-drag.js" defer></script>
   <script src="renderer.js" defer></script>
+  <script src="ticket-editor.js" defer></script>
   <script src="import.js" defer></script>
   <script src="onboarding.js" defer></script>
 </head>
@@ -86,13 +87,6 @@
         <div id="board-setup" class="row-actions" hidden>
           <button type="button" id="board-connect" class="chip-button">Connect a course app</button>
         </div>
-        <form id="add-card" class="add-card" novalidate hidden>
-          <input id="add-title" placeholder="Title" aria-label="Title" maxlength="200" autocomplete="off">
-          <select id="add-course" aria-label="Course"></select>
-          <input id="add-due" type="datetime-local" aria-label="Due date and time">
-          <button type="submit" id="add-submit" class="ink-button">Add</button>
-          <button type="button" id="add-cancel" class="icon-button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </form>
         <div id="notify-banner" class="banner review" role="region" aria-label="Notifications" hidden>
           <div class="review-row"><span class="banner-text">Get a notification before work is due?</span><button type="button" id="notify-yes" class="ink-button small">Turn on</button><button type="button" id="notify-no" class="text-button">Not now</button></div>
         </div>
@@ -220,13 +214,39 @@
       <div id="cloud-actions" class="row-actions"></div>
     </div>
   </dialog>
+  <dialog id="ticket-dialog" class="setup-dialog" aria-labelledby="ticket-heading">
+    <form id="add-card" class="setup-inner" hidden>
+      <h1 id="ticket-heading">Add ticket</h1>
+      <div class="ticket-fields">
+        <label class="full">Title<input id="add-title" maxlength="200" autocomplete="off" required autofocus></label>
+        <label>Course<input id="add-course" list="ticket-courses" maxlength="60" placeholder="No course" autocomplete="off"></label>
+        <datalist id="ticket-courses"></datalist>
+        <label>Type<select id="add-kind">
+          <option value="assignment">Assignment</option><option value="midterm">Midterm</option>
+          <option value="exam">Exam</option><option value="lab">Lab</option>
+          <option value="quiz">Quiz</option><option value="other">Other</option>
+        </select></label>
+        <label class="full">Due date and time<input id="add-due" type="datetime-local" max="2100-12-31T23:59"></label>
+      </div>
+      <div class="subtask-heading">
+        <h2 id="subtasks-heading">Subtasks</h2>
+        <button type="button" class="chip-button small" id="add-subtask"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add subtask</button>
+      </div>
+      <div id="subtask-list" role="group" aria-labelledby="subtasks-heading"></div>
+      <p id="ticket-error" class="form-error" role="alert"></p>
+      <div class="row-actions dialog-actions">
+        <button type="submit" id="add-submit" class="ink-button">Add ticket</button>
+        <button type="button" id="add-cancel" class="text-button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="import-dialog" class="setup-dialog" aria-labelledby="import-title">
     <form class="setup-inner" id="import-form" novalidate>
       <h1 id="import-title">Describe it</h1>
       <div id="import-workspace">
         <div id="import-input" class="import-input">
-          <label for="import-text">Events and tasks, one per line</label>
-          <textarea id="import-text" rows="4" maxlength="8000" placeholder="Calc assignment Friday&#10;Meet Sam tomorrow at 5pm"></textarea>
+          <label for="import-text">One ticket per line. Indent subtasks with spaces.</label>
+          <textarea id="import-text" rows="4" maxlength="8000" placeholder="Calc assignment Friday&#10;  - Solve problems&#10;  - Check answers&#10;Meet Sam tomorrow at 5pm"></textarea>
         </div>
         <ul id="import-preview" class="import-preview" aria-label="Tickets to add" hidden></ul>
       </div>

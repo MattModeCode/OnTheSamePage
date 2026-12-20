@@ -49,4 +49,11 @@ function migrateToV2(db, deviceId) {
   }
 }
 
-module.exports = { SCHEMA_VERSION, backupBeforeV2, migrateToV2 };
+// Additive v2 extension. Older boards keep their original timestamps and replica history.
+function ensureTicketColumns(db) {
+  const columns = new Set(db.prepare('PRAGMA table_info(cards)').all().map((column) => column.name));
+  if (!columns.has('subtasks')) db.exec("ALTER TABLE cards ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]'");
+  if (!columns.has('edits')) db.exec("ALTER TABLE cards ADD COLUMN edits TEXT NOT NULL DEFAULT '{}'");
+}
+
+module.exports = { ensureTicketColumns, SCHEMA_VERSION, backupBeforeV2, migrateToV2 };
