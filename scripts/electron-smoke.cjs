@@ -466,7 +466,7 @@ module.exports = async function smoke(window, app) {
         await waitFor(() => !get('import-submit').disabled && preview.textContent.includes(title));
         if (i === 1) {
           if (preview.children.length !== 2 || preview.textContent.includes('No date')) throw new Error('Missed date or task');
-          preview.lastElementChild.querySelector('button').click();
+          preview.lastElementChild.lastElementChild.click();
           if (preview.children.length !== 1) throw new Error('Remove did not update preview');
         }
         const ready = performance.now();
@@ -494,6 +494,73 @@ module.exports = async function smoke(window, app) {
       return { samples, batch, manual: Math.round(performance.now() - manualStart) };
     })()`);
     console.log('Instant preview and board add (ms):', JSON.stringify(instant));
+    await run('edit a ticket and manage subtasks through both Add options', `(async () => {
+      const get = (id) => document.getElementById(id);
+      const waitFor = async (ready, label) => {
+        const until = performance.now() + 3000;
+        while (!ready()) {
+          if (performance.now() > until) throw new Error(label + ': ' + get('ticket-error').textContent);
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      };
+      const choose = (action) => {
+        get('add-menu-button').click();
+        get('add-menu').querySelector('[data-action="' + action + '"]').click();
+      };
+      const addStep = (title) => {
+        get('add-subtask').click();
+        document.activeElement.value = title;
+      };
+      const saved = () => !get('ticket-dialog').open;
+      choose('fill');
+      get('add-title').value = 'Study plan';
+      get('add-course').value = 'Calc';
+      get('add-kind').value = 'exam';
+      addStep('Review');
+      addStep('Practice');
+      get('add-submit').click();
+      await waitFor(saved, 'manual save');
+      const find = (name) => [...document.querySelectorAll('.ticket-title')].find((node) => node.textContent === name)?.closest('.ticket');
+      const id = find('Study plan').dataset.cardId;
+      const card = () => document.querySelector('[data-card-id="' + id + '"]');
+      card().querySelector('.subtasks input').click();
+      await waitFor(() => card().textContent.includes('1/2 subtasks'), 'toggle');
+      card().querySelector('.edit-ticket').click();
+      if (get('add-kind').value !== 'exam' || get('add-course').value !== 'Calc') throw new Error('Missing ticket fields');
+      get('add-title').value = 'Final plan';
+      get('add-due').value = '2080-01-02T16:30';
+      get('subtask-list').children[0].children[1].value = 'Review notes';
+      get('subtask-list').children[1].querySelector('button').click();
+      get('add-submit').click();
+      await waitFor(saved, 'edit save');
+      if (!get('list-later').contains(card()) || !card().textContent.includes('Review notes') ||
+          !card().querySelector('.subtasks input').checked || card().querySelectorAll('.subtasks input').length !== 1) throw new Error('Edit lost steps or lane');
+      card().querySelector('.edit-ticket').click();
+      if (get('add-due').value !== '2080-01-02T16:30') throw new Error('Local deadline changed');
+      get('add-title').value = 'Discard';
+      get('add-cancel').click();
+      if (card() !== find('Final plan')) throw new Error('Cancel changed ticket');
+      choose('describe');
+      const draft = get('import-text');
+      draft.value = 'Lab report tomorrow\\n  - [x] Measure\\n  - Draft';
+      draft.dispatchEvent(new Event('input'));
+      const preview = get('import-preview');
+      await waitFor(() => preview.querySelectorAll('.preview-subtask').length === 2, 'parse steps');
+      if (preview.children.length !== 1) throw new Error('Subtasks became separate tickets');
+      preview.querySelector('.preview-edit').click();
+      get('add-title').value = 'Edited lab report';
+      addStep('Submit');
+      get('add-submit').click();
+      draft.value += '\\nCall Robin';
+      draft.dispatchEvent(new Event('input'));
+      await waitFor(() => preview.children.length === 2 && preview.textContent.includes('Edited lab report'), 'preview edits');
+      get('import-submit').click();
+      await waitFor(() => find('Edited lab report')?.textContent.includes('1/3 subtasks'), 'import save');
+      const cards = (await window.ots.initial()).cards;
+      const plan = cards.find((item) => item.id === id);
+      if (plan.status !== 'todo' || plan.title !== 'Final plan' || plan.subtasks.length !== 1 ||
+          plan.subtasks[0].done !== true || cards.some((item) => item.title === 'Discard')) throw new Error('Bad saved ticket');
+    })()`);
     const selection = await run('Describe it has no model picker', `(() => {
       const add = document.getElementById('add-menu-button');
       const menu = document.getElementById('add-menu');

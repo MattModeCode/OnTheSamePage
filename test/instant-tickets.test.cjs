@@ -75,3 +75,26 @@ test('midnight tonight is the upcoming midnight, never noon', async () => {
   const [ticket] = await instant('Submit tonight at midnight');
   assert.equal(ticket.dueAt, new Date(2026, 11, 9).toISOString());
 });
+
+test('Describe it groups indented steps under their ticket and keeps top-level bullets separate', async () => {
+  const tickets = await instant('- Essay Friday\n  - [x] Read and review notes\n  - Draft\n- Lab tomorrow\nsubtask: Print data');
+  assert.deepEqual(tickets.map(({ title }) => title), ['Essay', 'Lab']);
+  assert.deepEqual(tickets[0].subtasks, [{ title: 'Read and review notes', done: true }, { title: 'Draft', done: false }]);
+  assert.deepEqual(tickets[1].subtasks, [{ title: 'Print data', done: false }]);
+  assert.equal(tickets[0].dueAt, new Date(2026, 11, 11, 23, 59).toISOString());
+});
+
+test('inline subtasks keep a single parent, and an orphaned step reports an error', async () => {
+  const [task] = await instant('Presentation tomorrow with subtasks: Plan, Rehearse');
+  assert.deepEqual(task.subtasks.map(({ title }) => title), ['Plan', 'Rehearse']);
+  await assert.rejects(instant('subtask: Plan'), /ticket/i);
+});
+
+test('a compound heading stays one parent when it introduces subtasks', async () => {
+  const title = 'Read and review paper';
+  for (const suffix of ['\n  - Annotate\n  - Summarize', ' with subtasks: Annotate, Summarize']) {
+    const tasks = await instant(title + suffix);
+    assert.deepEqual(tasks.map((task) => task.title), [title]);
+    assert.deepEqual(tasks[0].subtasks.map((step) => step.title), ['Annotate', 'Summarize']);
+  }
+});

@@ -244,7 +244,7 @@ async function extractTickets({ provider, text, courses = [], now = new Date(), 
   if (text.length > MAX_TEXT) throw new Error(`Paste at most ${MAX_TEXT} characters at a time.`);
   const input = text.trim();
   if (!input) throw new Error('Paste at least one task.');
-  if (provider === 'instant') return instantTickets(input, now, courses);
+  if (provider === 'instant') return instantTickets(text, now, courses);
   if (typeof provider !== 'string' || provider.length > 512) throw new Error('Choose a model.');
   const [kind, ...rest] = provider.split(':');
   const model = rest.join(':');

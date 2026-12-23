@@ -148,3 +148,14 @@ test('manual tasks for different people at the same time both stay visible', () 
   assert.equal(mergeDuplicates(b).length, 0);
   b.close();
 });
+
+test('merging duplicate tickets preserves distinct subtasks and checked steps', (t) => {
+  const b = board();
+  t.after(() => b.close());
+  const fields = { title: 'Essay', course: 'SOCPSY 1Z03', dueAt: '2026-10-21T15:30:00.000Z' };
+  const { card } = add(b, { ...fields, source: 'avenue', sourceKey: 'avenue:essay' });
+  b.patch(card.id, { subtasks: [{ title: 'Draft' }] });
+  b.create({ ...fields, subtasks: [{ title: 'Draft', done: true }, { title: 'Revise' }] });
+  assert.equal(mergeDuplicates(b).length, 1);
+  assert.deepEqual(b.get(card.id).subtasks, [{ title: 'Draft', done: true }, { title: 'Revise', done: false }]);
+});

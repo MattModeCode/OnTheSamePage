@@ -162,13 +162,6 @@ input:focus-visible, select:focus-visible { outline: none; border-color: var(--i
 
 /* ---- Board ---- */
 
-.add-card {
-  display: grid; grid-template-columns: minmax(160px, 2fr) minmax(120px, 1fr) minmax(170px, 1fr) auto auto; gap: 8px; align-items: center;
-  margin-bottom: 16px; padding: 10px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
-  animation: drop 240ms var(--ease);
-}
-@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
-
 .banner {
   display: grid; gap: 6px; margin-bottom: 16px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--alert-bg); color: var(--alert-fg);
@@ -207,6 +200,15 @@ input:focus-visible, select:focus-visible { outline: none; border-color: var(--i
   padding: 12px 12px 12px 14px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface);
   box-shadow: var(--shadow); transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease);
 }
+.ticket-tools { display: grid; justify-items: center; gap: 4px; }
+.ticket-tools .edit-ticket { width: 30px; height: 30px; border-radius: 50%; }
+.subtasks { display: grid; padding-top: 5px; margin-top: 3px; border-top: 1px solid var(--edge); }
+.subtasks label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.subtasks input, .subtask-row input[type="checkbox"] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.subtasks input { align-self: flex-start; margin-top: 2px; }
+.subtasks input:checked + span { text-decoration: line-through; color: var(--muted); }
+.urgency-overdue :is(.subtasks span, .edit-ticket) { color: var(--overdue-fg); }
+.urgency-overdue .subtasks { border-color: var(--overdue-edge); }
 .ticket:hover { border-color: var(--edge-strong); }
 .ticket-body { display: grid; gap: 6px; flex: 1; min-width: 0; }
 .ticket-course { color: var(--muted); font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
@@ -325,8 +327,6 @@ body.is-mac .not-mac { display: none; }
   .page { padding: 18px 18px 32px; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board > .column:last-child { grid-column: 1 / -1; }
-  .add-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .add-card #add-title { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .board { grid-template-columns: minmax(0, 1fr); }
@@ -429,6 +429,21 @@ body.is-mac .not-mac { display: none; }
 .setup-logo { width: 44px; height: 44px; }
 
 .feed-items > button { display: block; text-align: left; }
+
+/* Shared editor for new tickets, preview rows and board tickets. */
+#ticket-heading { margin-top: 0; font-size: 22px; letter-spacing: -0.02em; }
+.ticket-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.ticket-fields label { display: grid; gap: 5px; min-width: 0; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.ticket-fields .full { grid-column: 1 / -1; }
+.ticket-fields :is(input, select) { width: 100%; font-size: 14px; font-weight: 400; color: var(--ink); }
+.subtask-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--edge); }
+.subtask-heading h2 { font-size: 14px; font-weight: 600; }
+.subtask-heading svg { width: 14px; height: 14px; }
+#subtask-list { display: grid; gap: 7px; }
+#subtask-list:not(:empty) { margin-top: 12px; }
+.subtask-row { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; }
+#ticket-error:not(:empty) { margin-top: 10px; }
+.preview-subtask { color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
 
 /* Paste tasks: the text, then the tickets it became. */
 .import-input { display: grid; gap: 8px; margin-bottom: 14px; }

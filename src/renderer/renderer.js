@@ -272,7 +272,26 @@ async function boardAction(button, work, render, label) {
   finally { button.disabled = false; }
 }
 
+async function toggleSubtask(card, index, checkbox) {
+  const subtasks = card.subtasks.map((task, i) => i === index ? { ...task, done: checkbox.checked } : task);
+  const list = checkbox.closest('.subtasks');
+  list.inert = true;
+  try {
+    renderBoard(await api.editCard(card.id, { subtasks }, card));
+    announce(`${card.title}, ${subtasks.filter((task) => task.done).length} of ${subtasks.length} subtasks done`);
+  } catch (error) {
+    checkbox.checked = card.subtasks[index].done;
+    toast(error.message, 'error');
+  } finally {
+    list.inert = false;
+    const ticket = document.querySelector(`[data-card-id="${CSS.escape(card.id)}"]`);
+    ticket?.querySelectorAll('.subtasks input')[index]?.focus({ preventScroll: true });
+  }
+}
+
 const handlers = {
+  edit: (card) => window.ticketEditor.open(card),
+  toggleSubtask,
   done: (id, button) => boardAction(button, () => api.doneCard(id), renderBoard, 'Finishing ticket'),
   reopen: (id, button) => boardAction(button, () => api.reopenCard(id), renderBoard, 'Reopening ticket'),
 };
@@ -413,13 +432,11 @@ async function clearNotices() {
 
 function renderCourses() {
   const courses = [...new Set([...state.courses, ...state.cards.map(({ course }) => course), ...state.notices.map(({ course }) => course)].filter(Boolean))].sort();
-  const addCourse = $('add-course').value;
   const filterRemoved = Boolean(state.course && !courses.includes(state.course));
   if (filterRemoved) state.course = '';
   $('course-filter').replaceChildren(new Option('All courses', ''), ...courses.map((course) => new Option(course, course)));
   $('course-filter').value = state.course;
-  $('add-course').replaceChildren(new Option('No course', ''), ...courses.map((course) => new Option(course, course)));
-  $('add-course').value = courses.includes(addCourse) ? addCourse : '';
+  $('ticket-courses').replaceChildren(...courses.map((course) => new Option(course, course)));
   return filterRemoved;
 }
 
@@ -430,35 +447,6 @@ function setDone(show) {
   $('board').hidden = show;
   $('done-view').hidden = !show;
   if (entering && !initialPending) animateBoardEntry();
-}
-
-function setAdding(open) {
-  const form = $('add-card');
-  form.hidden = !open;
-  if (open) {
-    loading.enter([form]);
-    $('add-title').focus();
-  }
-}
-
-async function addCard(event) {
-  event.preventDefault();
-  const submit = $('add-submit');
-  if (submit.disabled) return;
-  const title = $('add-title').value.trim();
-  if (!title) { window.addMenu.shake($('add-card')); $('add-title').focus(); return; }
-  const due = $('add-due').value;
-  submit.disabled = true;
-  try {
-    const cards = await loading.during(submit, () => api.addCard({
-      title, course: $('add-course').value, dueAt: due ? new Date(due).toISOString() : null,
-    }), { label: 'Adding ticket' });
-    renderBoard(cards);
-    $('add-title').value = '';
-    $('add-due').value = '';
-    setAdding(false);
-  } catch (error) { window.addMenu.shake($('add-card')); toast(error.message, 'error'); }
-  finally { submit.disabled = false; }
 }
 
 function focusCard(id) {
@@ -498,9 +486,6 @@ function bind() {
   $('board').addEventListener('keydown', keyMove);
   // Opening at #board would otherwise start scrolled down to the lane grid.
   window.addEventListener('load', () => $('app-main').scrollTo({ top: 0 }), { once: true });
-  $('add-card').addEventListener('submit', addCard);
-  $('add-cancel').addEventListener('click', () => setAdding(false));
-  $('add-card').addEventListener('keydown', (event) => { if (event.key === 'Escape') setAdding(false); });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
   $('notices-clear').addEventListener('click', clearNotices);
   $('course-filter').addEventListener('change', () => {

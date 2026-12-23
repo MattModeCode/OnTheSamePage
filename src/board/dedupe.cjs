@@ -39,7 +39,7 @@ function mergeDuplicates(board) {
   for (const [keeper, ...extras] of findDuplicateGroups(board.list())) {
     for (const extra of extras) {
       const held = board.get(keeper.id).calendarEventId;
-      board.absorb(keeper.id, extra.id);
+      if (!board.absorb(keeper.id, extra.id)) continue;
       // The extra's event is left behind when the keeper already has its own: it would show twice.
       const orphanedEventId = held && extra.calendarEventId && extra.calendarEventId !== held ? extra.calendarEventId : null;
       merged.push({ kept: keeper, dropped: extra, orphanedEventId });

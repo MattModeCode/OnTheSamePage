@@ -56,6 +56,8 @@ function randomCard(rng, id = 'c1') {
     status,
     doneBy: status === 'done' ? pick(rng, ['user', 'auto']) : null,
     doneAt: status === 'done' ? pick(rng, [T(1), T(2)]) : null,
+    subtasks: pick(rng, [[], [{ title: 'Draft', done: true }], [{ title: 'Revise', done: false }]]),
+    edits: pick(rng, [{}, { course: 'MATH 1ZC3' }]),
     progressDone: pick(rng, [0, 3, 9]),
     progressTotal: 9,
     submittedAt: pick(rng, [null, T(3)]),
@@ -324,6 +326,8 @@ test('the groups are the documented ones', () => {
     due: ['dueAt', 'sourceDueAt', 'duePinned'],
     content: ['course', 'title', 'kind', 'url', 'source', 'sourceKey'],
     progress: ['progressDone', 'progressTotal', 'submittedAt'],
+    subtasks: ['subtasks'],
+    edits: ['edits'],
   });
 });
 

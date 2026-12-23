@@ -899,7 +899,23 @@ function registerIPC() {
     ticketsAdded([card.id]);
     return board.lanes();
   });
-  // Preview is always local. Only board:add-many writes to the board.
+  handle('board:edit', ({ id, changes, previous }) => {
+    const card = typeof id === 'string' && board.get(id);
+    if (!card) throw new Error('This ticket is no longer on the board.');
+    // Only compare fields the person touched. A site refresh may have changed the others.
+    const fields = Object.keys(changes);
+    if (fields.some((key) => JSON.stringify(previous[key]) !== JSON.stringify(card[key]))) {
+      throw new Error('This ticket changed while you were editing. Reopen it to see the latest version.');
+    }
+    board.patch(id, changes);
+    if (fields.some((key) => key !== 'subtasks')) ticketsAdded([id]);
+    else {
+      publishBoard();
+      replicator?.notifyChange();
+    }
+    return board.lanes();
+  });
+  // Preview is always local. Only board:add-many writes the preview to the board.
   handle('board:preview', (text) => {
     const courses = [...new Set([...loadConfig().courses.map((entry) => entry.code || entry.folder), ...board.boardCourses()].filter(Boolean))];
     return extractTickets({ provider: 'instant', text, courses });
@@ -910,7 +926,10 @@ function registerIPC() {
     const count = (outcome) => results.filter((result) => result.outcome === outcome).length;
     const ids = results.flatMap(({ card }) => card ? [card.id] : []);
     if (ids.length) ticketsAdded(ids);
-    return { added: ids.length, skipped: count('skipped'), failed: count('failed') };
+    return {
+      added: count('added'), updated: count('updated'), skipped: count('skipped'), failed: count('failed'),
+      error: results.find((result) => result.error)?.error,
+    };
   });
   handle('board:done', async (id) => {
     if (typeof id !== 'string') throw new Error('Invalid card.');

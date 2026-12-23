@@ -74,6 +74,21 @@
     return node;
   }
 
+  function checklist(item, handlers) {
+    const list = named(el('div', 'subtasks'), `Subtasks for ${item.title}`);
+    list.setAttribute('role', 'group');
+    item.subtasks.forEach((task, index) => {
+      const label = el('label');
+      const checkbox = el('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = task.done;
+      checkbox.addEventListener('change', () => handlers.toggleSubtask(item, index, checkbox));
+      label.append(checkbox, el('span', '', task.title));
+      list.append(label);
+    });
+    return list;
+  }
+
   function card(item, handlers, nowMs = Date.now()) {
     const dueMs = item.dueAt ? Date.parse(item.dueAt) : NaN;
     const open = item.status === 'todo';
@@ -93,9 +108,19 @@
         ? `Complete on ${source}` : `${item.progressDone} of ${item.progressTotal} complete`));
     }
     body.append(pills);
-    node.append(body);
-    if (open) node.append(roundButton('check', `Mark ${item.title} done`, (event) => handlers.done(item.id, event.currentTarget)));
-    else if (item.status === 'done') node.append(roundButton('undo', `Move ${item.title} back to the board`, (event) => handlers.reopen(item.id, event.currentTarget)));
+    if (item.subtasks?.length) {
+      const done = item.subtasks.filter((task) => task.done).length;
+      pills.append(pill('progress', `${done}/${plural(item.subtasks.length, 'subtask')}`));
+      body.append(checklist(item, handlers));
+    }
+    const actions = el('div', 'ticket-tools');
+    if (open) actions.append(roundButton('check', `Mark ${item.title} done`, (event) => handlers.done(item.id, event.currentTarget)));
+    else if (item.status === 'done') actions.append(roundButton('undo', `Move ${item.title} back to the board`, (event) => handlers.reopen(item.id, event.currentTarget)));
+    const edit = named(textButton('', 'icon-button edit-ticket', () => handlers.edit(item)), `Edit ${item.title}`);
+    edit.title = 'Edit ticket';
+    edit.append(icon('pencil'));
+    actions.append(edit);
+    node.append(body, actions);
     return node;
   }
 

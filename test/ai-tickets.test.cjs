@@ -222,3 +222,14 @@ test('bad input is refused before any model is called', async () => {
   await assert.rejects(extractTickets({ provider: 'claude', text: 'x'.padStart(8001) }), /at most/);
   for (const provider of ['', 'constructor', ['claude'], 'ollama:', 'claude:', 'claude:opus']) await assert.rejects(extractTickets({ provider, text: 'x' }), /Choose a model/);
 });
+
+test('reimporting a ticket appends only missing steps and preserves earlier work', async (t) => {
+  const board = openBoard(':memory:');
+  t.after(() => board.close());
+  const original = [{ title: 'Outline', done: false }, { title: 'Draft', done: true }];
+  const ticket = { title: 'Essay', dueAt: '2027-01-20' };
+  const incoming = { ...ticket, subtasks: [{ title: 'Draft' }, { title: 'Revise' }] };
+  const results = await addTickets([{ ...ticket, subtasks: original }, incoming, incoming], (input) => board.createImported(input));
+  assert.deepEqual(results.map(({ outcome }) => outcome), ['added', 'updated', 'skipped']);
+  assert.deepEqual(board.list().map((card) => card.subtasks), [[...original, { title: 'Revise', done: false }]]);
+});

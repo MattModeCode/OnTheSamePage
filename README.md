@@ -18,7 +18,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | Feature | Details |
 |---|---|
 | **Board and colours** | Overdue and undated cards stay in **Next 7 days**, and due pills shift from grey (over 7 days) to yellow (3–7), orange (1–3) and red (under 24 hours) while overdue cards turn red. |
-| **The Add menu** | Enter a card yourself with **Fill it in**, or paste a task list into **Describe it** and preview tickets before adding them. |
+| **The Add menu** | Add tickets and subtasks with **Fill it in** or **Describe it**. Use the pencil to edit a ticket. |
 | **Saved site logins** | Sign in inside the app (one Microsoft sign-in covers Avenue, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
 | **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
@@ -84,9 +84,12 @@ Sign-in runs inside the app and can save passwords to Keychain; open the details
 Use Settings for due-date notifications and the Add menu for new tickets.
 
 <details>
-<summary>Notification defaults and adding tickets</summary>
+<summary>Tickets and notification defaults</summary>
 
-- Choose **Add > Fill it in** to enter a title, course and due date, or type events and tasks into **Add > Describe it**. The app previews each line on your device as you type. Check the dates, then select **Add** to save the tickets. Connected calendars sync in the background.
+- In **Add > Fill it in**, enter the title, course, type and deadline. Choose **Add subtask** for each step.
+- In **Add > Describe it**, indent steps under each ticket or type `Lab report Friday with subtasks: Plot results, Write conclusion`. Use **Edit** in the preview to adjust a ticket before adding it. Matching tickets keep their completed steps and gain any new ones.
+- On the board, choose the pencil to change a ticket or manage its subtasks. Check off steps directly on the ticket. Finishing the checklist leaves the main ticket open. Course sites can still automatically complete the main ticket.
+- A manual title, course or type edit survives a site refresh. A manual deadline holds until the site reports a different deadline.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
 </details>
 
@@ -123,7 +126,9 @@ ChatGPT desktop app (`~/.codex/config.toml`, shared with Codex; Mac paths):
 command = '/usr/bin/env'
 args = ['ELECTRON_RUN_AS_NODE=1', '/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage', '/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs']
 ```
-Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?}`), `POST /cards/import` (`card: null` if duplicate), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
+Tickets accept up to 50 subtasks as an array of `{title, done?}` objects. A PATCH with `subtasks` replaces the list. Omit the field to keep the current list.
+
+Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?, subtasks?}`), `POST /cards/import` (`card: null` if unchanged, `updated: true` if subtasks merged), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
 </details>
 
 ## Privacy
