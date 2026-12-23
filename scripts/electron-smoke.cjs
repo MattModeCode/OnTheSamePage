@@ -6,7 +6,7 @@ const { openNotices } = require('../src/notices/store.cjs');
 
 // Loads the real UI, walks every page at a wide and a narrow desktop window, and fails on
 // a missing element or horizontal overflow. Run with `npm run test:electron`.
-const PAGES = ['board', 'settings'];
+const PAGES = ['board', 'calendar', 'settings'];
 const SIZES = [[1240, 900], [760, 560]];
 const SETTINGS_SECTIONS = ['connectors', 'notifications', 'general'];
 
@@ -443,6 +443,130 @@ module.exports = async function smoke(window, app) {
       return { rejected, added, skipped };
     })()`);
     if (!pasted.rejected || pasted.added !== 1 || pasted.skipped !== 1) failures.push(`paste tasks: ${JSON.stringify(pasted)}`);
+    await run('calendar tickets', `(async () => {
+      const find = (selector) => document.querySelector(selector);
+      const expect = (ok, message) => { if (!ok) throw new Error(message); };
+      const waitFor = async (ready, message) => {
+        const until = performance.now() + 3000;
+        while (!ready()) {
+          expect(performance.now() < until, message);
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      };
+      renderLink({ ...state.link, peers: [] });
+      find('[data-page="calendar"]').click();
+      await waitFor(() => !find('.calendar-page.screen-in'), 'Calendar did not finish entering');
+      const today = window.calendarDates.key(new Date());
+      const column = '.cal-week-day[data-date="' + today + '"]';
+      expect(location.hash === '#calendar' && document.querySelectorAll('.cal-week-day').length === 7, 'Missing week');
+      find('#cal-next').click();
+      expect(!find(column), 'Next week did not advance');
+      find('#cal-today').click();
+      const titles = ['Calculus review', 'Circuit analysis', 'Design critique', 'Submit portfolio', 'Physics quiz', 'Team meeting'];
+      await window.ots.addCards(titles.map((title, i) => ({
+        title, course: i % 2 ? 'ENG 1P13' : 'MATH 1ZA3', dueAt: today + 'T' + (10 + i) + ':30',
+      })));
+      const target = () => [...document.querySelectorAll(column + ' .cal-stack .ticket')]
+        .find((ticket) => ticket.querySelector('.ticket-title').textContent === titles[0]);
+      await waitFor(target, 'Board updates did not reach the calendar');
+      target().querySelector('.check-button').click();
+      await waitFor(() => target()?.querySelector('.undo'), 'Finished ticket not shown');
+      find('#cal-done').click();
+      expect(!target() && find(column).textContent.includes(titles[1]), 'Show done did not hide just finished tickets');
+      find('#cal-done').click();
+      target().querySelector('.undo').click();
+      await waitFor(() => target()?.querySelector('.check-button:not(.undo)'), 'Ticket not reopened');
+      const filter = find('#cal-course');
+      filter.value = 'ENG 1P13';
+      filter.dispatchEvent(new Event('change'));
+      expect(find('#course-filter').value === 'ENG 1P13' && !target() && find(column).textContent.includes(titles[1]), 'Course filters disagree');
+      filter.value = '';
+      filter.dispatchEvent(new Event('change'));
+      const stack = () => find(column + ' .cal-stack');
+      stack().scrollTop = 60;
+      const offset = stack().scrollTop;
+      const id = target().dataset.cardId;
+      const ticket = '[data-card-id="' + id + '"]';
+      await window.ots.editCard(id, { subtasks: [{ title: 'Check integrals', done: false }] }, state.cards.find((card) => card.id === id));
+      await waitFor(() => target()?.querySelector('.subtasks input'), 'Live edit did not update the week');
+      expect(offset > 0 && stack().scrollTop === offset && [...document.querySelectorAll('.cal-stack')]
+        .every((list) => list === stack() || !list.scrollTop), 'Live edit lost the independent day scroll position');
+      const other = find('.cal-week-day:not([data-date="' + today + '"])');
+      other.querySelector('.cal-add').focus();
+      other.querySelector('.cal-add').click();
+      expect(find('#ticket-dialog').open && find('#add-due').value.startsWith(other.dataset.date + 'T'), 'Wrong day prefilled');
+      find('#add-title').value = 'Outline proposal';
+      find('#add-submit').click();
+      await waitFor(() => !find('#ticket-dialog').open && find('.cal-week-day[data-date="' + other.dataset.date + '"]').textContent.includes('Outline proposal'), 'Missing new ticket');
+      expect(document.activeElement.closest('.cal-week-day')?.dataset.date === other.dataset.date,
+        'Day add lost keyboard focus to ' + (document.activeElement.id || document.activeElement.tagName));
+      find('#cal-undated').click();
+      expect(find('#cal-dialog').open && find('#cal-list').textContent.includes('Pasted task'), 'Missing undated ticket');
+      const closed = new Promise((resolve) => find('#cal-dialog').addEventListener('close', resolve, { once: true }));
+      find('#cal-close').click();
+      await closed;
+      find('#cal-today').click();
+      find('[data-period="month"]').click();
+      find('.cal-cell[tabindex="-1"]').focus();
+      renderBoard();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect(document.querySelectorAll('.cal-cell[tabindex="0"]').length === 1 &&
+        document.activeElement.matches('.cal-cell[tabindex="0"]'), 'Month needs one focused tab stop after refresh: ' +
+        [document.hasFocus(), document.activeElement.dataset.date, find('.cal-cell[tabindex="0"]')?.dataset.date].join(', '));
+      const last = find('.cal-cell:last-child');
+      const next = new Date(last.dataset.date + 'T12:00');
+      next.setDate(next.getDate() + 1);
+      last.focus();
+      last.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect(document.activeElement.dataset.date === window.calendarDates.key(next), 'Arrow skipped the next month');
+      find('#cal-today').click();
+      const cell = find('.cal-cell[data-date="' + today + '"]');
+      expect(cell?.querySelector('.cal-more'), 'Missing overflow count');
+      cell.click();
+      expect(find('#cal-dialog').open && titles.every((title) => find('#cal-list').textContent.includes(title)), 'Incomplete day');
+      const inDialog = () => find('#cal-list ' + ticket);
+      inDialog().querySelector('.subtasks input').click();
+      await waitFor(() => inDialog()?.textContent.includes('1/1 subtask'), 'Checklist did not update in day dialog');
+      inDialog().querySelector('.edit-ticket').click();
+      const later = window.calendarDates.move(new Date(), 'week', 3);
+      find('#add-due').value = window.calendarDates.key(later) + 'T15:30';
+      find('#add-submit').click();
+      await waitFor(() => !find('#ticket-dialog').open && !inDialog(), 'Moved ticket stayed in day dialog');
+      expect(find('#list-later ' + ticket + ' .subtasks input')?.checked, 'Board lost the new deadline or checklist');
+      find('#cal-close').click();
+      find('[data-period="year"]').click();
+      const months = document.querySelectorAll('.cal-mini');
+      expect(months.length === 12, 'Incomplete year');
+      months[new Date().getMonth()].click();
+      expect(find('.cal-cell[data-date="' + today + '"]'), 'Month did not open');
+      find('#cal-today').click();
+    })()`);
+    for (const [width, height] of SIZES) {
+      window.setContentSize(width, height);
+      const theme = width === 1240 ? 'light' : 'dark';
+      await run('populated calendar theme', `window.ots.save({ theme: '${theme}' })`);
+      // Wait for the rail and button colour transitions before measuring text contrast.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      for (const view of ['week', 'month', 'year']) {
+        const name = `calendar-${view}-${width}`;
+        const overflow = await run(name, `(async () => {
+          document.querySelector('[data-period="${view}"]').click();
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const main = document.getElementById('app-main');
+          const body = document.getElementById('cal-body');
+          return main.scrollWidth > main.clientWidth + 1
+            || ('${view}' !== 'week' && body.scrollWidth > body.clientWidth + 1)
+            || [...body.querySelectorAll('.cal-stack')].some((stack) => stack.scrollWidth > stack.clientWidth + 1);
+        })()`);
+        if (overflow) failures.push(`${name}: horizontal page overflow`);
+        const weak = await run(`${name} contrast`, CONTRAST_AUDIT);
+        if (weak.length) failures.push(`${name}: low contrast: ${weak.join(' | ')}`);
+        if (process.env.OTS_CAPTURE) fs.writeFileSync(path.join(process.env.OTS_CAPTURE, name + '.png'), (await window.webContents.capturePage()).toPNG());
+      }
+    }
+    window.setContentSize(1240, 900);
+    await run('restore system theme after calendar', `window.ots.save({ theme: 'system' })`);
+    await run('return to board', `showPage('board', { animate: false })`);
     // Real renderer, IPC, SQLite and board render. The smoke profile has no live calendars.
     const instant = await run('instant preview and add', `(async () => {
       const get = (id) => document.getElementById(id);
