@@ -89,7 +89,7 @@
     return list;
   }
 
-  function card(item, handlers, nowMs = Date.now()) {
+  function card(item, handlers, nowMs = Date.now(), { calendar = false } = {}) {
     const dueMs = item.dueAt ? Date.parse(item.dueAt) : NaN;
     const open = item.status === 'todo';
     const urgency = open && Number.isFinite(dueMs) ? urgencyOf(dueMs, nowMs) : 'none';
@@ -98,8 +98,15 @@
     const body = el('div', 'ticket-body');
     body.append(el('span', 'ticket-course', item.course || 'No course'), el('h3', 'ticket-title', item.title));
     const pills = el('div', 'pills');
-    if (Number.isFinite(dueMs)) pills.append(pill(`due ${urgency}`, open ? dueLabel(dueMs, nowMs) : new Date(dueMs).toLocaleDateString([], DAY), 'urgency'));
-    else if (open) pills.append(pill('due none', 'No date', 'urgency'));
+    if (Number.isFinite(dueMs)) {
+      const date = new Date(dueMs);
+      const label = open ? dueLabel(dueMs, nowMs) : date.toLocaleDateString([], DAY);
+      // A calendar day already names the date. Show the exact time even for overdue and finished work.
+      const time = (urgency === 'overdue' ? 'Overdue · ' : '') + date.toLocaleTimeString([], TIME);
+      const due = pill(`due ${urgency}`, calendar ? time : label, 'urgency');
+      if (calendar) due.title = label;
+      pills.append(due);
+    } else if (open) pills.append(pill('due none', 'No date', 'urgency'));
     pills.append(pill('source', SOURCES[item.source] || 'Manual', `source-${SOURCES[item.source] && item.source !== 'ai' ? item.source : 'manual'}`));
     if (item.source === 'avenue' && item.submittedAt) pills.append(pill('progress', 'Submitted on Avenue'));
     if (item.progressTotal > 0 && item.progressDone != null) {

@@ -5,7 +5,7 @@ const loading = window.loading;
 const { el, icon, textButton } = window.tickets;
 const $ = (id) => document.getElementById(id);
 const ACTIVITY_ENABLED = false;
-const PAGES = ['board', 'settings', ...(ACTIVITY_ENABLED ? ['activity'] : [])];
+const PAGES = ['board', 'calendar', 'settings', ...(ACTIVITY_ENABLED ? ['activity'] : [])];
 const SYNC_TICK_MS = 30_000;
 const state = {
   page: 'board', settings: null, sites: [], cards: [], notices: [], courses: [], events: [],
@@ -147,6 +147,7 @@ function renderStatus(sites = state.sites) {
 function showPage(page, { animate = true } = {}) {
   const target = PAGES.includes(page) ? page : 'board';
   const entering = state.page !== target;
+  if (entering && state.page === 'calendar') $('cal-dialog').close();
   state.page = target;
   for (const section of document.querySelectorAll('[data-view]')) {
     section.hidden = section.dataset.view !== target;
@@ -158,6 +159,10 @@ function showPage(page, { animate = true } = {}) {
     else item.removeAttribute('aria-current');
   }
   if (target === 'settings') showSection(state.section);
+  if (target === 'calendar' && !initialPending) {
+    if (entering) $('app-main').scrollTop = 0;
+    window.ticketCalendar.render();
+  }
   if (entering && animate && target === 'board' && state.settings) animateBoardEntry();
   if (location.hash !== `#${target}`) history.replaceState(null, '', `#${target}`);
 }
@@ -266,10 +271,27 @@ function choicePlaceholder() {
 }
 
 async function boardAction(button, work, render, label) {
+  const card = button.closest('.calendar-page .ticket');
+  const focused = button === document.activeElement;
   button.disabled = true;
   try { render(await loading.during(button, work, { label })); }
   catch (error) { toast(error.message, 'error'); }
-  finally { button.disabled = false; }
+  finally {
+    button.disabled = false;
+    if (card && focused && state.page === 'calendar' && document.activeElement === document.body) {
+      focusTicketControl(card.dataset.cardId, '.check-button');
+    }
+  }
+}
+
+// The board, week and day dialog can each have a copy of the same ticket.
+function focusTicketControl(id, selector, index = 0, { preventScroll = true } = {}) {
+  const calendar = state.page === 'calendar';
+  const dialog = $('cal-dialog').open;
+  const root = dialog ? $('cal-list') : calendar ? $('cal-body') : document.querySelector('[data-view="board"]');
+  const fallback = dialog ? $('cal-close') : $(calendar ? 'cal-today' : 'course-filter');
+  const ticket = root.querySelector(`[data-card-id="${CSS.escape(id)}"]`);
+  (ticket?.querySelectorAll(selector)[index] || fallback).focus({ preventScroll });
 }
 
 async function toggleSubtask(card, index, checkbox) {
@@ -284,8 +306,7 @@ async function toggleSubtask(card, index, checkbox) {
     toast(error.message, 'error');
   } finally {
     list.inert = false;
-    const ticket = document.querySelector(`[data-card-id="${CSS.escape(card.id)}"]`);
-    ticket?.querySelectorAll('.subtasks input')[index]?.focus({ preventScroll: true });
+    focusTicketControl(card.id, '.subtasks input', index);
   }
 }
 
@@ -353,8 +374,9 @@ function moveTicket(id, lane, beforeId, afterId, { focus = false } = {}) {
 }
 
 function announce(text) {
-  $('board-announce').textContent = '';
-  requestAnimationFrame(() => { $('board-announce').textContent = text; });
+  const live = $($('cal-dialog').open ? 'cal-announce' : 'board-announce');
+  live.textContent = '';
+  requestAnimationFrame(() => { live.textContent = text; });
 }
 
 // Alt with an arrow key moves the focused ticket: up and down inside its lane, left and right across.
@@ -401,6 +423,7 @@ function renderBoard(cards = state.cards) {
   fill('list-later', 'count-later', open.later, draggable, 'Nothing further out');
   fill('list-done', null, [...lanes.done, ...lanes.archive].sort(byDoneAt), build, 'Nothing finished yet');
   $('count-done').textContent = String(lanes.done.length + lanes.archive.length);
+  if (state.page === 'calendar') window.ticketCalendar.render();
 }
 
 function renderNotices(notices = state.notices) {
@@ -434,8 +457,10 @@ function renderCourses() {
   const courses = [...new Set([...state.courses, ...state.cards.map(({ course }) => course), ...state.notices.map(({ course }) => course)].filter(Boolean))].sort();
   const filterRemoved = Boolean(state.course && !courses.includes(state.course));
   if (filterRemoved) state.course = '';
-  $('course-filter').replaceChildren(new Option('All courses', ''), ...courses.map((course) => new Option(course, course)));
-  $('course-filter').value = state.course;
+  for (const select of [$('course-filter'), $('cal-course')]) {
+    select.replaceChildren(new Option('All courses', ''), ...courses.map((course) => new Option(course, course)));
+    select.value = state.course;
+  }
   $('ticket-courses').replaceChildren(...courses.map((course) => new Option(course, course)));
   return filterRemoved;
 }
@@ -452,8 +477,8 @@ function setDone(show) {
 function focusCard(id) {
   showPage('board', { animate: false });
   setDone(['done', 'archive'].includes(state.cards.find((card) => card.id === id)?.lane));
-  if (state.course) { state.course = ''; $('course-filter').value = ''; renderBoard(); renderNotices(); }
-  const node = document.querySelector(`[data-card-id="${CSS.escape(String(id))}"]`);
+  if (state.course) { state.course = ''; renderCourses(); renderBoard(); renderNotices(); }
+  const node = document.querySelector(`[data-view="board"] [data-card-id="${CSS.escape(String(id))}"]`);
   if (!node) return;
   node.scrollIntoView({ block: 'center' });
   node.classList.add('flash');
@@ -488,12 +513,17 @@ function bind() {
   window.addEventListener('load', () => $('app-main').scrollTo({ top: 0 }), { once: true });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
   $('notices-clear').addEventListener('click', clearNotices);
-  $('course-filter').addEventListener('change', () => {
-    state.course = $('course-filter').value;
-    renderBoard();
-    renderNotices();
-    if (!initialPending) animateBoardEntry();
-  });
+  const filters = [$('course-filter'), $('cal-course')];
+  for (const filter of filters) {
+    filter.addEventListener('change', () => {
+      state.course = filter.value;
+      for (const other of filters) other.value = state.course;
+      renderBoard();
+      renderNotices();
+      if (state.page === 'board' && !initialPending) animateBoardEntry();
+    });
+  }
+  window.ticketCalendar.bind();
   bindSettings();
   $('setup-dialog').addEventListener('close', () => {
     if (!$('setup-dialog').open) loading.cancel($('setup-content'));
@@ -528,7 +558,7 @@ function bind() {
   setInterval(() => {
     renderLastSync();
     renderConnectors();
-    if (!document.activeElement?.closest('#board, #done-view')) renderBoard();
+    if (!document.activeElement?.closest('#board, #done-view, #cal-body, #cal-dialog, #ticket-dialog')) renderBoard();
   }, SYNC_TICK_MS);
 }
 

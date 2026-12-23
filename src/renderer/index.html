@@ -9,6 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>OnTheSamePage</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="calendar.css">
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="motion.css">
   <link rel="stylesheet" href="signin-panel.css">
@@ -24,6 +25,8 @@
   <script src="add-menu.js" defer></script>
   <script src="board-layout.js" defer></script>
   <script src="board-drag.js" defer></script>
+  <script src="calendar-dates.js" defer></script>
+  <script src="calendar.js" defer></script>
   <script src="renderer.js" defer></script>
   <script src="ticket-editor.js" defer></script>
   <script src="import.js" defer></script>
@@ -33,6 +36,9 @@
   <svg class="svg-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" class="logo-tile"/><rect x="20" y="24" width="13" height="48" rx="4" class="logo-mark"/><rect x="41" y="24" width="13" height="30" rx="4" class="logo-mark"/><polyline points="61,46 68,55 79,27" class="logo-tick"/></symbol>
     <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10.5" y="4" width="5" height="10" rx="1.5"/><path d="m17 9 1.6 1.8L21.5 6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h2m4 0h2"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
@@ -52,18 +58,19 @@
       <a href="#board" class="rail-logo" aria-label="OnTheSamePage board"><svg><use href="#i-logo"/></svg></a>
       <div class="rail-nav">
         <button type="button" data-page="board" aria-current="page" aria-label="Board"><svg><use href="#i-board"/></svg><span>Board</span></button>
+        <button type="button" data-page="calendar" aria-label="Calendar"><svg><use href="#i-calendar"/></svg><span>Calendar</span></button>
         <button type="button" data-page="activity" aria-label="Activity" hidden><svg><use href="#i-activity"/></svg><span>Activity</span></button>
         <button type="button" data-page="settings" aria-label="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
       </div>
     </nav>
     <main id="app-main" class="main" tabindex="-1">
+      <p id="board-announce" class="visually-hidden" aria-live="polite"></p>
       <section id="signin-banner" class="banner global-banner" aria-labelledby="signin-heading" hidden>
         <h2 id="signin-heading" class="visually-hidden">Sign-in required</h2>
         <div id="signin-rows" aria-live="polite"></div>
       </section>
       <section class="page board-page" data-view="board" aria-labelledby="board-title">
         <span id="drag-hint" class="visually-hidden">Drag to reorder or move to the other lane. Option (Alt) with the arrow keys does the same.</span>
-        <p id="board-announce" class="visually-hidden" aria-live="polite"></p>
         <header class="page-head">
           <h1 id="board-title">Board</h1>
           <div class="head-tools">
@@ -99,6 +106,42 @@
         <div id="done-view" class="done-view" hidden>
           <section class="column wide" aria-labelledby="col-done"><h2 id="col-done">Done</h2><div id="list-done" class="stack grid"></div></section>
         </div>
+      </section>
+      <section class="page calendar-page" data-view="calendar" aria-labelledby="calendar-title" hidden>
+        <header class="page-head">
+          <h1 id="calendar-title">Calendar</h1>
+          <div class="head-tools">
+            <select id="cal-course" class="quiet-select" aria-label="Course"></select>
+            <button type="button" id="cal-done" class="chip-button" aria-pressed="true">Show done</button>
+            <button type="button" id="cal-undated" class="chip-button" aria-haspopup="dialog">No date <span id="cal-undated-count" class="count"></span></button>
+            <button type="button" id="cal-add" class="ink-button spring" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+          </div>
+        </header>
+        <div class="cal-toolbar">
+          <button type="button" id="cal-today" class="chip-button">Today</button>
+          <button type="button" id="cal-prev" class="icon-button" aria-label="Previous week"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+          <button type="button" id="cal-next" class="icon-button" aria-label="Next week"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          <h2 id="cal-range" aria-live="polite" aria-atomic="true"></h2>
+          <div class="cal-periods" role="group" aria-label="Calendar view">
+            <button type="button" data-period="week" aria-pressed="true">Week</button>
+            <button type="button" data-period="month" aria-pressed="false">Month</button>
+            <button type="button" data-period="year" aria-pressed="false">Year</button>
+          </div>
+        </div>
+        <div id="cal-body" role="region" aria-labelledby="cal-range"></div>
+        <div id="cal-empty" hidden>
+          <p>Nothing due this week</p>
+          <button type="button" id="cal-jump" class="chip-button small"></button>
+        </div>
+        <dialog id="cal-dialog" class="setup-dialog" aria-labelledby="cal-day-title">
+          <header>
+            <h2 id="cal-day-title"></h2>
+            <button type="button" id="cal-add-day" class="ink-button small" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+            <button type="button" id="cal-close" class="icon-button" aria-label="Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div id="cal-list" class="stack"></div>
+          <p id="cal-announce" class="visually-hidden" aria-live="polite"></p>
+        </dialog>
       </section>
       <section class="page" data-view="activity" aria-labelledby="activity-title" hidden>
         <header class="page-head">

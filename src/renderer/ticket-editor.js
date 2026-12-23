@@ -10,6 +10,7 @@
   const due = $('add-due');
   let original;
   let savePreview;
+  let originDay;
 
   function localTime(iso) {
     if (!iso) return '';
@@ -55,15 +56,16 @@
     return title;
   }
 
-  function open(ticket = null, onPreview = null) {
+  function open(ticket = null, onPreview = null, day = '') {
     original = ticket;
     savePreview = onPreview;
+    originDay = document.activeElement.matches('.cal-add') ? day : '';
     $('ticket-heading').textContent = ticket ? 'Edit ticket' : 'Add ticket';
     submit.textContent = ticket ? 'Save changes' : 'Add ticket';
     $('add-title').value = ticket?.title || '';
     $('add-course').value = ticket?.course ?? state.course;
     $('add-kind').value = ticket?.kind || 'assignment';
-    due.value = localTime(ticket?.dueAt);
+    due.value = day ? `${day}T23:59` : localTime(ticket?.dueAt);
     list.replaceChildren();
     ticket?.subtasks?.forEach(appendRow);
     numberRows();
@@ -76,6 +78,10 @@
   function close() {
     dialog.close();
     form.hidden = true;
+    if (originDay && state.page === 'calendar') {
+      const plus = $('cal-body').querySelector(`[data-date="${originDay}"] .cal-add`);
+      (plus || $('cal-add')).focus();
+    }
     original = savePreview = null;
   }
 
@@ -119,7 +125,7 @@
         renderBoard(await loading.during(submit, () => api.addCard(fields), { label: 'Adding ticket' }));
       }
       close();
-      if (id) (document.querySelector(`[data-card-id="${CSS.escape(id)}"] .edit-ticket`) || $('course-filter')).focus();
+      if (id) focusTicketControl(id, '.edit-ticket', 0, { preventScroll: false });
     } catch (error) {
       $('ticket-error').textContent = error.message;
       window.addMenu.shake(form);
@@ -140,5 +146,5 @@
     event.preventDefault();
     if (!submit.disabled) close();
   });
-  window.ticketEditor = { open };
+  window.ticketEditor = { open, addOn: (day) => open(null, null, day) };
 })();

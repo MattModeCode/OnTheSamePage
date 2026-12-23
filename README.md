@@ -18,6 +18,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | Feature | Details |
 |---|---|
 | **Board and colours** | Overdue and undated cards stay in **Next 7 days**, and due pills shift from grey (over 7 days) to yellow (3–7), orange (1–3) and red (under 24 hours) while overdue cards turn red. |
+| **Calendar** | Scroll each day’s tickets in **Week**, open a day in **Month**, or select a month in **Year**. **No date** lists unscheduled tickets. Edits and check-offs update the board too. |
 | **The Add menu** | Add tickets and subtasks with **Fill it in** or **Describe it**. Use the pencil to edit a ticket. |
 | **Saved site logins** | Sign in inside the app (one Microsoft sign-in covers Avenue, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
