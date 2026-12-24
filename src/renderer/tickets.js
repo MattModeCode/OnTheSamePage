@@ -6,7 +6,7 @@
   const HOUR_MS = 60 * 60 * 1000;
   const DAY_MS = 24 * HOUR_MS;
   const SOURCES = Object.freeze({
-    avenue: 'Avenue', childsmath: "Child's Math", loncapa: 'LON-CAPA', ai: 'Imported', manual: 'Manual', echo: 'Echo360',
+    avenue: 'Brightspace', childsmath: "Child's Math", loncapa: 'LON-CAPA', ai: 'Imported', manual: 'Manual', echo: 'Echo360',
   });
   const TIME = { hour: 'numeric', minute: '2-digit' };
   const DAY = { month: 'short', day: 'numeric' };
@@ -108,7 +108,7 @@
       pills.append(due);
     } else if (open) pills.append(pill('due none', 'No date', 'urgency'));
     pills.append(pill('source', SOURCES[item.source] || 'Manual', `source-${SOURCES[item.source] && item.source !== 'ai' ? item.source : 'manual'}`));
-    if (item.source === 'avenue' && item.submittedAt) pills.append(pill('progress', 'Submitted on Avenue'));
+    if (item.source === 'avenue' && item.submittedAt) pills.append(pill('progress', 'Submitted on Brightspace'));
     if (item.progressTotal > 0 && item.progressDone != null) {
       const source = item.source === 'childsmath' ? 'Child’s Math' : 'LON-CAPA';
       pills.append(pill('progress', item.progressDone >= item.progressTotal
@@ -147,9 +147,9 @@
   function notice(item, handlers) {
     const node = el('article', `ticket notice${item.status === 'unread' ? ' unread' : ''}${item.priority === 'low' ? ' low-priority' : ''}`);
     const body = el('div', 'ticket-body');
-    const provider = item.provider || 'Avenue';
+    const provider = item.provider || 'Brightspace';
     body.append(el('span', 'ticket-course', item.course || provider));
-    // Every notice with a link opens its whole announcement on Avenue, however long it is.
+    // Every notice with a link opens its whole announcement on Brightspace, however long it is.
     if (item.url) {
       const title = textButton(item.title, 'ticket-title title-link', (event) => handlers.open(item.id, event.currentTarget));
       title.setAttribute('aria-label', `Open ${item.title} on ${provider}`);

@@ -1,7 +1,7 @@
 /**
  * The only thing in the codebase that performs a D2L request.
  *
- * It rides the browser's existing Avenue session: recon confirmed the session
+ * It rides the browser's existing Brightspace session: recon confirmed the session
  * cookie alone authenticates `/d2l/api/` routes, with no bearer token and no
  * XSRF header on GETs. Nothing here handles credentials, and nothing here
  * should ever start a login flow.
@@ -64,7 +64,7 @@ export class D2LClient {
       parsed = JSON.parse(response.body);
     } catch {
       // An HTML body here means the session lapsed and D2L served the login page.
-      throw new Error(`GET ${url} returned a non-JSON body; the Avenue session may have expired`);
+      throw new Error(`GET ${url} returned a non-JSON body; the Brightspace session may have expired`);
     }
     // A 200 can still carry the "tool switched off" payload.
     return isNotAuthorized(parsed) ? UNAVAILABLE : parsed;

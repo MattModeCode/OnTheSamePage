@@ -115,7 +115,7 @@ test('LON-CAPA uses a known physics enrolment or displays Physics', (t) => {
   assert.equal(change.card.course, 'PHYS 1D03');
 });
 
-test('Avenue assignments, quizzes, calendar events and notice deadlines get subjects', (t) => {
+test('Brightspace assignments, quizzes, calendar events and notice deadlines get subjects', (t) => {
   const board = openBoard(':memory:', { getCourseConfig: () => ({ knownCourses: [{ orgUnitId: '74', code: 'MATH 1ZA3' }] }) });
   const notices = openNotices(':memory:');
   t.after(() => { board.close(); notices.close(); });

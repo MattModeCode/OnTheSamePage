@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   disconnect: (site) => invoke('connector:disconnect', site),
   courseAppChoices: (id) => invoke('connector:scopes', id),
   courseAppFollow: (id, selected) => invoke('connector:follow', { id, selected }),
+  brightspaceSchool: (address) => invoke('connector:school', address),
   avenueCourses: () => invoke('connector:courses'),
   cloudConnect: (id, credentials) => invoke('cloud:connect', { id, credentials }),
   cloudConnectCalendar: (id) => invoke('cloud:connect-calendar', id),

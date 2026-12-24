@@ -151,7 +151,7 @@ test('a calendar failure stops the pass with one message and keeps the cards', a
   assert.equal(b.list().length, 2);
 });
 
-test('Avenue deadlines become cards and old history is left out', () => {
+test('Brightspace deadlines become cards and old history is left out', () => {
   const b = board();
   const deadlines = [
     { orgUnitId: '1', id: 'dropbox-9', title: 'Graphics Lab 2', dueAt: at(2), course: 'ENGINEER 1P13' },

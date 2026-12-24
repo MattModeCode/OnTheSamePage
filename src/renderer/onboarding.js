@@ -3,7 +3,7 @@
 // Onboarding: welcome, connect, preferences, then the app window on the
 // right grows to fill the screen and becomes the board. Contract: docs/revamp-contracts.md.
 // Relies on renderer.js globals (state, api, applySettings, connectConnector, availableCloud, cloudConnected,
-// hasMacCalendar, showCourses, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
+// hasMacCalendar, usesMcMasterSignIn, showCourses, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
 (() => {
   const STEP_ORDER = ['welcome', 'connect', 'prefs'];
   const DONE = 6;
@@ -46,9 +46,9 @@
   // ---- the application window on the right: a mock of the real board, tilted, never the user's data ----
   const NAV = [['board', 'Board'], ['activity', 'Activity'], ['settings', 'Settings']];
   const SAMPLE = [
-    ['Next 7 days', [['PHYSICS 1D03', 'Homework set 6', 'Tomorrow 9:00 AM', 'red', 'LON-CAPA', 'loncapa'], ['MATH 1ZC3', 'Quiz 4', 'Friday 11:59 PM', 'yellow', 'Avenue', 'avenue']]],
-    ['Later', [['ENG 1P13', 'Computing assignment 3', 'In 12 days', 'grey', 'Avenue', 'avenue'], ['CHEM 1E03', 'Lab report 2', 'Dec 21', 'grey', 'Avenue', 'avenue']]],
-    ['Notices', [['MATH 1ZC3', 'Midterm room has changed', 'Today', 'grey', 'Avenue', 'avenue']]],
+    ['Next 7 days', [['PHYSICS 1D03', 'Homework set 6', 'Tomorrow 9:00 AM', 'red', 'LON-CAPA', 'loncapa'], ['MATH 1ZC3', 'Quiz 4', 'Friday 11:59 PM', 'yellow', 'Brightspace', 'avenue']]],
+    ['Later', [['ENG 1P13', 'Computing assignment 3', 'In 12 days', 'grey', 'Brightspace', 'avenue'], ['CHEM 1E03', 'Lab report 2', 'Dec 21', 'grey', 'Brightspace', 'avenue']]],
+    ['Notices', [['MATH 1ZC3', 'Midterm room has changed', 'Today', 'grey', 'Brightspace', 'avenue']]],
   ];
 
   function sampleTicket([course, title, due, tone, source, site]) {
@@ -159,7 +159,7 @@
     const col = column();
     const actions = el('div', 'onb-actions');
     actions.append(inkButton('Get started', () => go('connect')), quietButton('Skip setup', (event) => finish(event.currentTarget)));
-    const items = [mark(44), heading('One board for every deadline.', true), para('Avenue, Child’s Math and LON-CAPA land on one wall, coloured only by how soon they are due.', 'onb-lead'), actions];
+    const items = [mark(44), heading('One board for every deadline.', true), para('Brightspace, Child’s Math and LON-CAPA land on one wall, coloured only by how soon they are due.', 'onb-lead'), actions];
     stagger(items);
     col.append(...items);
     return col;
@@ -220,7 +220,7 @@
       }
       return section;
     }).filter(Boolean);
-    const note = connectedSchool('avenue') ? [para('One McMaster sign-in covers Avenue and any other site that uses it.', 'onb-note')] : [];
+    const note = connectedSchool('avenue') && usesMcMasterSignIn('avenue') ? [para('One McMaster sign-in covers Brightspace and any other site that uses it.', 'onb-note')] : [];
     connectList.replaceChildren(...sections, ...note);
   }
 
@@ -248,6 +248,7 @@
     queueMicrotask(() => {
       handle = window.signinPanel.mount(box, {
         site: id,
+        school: id === 'avenue' ? state.settings.brightspaceHost : undefined,
         onDone: async () => {
           try {
             await loading.during(box, () => connectConnector(id, { reconnect: true }), {

@@ -7,7 +7,8 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { validateSettings, expandHome } = require('./config.cjs');
 const { SettingsStore, ACCOUNTS } = require('./storage.cjs');
-const { SITES } = require('./sites.cjs');
+const { SITES, setBrightspaceHost, usesOwnPages, accountFor } = require('./sites.cjs');
+const { findBrightspaceHost } = require('./brightspace.cjs');
 const { createNetFetch } = require('./net-fetch.cjs');
 const { createSessionManager, retryOnExpiry, signInProblem } = require('./session/session-manager.cjs');
 const { attachInteractive, signInDriver } = require('./auth/signin.cjs');
@@ -87,6 +88,7 @@ let settingsWrites = Promise.resolve();
 function saveSettings(patch) {
   const write = settingsWrites.then(async () => {
     settings = await store.save({ ...settings, ...patch(settings) });
+    setBrightspaceHost(settings.brightspaceHost);
     return settings;
   });
   settingsWrites = write.catch(() => {});
@@ -95,7 +97,7 @@ function saveSettings(patch) {
 let board;
 let boardApi;
 let notices;
-// The full Avenue crawl and the light deadlines pass take turns; neither crawls or signs in beside the other.
+// The full Brightspace crawl and the light deadlines pass take turns; neither crawls or signs in beside the other.
 const avenueLock = createLock();
 const deadlineNotes = createSkipNotes((message) => log(message));
 let replicator = null;
@@ -400,7 +402,7 @@ function ticketsAdded(ids) {
 }
 
 const visibleNotices = () => notices.list().filter((notice) => notice.status !== 'dismissed').map(({ stamps, sourceKey, ...notice }) => ({
-  ...notice, provider: sourceKey.startsWith('teams:') || isTeamsUrl(notice.url) ? 'Teams' : 'Avenue',
+  ...notice, provider: sourceKey.startsWith('teams:') || isTeamsUrl(notice.url) ? 'Teams' : 'Brightspace',
 }));
 const publishNotices = () => send('app:notices', visibleNotices());
 
@@ -469,12 +471,12 @@ async function syncAvenue() {
   send('app:sync', { id: 'avenue', phase: 'idle', done: 0, total: 0 });
   log(summarizeAvenue(result), result.failed ? 'error' : 'success');
   avenueEnrolments = result.enrolled;
-  await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Avenue');
+  await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Brightspace');
   const imported = importAvenueNotices({ sources: result.texts, notices, board });
   const noticeEvent = activityEvents.noticesEvent(imported.added);
   if (noticeEvent) log(noticeEvent.message, noticeEvent.kind, noticeEvent);
   if (imported.changed) { publishNotices(); replicator?.notifyChange(); }
-  if (imported.cards.length) await takeSourceChanges(imported.cards, 'Avenue notices');
+  if (imported.cards.length) await takeSourceChanges(imported.cards, 'Brightspace notices');
 }
 
 // The light pass: due dates and submissions only, so cards finish soon after a hand-in. It waits for a full crawl in progress.
@@ -490,7 +492,7 @@ async function syncAvenueDeadlines() {
   deadlineNotes.resume();
   const result = await runAvenueDeadlines({ config: loadConfig(), fetchFn: (url) => sessions.fetch('avenue', url), log: () => {} });
   avenueEnrolments = result.enrolled;
-  await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Avenue');
+  await takeSourceChanges(ingestAvenue(board, result.deadlines), 'Brightspace');
 }
 
 async function syncChildsMath() {
@@ -526,7 +528,7 @@ async function syncLoncapa() {
 // Records each attempt's outcome. A session that ends part-way gets one sign-in and one rerun;
 // a second failure is reported like any other.
 async function tracked(id, run) {
-  // Avenue's full crawl waits for a deadlines pass in progress, sign-in retry included.
+  // Brightspace's full crawl waits for a deadlines pass in progress, sign-in retry included.
   const exclusive = id === 'avenue' ? (task) => avenueLock.run(task) : (task) => task();
   running = { ...running, [id]: running[id] + 1 };
   setHealth(id, { lastAttemptAt: Date.now(), standby: false });
@@ -545,21 +547,21 @@ async function tracked(id, run) {
   }
 }
 
-// The light pass shares Avenue's session but keeps out of its health, which belongs to the full sync.
+// The light pass shares Brightspace's session but keeps out of its health, which belongs to the full sync.
 function trackedDeadlines() {
   // Not queued behind a long crawl: the light pass just skips its turn.
   if (running.avenue > 0) return Promise.resolve();
   return avenueLock.run(() => retryOnExpiry(syncAvenueDeadlines, async () => {
-    log('Avenue: the session ended during the deadline check, so it is signing in again.');
+    log('Brightspace: the session ended during the deadline check, so it is signing in again.');
     await requireSession('avenue');
   }));
 }
 
 const linkIsSettling = () => Boolean(replicator) && !replicator.status().lastPullAt && Date.now() - linkStartedAt < LINK_SETTLE_MS;
 
-// The deadline mode decides a scheduled turn of Child's Math, LON-CAPA and the Avenue deadline pass; an explicit
+// The deadline mode decides a scheduled turn of Child's Math, LON-CAPA and the Brightspace deadline pass; an explicit
 // sync request (Sync now, the API, another computer) skips it. A turn skipped for standby is shown in this
-// computer's own health, which /status turns into the standby state. The light deadline pass does not mark Avenue.
+// computer's own health, which /status turns into the standby state. The light deadline pass does not mark Brightspace.
 function deadlineGate(id) {
   const singleSession = id === 'childsmath' || id === 'loncapa';
   const link = replicator?.status();
@@ -604,7 +606,7 @@ function createScheduling() {
     }, deadlineJob('childsmath', syncChildsMath, 30), deadlineJob('loncapa', syncLoncapa, 30)],
     onError: (id, error) => {
       // Also covers the watchdog giving up, which never reaches tracked()'s own catch.
-      if (!SITES[id]) { log(`Avenue deadline check stopped: ${error.message}`, 'error'); return; }
+      if (!SITES[id]) { log(`Brightspace deadline check stopped: ${error.message}`, 'error'); return; }
       setHealth(id, { lastError: error.message });
       log(`${SITES[id].title} sync stopped: ${error.message}`, 'error', activityEvents.problem(`Couldn’t check ${SITES[id].title}. We’ll try again.`));
       send('app:sync', { id, phase: 'idle', done: 0, total: 0 });
@@ -791,6 +793,16 @@ function registerIPC() {
     await requireSession('avenue');
     return listAvenueCourses((url) => sessions.fetch('avenue', url));
   });
+  // The school comes before the sign-in: its server has to answer as Brightspace, and the rest follows from its host.
+  handle('connector:school', async (address) => {
+    const host = await findBrightspaceHost(address, (url) => fetchWithinTimeout(SITES.avenue.partition, url));
+    if (host === settings.brightspaceHost) return settings;
+    if (siteEnabled('avenue')) throw new Error('Disconnect Brightspace before changing schools.');
+    if (connecting.has('avenue') || running.avenue) throw new Error('Wait for the current check to finish.');
+    avenueEnrolments = [];
+    // The followed courses belong to the last school.
+    return saveSettings(() => ({ brightspaceHost: host, avenueCourses: [] }));
+  });
   handle('connector:connect', async ({ id, credentials, interactive } = {}) => {
     const site = siteId(id);
     if (site === 'echo') throw new Error('This connector is unavailable.');
@@ -798,7 +810,8 @@ function registerIPC() {
     connecting.add(site);
     try {
       if (credentials) {
-        const account = site === 'loncapa' ? 'loncapa' : 'mcmaster';
+        if (usesOwnPages(site)) throw new Error('Sign in on your school’s own page.');
+        const account = accountFor(site);
         const candidate = account === 'loncapa'
           ? { loncapaUser: credentials.username, loncapaDomain: credentials.domain }
           : { macId: credentials.username };
@@ -813,6 +826,7 @@ function registerIPC() {
         });
       } else if (!await sessions.connect(site, { showWindow: interactive !== true })) {
         if (interactive === true) throw new Error('Could not confirm the connection. Try again.');
+        if (usesOwnPages(site)) throw new Error('The sign-in window closed before Brightspace let you in. Try again.');
         throw new Error('Sign-in did not finish. Check your details or open the provider’s sign-in window.');
       }
       await saveSettings((current) => ({ enabled: { ...current.enabled, [site]: true } }));
@@ -858,6 +872,8 @@ function registerIPC() {
   });
   handle('app:signin-open', ({ site: id } = {}) => {
     const site = siteId(id);
+    // Another school's sign-in cannot be drawn in the panel, so the panel opens the school's own window instead.
+    if (usesOwnPages(site)) return { ownPages: true };
     return interactiveSignIn.runner().open(site, {
       readIdentity: readSignInIdentity,
       // Not awaited: unblock's sign-in checks wait on this very run, which is waiting on the save.
@@ -887,6 +903,7 @@ function registerIPC() {
   handle('app:signin-answer', ({ site, attempt, stepId, ...answer } = {}) =>
     interactiveSignIn.runner().answer(siteId(site), attempt, stepId, answer));
   handle('app:signin-cancel', ({ site, attempt } = {}) => {
+    if (attempt === undefined) { sessions.closeSignInWindow(siteId(site)); return; }
     interactiveSignIn.runner().cancel(siteId(site), attempt);
   });
   // The token is write-only from the window: it learns hasToken and nothing more.
@@ -949,7 +966,7 @@ function registerIPC() {
     if (notices.dismissAll()) replicator?.notifyChange();
     return visibleNotices();
   });
-  // The window cannot navigate on its own, so the link opens in the default browser, for Avenue addresses only.
+  // The window cannot navigate on its own, so the link opens in the default browser, for Brightspace addresses only.
   handle('notices:open', async (id) => {
     const url = notices.get(String(id))?.url;
     if (!isTeamsUrl(url) && !isAvenueUrl(url, SITES.avenue.hosts)) throw new Error('That link cannot be opened.');
@@ -1057,6 +1074,7 @@ async function createWindow() {
   events = activityLog.readVisible();
   let settingsError = '';
   try { settings = await store.load(); } catch (error) { settingsError = error.message; settings = validateSettings({}); }
+  setBrightspaceHost(settings.brightspaceHost);
   if (store.writeBackError) log(`Settings: the upgraded settings could not be saved (${store.writeBackError}).`, 'error');
   nativeTheme.themeSource = settings.theme;
   const startedHidden = wasStartedHidden();

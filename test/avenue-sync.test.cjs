@@ -12,7 +12,7 @@ const fixture = async (name) => fs.readFile(path.join(FIXTURES, name), 'utf8');
 const json = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'application/json' } });
 const notFound = () => new Response('', { status: 404 });
 
-// Replays the recorded Avenue responses; any other URL is treated as a file download.
+// Replays the recorded Brightspace responses; any other URL is treated as a file download.
 function fakeAvenue({ downloads }) {
   return async (url) => {
     const { pathname } = new URL(url);
@@ -114,7 +114,7 @@ test('a session that ends mid-download stops the run, keeps what was saved, and 
   const fetchFn = async (url) => {
     const { pathname } = new URL(url);
     const isFile = !pathname.includes('/api/') || pathname.includes('/attachments/');
-    if (isFile && served++ >= 1) throw new SessionExpired('Avenue');
+    if (isFile && served++ >= 1) throw new SessionExpired('Brightspace');
     return healthy(url);
   };
   await assert.rejects(runAvenueSync({ ...paths, config, fetchFn, sleep: async () => {} }), (error) => error.expired === true);

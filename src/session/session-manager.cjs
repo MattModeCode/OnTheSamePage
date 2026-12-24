@@ -19,7 +19,7 @@
 
 const { SignIn, TIMEOUT_MS: SIGN_IN_TIMEOUT_MS } = require('../auth/signin.cjs');
 const { ENTRY } = require('../auth/flows.cjs');
-const { SITES, onSite } = require('../sites.cjs');
+const { SITES, onSite, usesOwnPages, accountFor } = require('../sites.cjs');
 const { classify, probeUrl, isLoginUrl, looksLikeSignInContent, isHtml } = require('./probe.cjs');
 const { SessionExpired } = require('./expired.cjs');
 
@@ -38,14 +38,15 @@ const CALL_TIMEOUT_MS = 20 * 1000;
 const RUN_MARGIN_MS = 30 * 1000;
 // SignIn decides "done" from the URL; the session cookie can land a moment later, so the server is asked twice.
 const SETTLE_MS = 3000;
+// How long a hidden window waits for another school's single sign-on to finish by itself.
+const OWN_PAGES_LIMIT_MS = 30 * 1000;
 const BODY_LIMIT = 256 * 1024;
 // A saved back-off further ahead than this is a broken file, not a wait.
 const MAX_SAVED_WAIT_MS = 24 * 60 * MINUTE_MS;
 const MAX_SAVED_FAILURES = 100;
 const ACCOUNTS = Object.freeze(['mcmaster', 'loncapa']);
 
-const accountFor = (site) => (site === 'loncapa' ? 'loncapa' : 'mcmaster');
-const entryFor = (site) => ENTRY[site] || SITES[site].home;
+const entryFor = (site) => (usesOwnPages(site) ? SITES[site].home : ENTRY[site] || SITES[site].home);
 const titleOf = (site) => SITES[site]?.title || site;
 const EMPTY_STATUS = Object.freeze({ state: 'unknown', detail: '', mfaNumber: '', checkedAt: null });
 
@@ -115,7 +116,7 @@ function createSessionManager(deps) {
   const runs = new Map(); // site -> { promise, manual }: the ensure() everyone shares
   const active = new Map(); // site -> { sawMfa } while SignIn drives it
   const windows = new Map(); // site -> { handle, ready, shown }
-  const locks = { mcmaster: Promise.resolve(), loncapa: Promise.resolve() };
+  const locks = { mcmaster: Promise.resolve(), brightspace: Promise.resolve(), loncapa: Promise.resolve() };
   let statuses = {};
   let retries = cleanBackoff(backoff, now()); // account -> { failures, at, timer }
   let backoffWrites = Promise.resolve();
@@ -123,9 +124,9 @@ function createSessionManager(deps) {
   let pendingWrites = Promise.resolve();
   let stuck = {}; // site -> why automatic sign-in stopped: SignIn finished but the server still said signed out
   // account -> the last sign-in run that finished. Waiters compare seq to learn whether one ran while they waited.
-  let lastRun = { mcmaster: { seq: 0, ok: false, detail: '' }, loncapa: { seq: 0, ok: false, detail: '' } };
+  let lastRun = { mcmaster: { seq: 0, ok: false, detail: '' }, brightspace: { seq: 0, ok: false, detail: '' }, loncapa: { seq: 0, ok: false, detail: '' } };
   // The seq of the latest full (not follow-on) run that signed in, per account.
-  let lastFullOk = { mcmaster: 0, loncapa: 0 };
+  let lastFullOk = { mcmaster: 0, brightspace: 0, loncapa: 0 };
   let keepAliveTimer = null;
   let keepAliveRun = null;
   let started = false;
@@ -370,6 +371,36 @@ function createSessionManager(deps) {
     }
   }
 
+  // Another school's pages: nothing is typed. A single sign-on that is still alive finishes by itself.
+  async function driveOwnPages(site) {
+    active.set(site, { sawMfa: false });
+    setStatus(site, { state: 'signing-in', detail: 'Signing in', mfaNumber: '' });
+    try {
+      openWindow(site);
+      let state = 'signed-out';
+      for (let waited = 0; waited < OWN_PAGES_LIMIT_MS && state !== 'signed-in' && !stopped; waited += SETTLE_MS) {
+        await pause(SETTLE_MS);
+        state = await probe(site);
+      }
+      return state;
+    } finally {
+      active.delete(site);
+      closeWindow(site);
+    }
+  }
+
+  // One quiet try, then it waits for the person: loading the page again and again could keep asking their phone.
+  async function attemptOwnPages(site) {
+    const state = await driveOwnPages(site);
+    record(site, state);
+    if (state === 'signed-in') { log(`${titleOf(site)}: signed in.`, 'success'); return true; }
+    if (state === 'unknown' || stopped) return false;
+    stuck = { ...stuck, [site]: 'Your school asks you to sign in again.' };
+    markBlocked(site);
+    log(`${titleOf(site)}: ${stuck[site]}`, 'error', { audience: 'user', category: 'needs-you', message: `${titleOf(site)} needs you: ${stuck[site]}` });
+    return false;
+  }
+
   // The run handed over the password and ended neither signed in nor at MFA: the password may have been
   // refused in words SignIn does not know, so it is never sent again without the person.
   function unfinishedSubmission(site, run) {
@@ -402,6 +433,7 @@ function createSessionManager(deps) {
   async function attemptSignIn(site, options) {
     const account = accountFor(site);
     stuck = without(stuck, site);
+    if (usesOwnPages(site)) return attemptOwnPages(site);
     const run = await drive(site, options);
     // The server has the last word; SignIn's "done" only means the URL looked right.
     // Probes made during the run left the status alone, so the result is recorded now.
@@ -473,7 +505,7 @@ function createSessionManager(deps) {
       // says nothing about the Microsoft session.
       const followOn = lastFullOk[account] > seen;
       if (last.seq !== seen && !followOn) return answerFromRun(site, last);
-      // A sibling's run signed in to Microsoft, but each site still finishes its own hop (Avenue's D2L needs its
+      // A sibling's run signed in to Microsoft, but each site still finishes its own hop (Brightspace's D2L needs its
       // own SAML answer). With Microsoft already signed in, this run normally needs no password or approval.
       if (followOn && (await probe(site)) === 'signed-in') return true;
       if (refuses(site, automatic())) return false;
@@ -557,6 +589,12 @@ function createSessionManager(deps) {
     entry.handle.show();
   }
 
+  // Closing the window ends the connect() that is waiting on it.
+  function closeSignInWindow(site) {
+    const entry = windows.get(site);
+    if (entry && !entry.handle.isDestroyed()) entry.handle.destroy();
+  }
+
   function connectWithCredentials(site, credentials, saveVerified) {
     requireEnabled(site);
     const account = accountFor(site);
@@ -592,17 +630,24 @@ function createSessionManager(deps) {
     windows.set(site, { ...entry, shown: true, connecting: true });
     return new Promise((resolve) => {
       let verifying = false;
+      // A page that loads during a check is checked afterwards: it may be the one that finished the sign-in.
+      let again = false;
       const verify = async (closing = false) => {
-        if (verifying && !closing) return;
+        if (verifying && !closing) { again = true; return; }
         verifying = true;
+        again = false;
         try {
           if ((await refreshAccount(site)) === 'signed-in') {
+            again = false;
             resolve(true);
             entry.handle.destroy();
           } else if (closing) resolve(false);
         } catch {
           if (closing) resolve(false);
-        } finally { verifying = false; }
+        } finally {
+          verifying = false;
+          if (again) void verify();
+        }
       };
       entry.handle.onClosed(() => { void verify(true); });
       entry.handle.onLoaded?.((url) => { if (onSite(SITES[site], url)) void verify(); });
@@ -663,6 +708,7 @@ function createSessionManager(deps) {
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     fetch: fetchThrough,
     showSignInWindow,
+    closeSignInWindow,
     connect,
     connectWithCredentials,
     signInNow,

@@ -1,15 +1,21 @@
 'use strict';
 
 // The McMaster sites share one session, so one Microsoft sign-in (and one MFA
-// approval) covers Avenue, Echo360 and Child's Math. LON-CAPA has its own login.
+// approval) covers Brightspace, Echo360 and Child's Math. LON-CAPA has its own login.
 const PARTITION = 'persist:mcmaster';
 const LONCAPA_HOST = 'loncapa.physics.mcmaster.ca';
+// McMaster's Brightspace, Avenue to Learn. The site's id stays 'avenue' because saved boards and settings use it.
+const AVENUE_HOST = 'avenue.cllmcmaster.ca';
+
+// The school's Brightspace, from settings. Until one is chosen it is McMaster's.
+let brightspaceHost = AVENUE_HOST;
+function setBrightspaceHost(host) { brightspaceHost = host || AVENUE_HOST; }
 
 const SITES = Object.freeze({
   avenue: Object.freeze({
-    id: 'avenue', title: 'Avenue', partition: PARTITION,
-    home: 'https://avenue.cllmcmaster.ca/d2l/home',
-    hosts: ['avenue.cllmcmaster.ca', 'avenue.mcmaster.ca'],
+    id: 'avenue', title: 'Brightspace', partition: PARTITION,
+    get home() { return `https://${brightspaceHost}/d2l/home`; },
+    get hosts() { return brightspaceHost === AVENUE_HOST ? [AVENUE_HOST, 'avenue.mcmaster.ca'] : [brightspaceHost]; },
   }),
   echo: Object.freeze({
     id: 'echo', title: 'Echo360', partition: PARTITION,
@@ -28,6 +34,13 @@ const SITES = Object.freeze({
   }),
 });
 
+// McMaster's Microsoft sign-in is scripted. Every other school has its own (Okta, Shibboleth, Duo, Google,
+// Brightspace's own form), so there the person signs in on the school's pages and no password passes through the app.
+const usesOwnPages = (site) => site === 'avenue' && brightspaceHost !== AVENUE_HOST;
+
+// Which sign-in a site belongs to: LON-CAPA's own, another school's Brightspace, or McMaster's Microsoft account.
+const accountFor = (site) => (site === 'loncapa' ? 'loncapa' : usesOwnPages(site) ? 'brightspace' : 'mcmaster');
+
 // True when the URL is on the site itself rather than a sign-in hop.
 function onSite(site, url) {
   try {
@@ -41,4 +54,4 @@ function navigationAllowed(url) {
   try { return new URL(url).protocol === 'https:'; } catch { return false; }
 }
 
-module.exports = { PARTITION, LONCAPA_HOST, SITES, onSite, navigationAllowed };
+module.exports = { PARTITION, LONCAPA_HOST, AVENUE_HOST, SITES, setBrightspaceHost, usesOwnPages, accountFor, onSite, navigationAllowed };

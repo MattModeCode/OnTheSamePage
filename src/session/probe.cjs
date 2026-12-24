@@ -11,15 +11,14 @@
 
 const { enrollmentsUrl } = require('../sync/echo/core.cjs');
 const { MICROSOFT_HOST } = require('../auth/flows.cjs');
-const { LONCAPA_HOST } = require('../sites.cjs');
+const { LONCAPA_HOST, SITES } = require('../sites.cjs');
 
-const AVENUE_HOST = 'avenue.cllmcmaster.ca';
 const ECHO_ORIGIN = 'https://echo360.ca';
 const CHILDSMATH_HOST = /(^|\.)childsmath\.ca$/;
 
 const PROBE_URLS = Object.freeze({
   // The smallest call that needs a session; the crawler uses the same LP API version.
-  avenue: `https://${AVENUE_HOST}/d2l/api/lp/1.63/users/whoami`,
+  get avenue() { return new URL('/d2l/api/lp/1.63/users/whoami', SITES.avenue.home).href; },
   // The route the Echo360 sync reads first, so a pass here means the sync's first call passes too.
   echo: enrollmentsUrl(ECHO_ORIGIN),
   childsmath: 'https://www.childsmath.ca/childsa/forms/main_intro.php',
@@ -55,7 +54,7 @@ function isLoginUrl(url) {
   const { hostname, pathname, search } = parsed;
   if (hostname === MICROSOFT_HOST || hostname === 'login.echo360.ca') return true;
   if (hostname === 'avenue.mcmaster.ca' && pathname.startsWith('/login')) return true;
-  if (/^avenue\.(cll)?mcmaster\.ca$/.test(hostname) && pathname.startsWith('/d2l/login')) return true;
+  if (SITES.avenue.hosts.includes(hostname) && pathname.startsWith('/d2l/login')) return true;
   if (CHILDSMATH_HOST.test(hostname)) return pathname.endsWith('/main_login.php') || (pathname === '/' && /(^|[?&])disconnect=/.test(search));
   return false;
 }
@@ -86,7 +85,7 @@ const CLASSIFIERS = Object.freeze({
     if (isAuthRefusal(status) || isLoginUrl(url)) return 'signed-out';
     if (isHtml(contentType)) return looksLikeLoginPage('avenue', body) ? 'signed-out' : 'unknown';
     const parsed = parse(url);
-    const onApi = Boolean(parsed) && parsed.hostname === AVENUE_HOST && parsed.pathname.startsWith('/d2l/api/');
+    const onApi = Boolean(parsed) && parsed.hostname === new URL(SITES.avenue.home).hostname && parsed.pathname.startsWith('/d2l/api/');
     if (onApi && is2xx(status) && /"(Identifier|UniqueName)"\s*:/.test(body)) return 'signed-in';
     return 'unknown';
   },

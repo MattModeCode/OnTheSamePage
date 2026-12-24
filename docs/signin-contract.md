@@ -8,9 +8,10 @@ run, its Keychain password, `flows.cjs`'s one-submission-per-attempt rule and `M
 
 | Direction | Channel | Payload |
 |---|---|---|
-| renderer -> main | `app:signin-open` [`signInOpen(site)`] | `{ site }` -> `{ attempt }`. Starts an interactive run in the site's hidden window. One live attempt per site; opening again cancels the old one. |
+| renderer -> main | `app:signin-open` [`signInOpen(site)`] | `{ site }` -> `{ attempt }`. Starts an interactive run in the site's hidden window. One live attempt per site; opening again cancels the old one. For Brightspace at a school other than McMaster it starts nothing and answers `{ ownPages: true }` (see below). |
 | renderer -> main | `app:signin-answer` [`signInAnswer(a)`] | `{ site, attempt, stepId, ...answer }`. An answer for any step but the current `stepId` is ignored. |
-| renderer -> main | `app:signin-cancel` [`signInCancel(site, attempt)`] | Ends the attempt. Emits `cancelled`. |
+| renderer -> main | `app:signin-cancel` [`signInCancel(site, attempt)`] | Ends the attempt. Emits `cancelled`. Without an `attempt`, closes the site's own sign-in window. |
+| renderer -> main | `connector:school` [`brightspaceSchool(address)`] | An address as typed -> the saved settings. Fails if that server is not Brightspace, or if another school is still connected. |
 | main -> renderer | `app:signin-step` [`onSignInStep(cb)`] | `{ site, attempt, stepId, step, ... }` as below. |
 
 ## Steps (main -> renderer)
@@ -34,6 +35,17 @@ step for when the page gave none. All of these are plain strings, capped at 300 
 
 A rejected password ends the attempt with a recoverable `failed` step. A rejected code gets a new step with the error until the attempt reaches the submission limit. The panel shakes the rejected field and keeps the account name available for retry.
 
+## Brightspace at other schools
+
+Only McMaster's Microsoft sign-in is scripted. Every other school has its own (Okta, Shibboleth, Duo, a campus picker), so:
+
+- `src/brightspace.cjs` turns the typed address into a host. The server must answer `/d2l/api/versions/`, after redirects.
+- `src/sites.cjs` holds the chosen host. `usesOwnPages(site)` is true for any host but McMaster's. The site's id stays `avenue`.
+- The panel calls `api.connect`, which shows the school's page in a window that may load any https page. No script runs in it.
+- Only `users/whoami` decides that the person is in. `/d2l/home` answers signed-out visitors too, so its address proves nothing.
+- When the session lapses, one hidden window gives a live single sign-on 30 seconds to renew it. After that the site is
+  `blocked` until the person presses **Sign in**, so a school that sends a phone approval is not asked again and again.
+
 ## Rules that keep the account safe
 
 - One submission per step per attempt. A second answer for a step already answered is dropped.
@@ -45,15 +57,16 @@ A rejected password ends the attempt with a recoverable `failed` step. A rejecte
   existing Keychain path (`app:password`) after the site accepts it, not before.
 - Attempt timeout is `TIMEOUT_MS` (3 minutes). On timeout: `failed`, `recoverable: true`.
 - Typing happens only on the site's own host, using the existing host checks in `fillAndSubmit` and `fillLoncapa`.
-- Echo360, Avenue and Child's Math share one Microsoft session. A finished run for any of them marks the others signed in
+- Echo360, Brightspace and Child's Math share one Microsoft session. A finished run for any of them marks the others signed in
   by the existing session check, not by new code.
 
 ## Renderer API (`window.signinPanel`)
 
-`signinPanel.mount(container, { site, onDone, onCancel })` returns `{ destroy(), cancel() }`. It draws the pages from the
+`signinPanel.mount(container, { site, school, onDone, onCancel })` returns `{ destroy(), cancel() }`. It draws the pages from the
 design (boards O7 to O16): email, password, approve number, other ways, code boxes, stay signed in, LON-CAPA's own login.
 It shakes the field group on an `error`, moves between pages with the `screen-in` and `screen-out` classes, and calls
-`onDone({ site })` on `done`. It uses only `api.signInOpen/Answer/Cancel/onSignInStep`; it never touches settings.
+`onDone({ site })` on `done`. With `school` (the saved Brightspace host,
+or empty) it asks for the school first. It uses only `api.signInOpen/Answer/Cancel/onSignInStep`, `api.brightspaceSchool` and `api.connect`.
 
 Callers: onboarding (connect step), Settings (reconnect and credentials), the board's sign-in banner.
 

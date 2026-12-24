@@ -235,7 +235,7 @@ function bindSettings() {
 }
 
 const SCHOOL_CONNECTORS = [
-  ['avenue', 'D2L Brightspace (Avenue to Learn)'],
+  ['avenue', 'Brightspace'],
   ['childsmath', 'Child’s Math'],
   ['loncapa', 'LON-CAPA'],
 ];
@@ -332,6 +332,8 @@ async function updateSchoolPassword(id) {
 const plural = (amount, label) => `${amount} ${label}${amount === 1 ? '' : 's'}`;
 const cloudConnected = (item) => ['needs-you', 'connected'].includes(item.status);
 const hasMacCalendar = () => state.platform === 'darwin';
+// Another school's Brightspace takes no password from the app, so it has no saved password to manage.
+const usesMcMasterSignIn = (id) => id !== 'avenue' || state.settings.brightspaceHost === 'avenue.cllmcmaster.ca';
 
 function updateSchool(settings, { saved = true } = {}) {
   state.settings = settings;
@@ -444,9 +446,11 @@ function connectSchoolInteractively(id, reconnect = false) {
         return Boolean(settings);
       }));
     });
-    actions.append(retry, credentials);
+    actions.append(retry);
+    // While connecting Brightspace the school is not settled yet; the panel offers to remember the password.
+    if (usesMcMasterSignIn(id) && (id !== 'avenue' || reconnect)) actions.append(credentials);
     if (reconnect) {
-      actions.append(textButton('Try saved password', 'text-button', () => {
+      if (usesMcMasterSignIn(id)) actions.append(textButton('Try saved password', 'text-button', () => {
         if (!finishing) report(leaveFor(() => api.signIn(id)));
       }));
       actions.append(textButton('Manage connection', 'text-button', () => {
@@ -458,6 +462,7 @@ function connectSchoolInteractively(id, reconnect = false) {
     try {
       panel = window.signinPanel.mount($('settings-signin-panel'), {
         site: id,
+        school: id === 'avenue' && !reconnect ? state.settings.brightspaceHost : undefined,
         onDone: confirmConnection,
         onCancel: close,
       });
@@ -684,7 +689,7 @@ function renderConnectors() {
   for (const { title, ids } of GROUPS) {
     const rows = [];
     for (const id of ids) {
-      // Echo360 follows Avenue and has no independent connection to manage.
+      // Echo360 follows Brightspace and has no independent connection to manage.
       if (id === 'echo') continue;
       if (SCHOOL_CONNECTORS.some(([key]) => key === id)) {
         rows.push(connectorRow(id, NAMES[id], undefined, true));

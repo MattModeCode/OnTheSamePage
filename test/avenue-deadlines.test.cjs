@@ -102,7 +102,7 @@ test('a submitted dropbox reaches the board with its link and finishes the card'
   assert.equal(board.get(card.id).doneBy, 'auto');
 });
 
-test('Avenue feedback and absent submissions leave the card checked until the site explicitly resets it', async () => {
+test('Brightspace feedback and absent submissions leave the card checked until the site explicitly resets it', async () => {
   const [submitted] = JSON.parse(await fixture('dropbox-submissions.json'));
   const board = openBoard(':memory:', { now: () => NOW });
   const sync = async (entries, userId) => {

@@ -76,7 +76,7 @@ test('Google reuses a deterministic event ID and publishes progress on update', 
   const key = await calendar.put('writing@example.com', card);
   assert.equal(calls[0][1].body.id, key);
   assert.ok(calls[1][0].endsWith(key));
-  assert.match(calls[1][1].body.description, /Submitted on Avenue/);
+  assert.match(calls[1][1].body.description, /Submitted on Brightspace/);
   checkTimes(calls[0][1].body, card.dueAt);
   checkTimes(calls[1][1].body, card.dueAt);
   assert.equal(await calendar.put('writing@example.com', moved, key), key);
@@ -129,7 +129,7 @@ test('iCloud uploads the same event key and uses its ETag for an update', async 
   const key = await adapter.put('https://p01-caldav.icloud.com/calendar/', card);
   assert.ok(url.endsWith(`${key}.ics`));
   assert.equal(calls[2].headers['If-Match'], '"version-1"');
-  assert.match(body, /Submitted on Avenue/);
+  assert.match(body, /Submitted on Brightspace/);
   for (const index of [0, 2]) {
     assert.match(calls[index].body, /DTSTART:20261208T190000Z/);
     assert.match(calls[index].body, /DTEND:20261208T193000Z/);
@@ -243,8 +243,8 @@ test('Teams, Google and Outlook use the full connect, select and sync lifecycle'
   assert.equal(createdCalendar, true);
   assert.deepEqual(authRequests, ['google-client', 'outlook-client', 'teams-client']);
   assert.equal(writes.length, 2);
-  assert.match(writes[0].data.description, /Submitted on Avenue/);
-  assert.match(writes[1].data.body.content, /Submitted on Avenue/);
+  assert.match(writes[0].data.description, /Submitted on Brightspace/);
+  assert.match(writes[1].data.body.content, /Submitted on Brightspace/);
   assert.equal(posts[0].sourceKey, 'teams:team:classroom:post');
 
   checkTimes(writes[0].data, card.dueAt);

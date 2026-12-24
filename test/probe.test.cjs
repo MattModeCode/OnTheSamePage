@@ -29,7 +29,7 @@ test('a network error or a 5xx is unknown for every site, never signed out', () 
   assert.equal(classify('nowhere', answer('https://example.com/')), 'unknown');
 });
 
-test('Avenue: whoami JSON is signed in; refusals, sign-in hops and sign-in forms are signed out', () => {
+test('Brightspace: whoami JSON is signed in; refusals, sign-in hops and sign-in forms are signed out', () => {
   const url = probeUrl('avenue');
   const json = { contentType: 'application/json; charset=utf-8', body: '{"Identifier":"123","FirstName":"A","UniqueName":"student"}' };
   assert.equal(classify('avenue', answer(url, json)), 'signed-in');
@@ -43,7 +43,7 @@ test('Avenue: whoami JSON is signed in; refusals, sign-in hops and sign-in forms
   assert.equal(classify('avenue', answer(url, { body: '<html><p>Maintenance</p></html>' })), 'unknown', 'other HTML is not evidence');
   assert.equal(classify('avenue', answer('https://avenue.cllmcmaster.ca/d2l/home', { contentType: 'application/json', body: '{}' })), 'unknown', 'an unexpected final URL is not evidence');
   assert.equal(classify('avenue', answer('https://status.example/outage')), 'unknown');
-  assert.equal(classify('avenue', answer('https://elsewhere.example/d2l/api/x', { contentType: 'application/json', body: '{"Identifier":"1"}' })), 'unknown', 'whoami only counts from Avenue');
+  assert.equal(classify('avenue', answer('https://elsewhere.example/d2l/api/x', { contentType: 'application/json', body: '{"Identifier":"1"}' })), 'unknown', 'whoami only counts from Brightspace');
   assert.equal(classify('avenue', answer(url, { contentType: 'application/json', body: '{"Something":"else"}' })), 'unknown');
   assert.equal(classify('avenue', answer(url, { ok: false, status: 429, contentType: 'application/json' })), 'unknown');
 });

@@ -229,7 +229,7 @@ test('a card the user reopened stays open until the source progress changes', ()
   assert.equal(b.get(id).status, 'done');
 });
 
-test('an Avenue submission finishes the card; a new submission after a reopen finishes it again', () => {
+test('an Brightspace submission finishes the card; a new submission after a reopen finishes it again', () => {
   const b = clocked(':memory:');
   const deadline = (submittedAt) => [{ id: 'dropbox-1', orgUnitId: 5, course: 'X', title: 'Essay', dueAt: at(3), submittedAt }];
   ingestAvenue(b, deadline(undefined), NOW);
@@ -243,7 +243,7 @@ test('an Avenue submission finishes the card; a new submission after a reopen fi
   assert.equal(b.get(id).status, 'done');
 });
 
-test('an undated Avenue submission finishes once, never churns, and keeps a reopen held', () => {
+test('an undated Brightspace submission finishes once, never churns, and keeps a reopen held', () => {
   const b = clocked(':memory:');
   const undated = [{ id: 'dropbox-1', orgUnitId: 5, course: 'X', title: 'Essay', dueAt: at(3), submittedAt: '1970-01-01T00:00:00.000Z' }];
   assert.equal(ingestAvenue(b, undated, NOW).filter(({ automatic }) => automatic).length, 1);

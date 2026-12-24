@@ -1,6 +1,6 @@
 'use strict';
 
-// Only https links on the Avenue hosts may be opened from a notice.
+// Only https links on the Brightspace hosts may be opened from a notice.
 function isAvenueUrl(value, hosts) {
   try {
     const url = new URL(String(value));
