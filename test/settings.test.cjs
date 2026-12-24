@@ -32,7 +32,7 @@ test('legacy AI and download settings are discarded without invalidating the exi
     ai: { enabled: true, provider: 'removed' }, claudeDesktop: true, downloads: { avenue: true },
   };
   const saved = validateSettings(migrateSettings(legacy));
-  assert.equal(saved.schema, 4);
+  assert.equal(saved.schema, 5);
   assert.equal(saved.setupStep, 6);
   assert.equal(saved.macId, 'example');
   assert.deepEqual(saved.avenueCourses, ['12']);

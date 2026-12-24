@@ -104,7 +104,7 @@ test('replica parsing drops malformed notices and hashes', () => {
   assert.deepEqual(parsed.readHashes, [textHash('a')]);
 });
 
-test('first sentence is clipped to 160 characters; only Avenue https links open', () => {
+test('first sentence is clipped to 160 characters; only Brightspace https links open', () => {
   assert.equal(firstSentence('One. Two.'), 'One.');
   assert.ok(firstSentence('word '.repeat(100)).length <= 160);
   const hosts = ['avenue.cllmcmaster.ca'];

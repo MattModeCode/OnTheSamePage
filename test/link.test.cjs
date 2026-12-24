@@ -336,7 +336,7 @@ test('the request handler signs in then syncs, runs sync-now, and skips a site t
   const logs = [];
   const enabled = { avenue: true, echo: false };
   const handle = createRequestHandler({
-    sites: { avenue: { title: 'Avenue' }, echo: { title: 'Echo360' } }, isEnabled: (site) => enabled[site],
+    sites: { avenue: { title: 'Brightspace' }, echo: { title: 'Echo360' } }, isEnabled: (site) => enabled[site],
     signInForPeer: async (site) => { calls.push(`sign-in:${site}`); return true; },
     runNow: async (site) => { calls.push(`run:${site}`); },
     log: (message) => logs.push(message),
@@ -349,12 +349,12 @@ test('the request handler signs in then syncs, runs sync-now, and skips a site t
   assert.deepEqual(calls.sort(), ['run:avenue', 'run:avenue', 'sign-in:avenue']);
   assert.ok(logs.some((line) => /Echo360, which is off here/.test(line)));
   const failing = createRequestHandler({
-    sites: { avenue: { title: 'Avenue' } }, isEnabled: () => true,
-    signInForPeer: () => { throw new Error('Avenue is off.'); }, runNow: async () => {}, log: (message) => logs.push(message),
+    sites: { avenue: { title: 'Brightspace' } }, isEnabled: () => true,
+    signInForPeer: () => { throw new Error('Brightspace is off.'); }, runNow: async () => {}, log: (message) => logs.push(message),
   });
   failing({ type: 'sign-in', site: 'avenue', from: { name: 'Desk' } });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(logs.some((line) => /signing in to Avenue for Desk failed/.test(line)));
+  assert.ok(logs.some((line) => /signing in to Brightspace for Desk failed/.test(line)));
 });
 
 test('a peer sync-now for one site waits out the same 30 s cooldown as POST /sync', async () => {
@@ -363,7 +363,7 @@ test('a peer sync-now for one site waits out the same 30 s cooldown as POST /syn
   const runs = [];
   const logs = [];
   const handle = createRequestHandler({
-    sites: { avenue: { title: 'Avenue' }, echo: { title: 'Echo360' } }, isEnabled: () => true,
+    sites: { avenue: { title: 'Brightspace' }, echo: { title: 'Echo360' } }, isEnabled: () => true,
     signInForPeer: async () => true, runNow: async (site) => { runs.push(site); },
     log: (message) => logs.push(message), now: () => clock,
   });

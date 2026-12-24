@@ -5,8 +5,8 @@ const { isDaytime } = require('../session/session-manager.cjs');
 // Why the 15-minute deadlines pass should stand down quietly instead of failing: the account is blocked
 // (it needs the person) or it is outside the daytime when automatic sign-in is not allowed. Else null.
 function skipReason(status, at = Date.now()) {
-  if (status.state === 'blocked') return { key: `blocked:${status.detail}`, message: `Avenue deadline check paused: ${status.detail}` };
-  if (status.state === 'signed-out' && !isDaytime(at)) return { key: 'quiet', message: 'Avenue deadline check paused until morning (quiet hours).' };
+  if (status.state === 'blocked') return { key: `blocked:${status.detail}`, message: `Brightspace deadline check paused: ${status.detail}` };
+  if (status.state === 'signed-out' && !isDaytime(at)) return { key: 'quiet', message: 'Brightspace deadline check paused until morning (quiet hours).' };
   return null;
 }
 

@@ -34,7 +34,7 @@ const CONTRAST_AUDIT = `(() => {
 
 // Sample sign-in states, so the status line and the banner are on the page for the overflow and contrast checks.
 const SAMPLE_SITES = JSON.stringify([
-  { id: 'avenue', title: 'Avenue', auth: { state: 'waiting-mfa', detail: 'Enter 42 in Microsoft Authenticator.', mfaNumber: '42', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
+  { id: 'avenue', title: 'Brightspace', auth: { state: 'waiting-mfa', detail: 'Enter 42 in Microsoft Authenticator.', mfaNumber: '42', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
   { id: 'childsmath', title: "Child's Math", auth: { state: 'signed-out', actionRequired: true, detail: 'Approval not answered', mfaNumber: '', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: 1, lastError: 'Not signed in' } },
   { id: 'loncapa', title: 'LON-CAPA', auth: { state: 'blocked', passwordPaused: true, detail: 'LON-CAPA did not accept the username or password.', mfaNumber: '', checkedAt: 1 }, health: { lastOkAt: null, lastAttemptAt: null, lastError: '' } },
 ]);
@@ -85,7 +85,7 @@ module.exports = async function smoke(window, app) {
     if (link.tokenType !== 'password') failures.push(`token field is ${link.tokenType}`);
     await run('render sample Link relay', `renderLink(${SAMPLE_LINK}); document.getElementById('link-repo').value = 'a-rather-long-owner-name/an-equally-long-repository-name-for-sync'; showCheck('GitHub did not accept the token.', true)`);
     const relay = await run('Link relay', `({ rows: document.querySelectorAll('#signin-banner .review-row').length, text: document.getElementById('signin-banner').textContent, peers: document.getElementById('link-peers').textContent })`);
-    if (relay.rows !== 5 || !relay.text.includes('Avenue: Approve sign-in on your phone: 42 (from Desk in the residence study room)') || !relay.peers.includes('Desk in the residence study room')) failures.push(`link relay: ${JSON.stringify(relay)}`);
+    if (relay.rows !== 5 || !relay.text.includes('Brightspace: Approve sign-in on your phone: 42 (from Desk in the residence study room)') || !relay.peers.includes('Desk in the residence study room')) failures.push(`link relay: ${JSON.stringify(relay)}`);
     const onboarding = await run('onboarding flow', `(async () => {
       const expect = (condition, message) => {
         if (!condition) throw new Error(message);
@@ -130,7 +130,7 @@ module.exports = async function smoke(window, app) {
         const titles = groups.map((group) => group.querySelector('h2').textContent);
         expect(titles.join(',') === 'Course sites,Calendars,Chat', 'Unexpected connector groups: ' + titles.join(','));
         const courseNames = [...groups[0].querySelectorAll('.onb-row-name')].map((name) => name.textContent);
-        expect(courseNames.join(',') === 'Avenue,Child’s Math,LON-CAPA', 'Unexpected course sites: ' + courseNames.join(','));
+        expect(courseNames.join(',') === 'Brightspace,Child’s Math,LON-CAPA', 'Unexpected course sites: ' + courseNames.join(','));
         for (const group of groups) {
           for (const row of group.querySelectorAll('.onb-row')) {
             expect(button(row, 'Add'), 'Missing Add for ' + row.querySelector('.onb-row-name').textContent);
@@ -288,6 +288,53 @@ module.exports = async function smoke(window, app) {
     })()`);
     if (!retry.waiting || !retry.feedback || !retry.retained) failures.push(`interactive password rejection: ${JSON.stringify(retry)}`);
 
+    const school = await run('choose a school', `(async () => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      const asked = [];
+      const cancelled = [];
+      let connection;
+      let done = 0;
+      const mockWindow = {
+        tickets: window.tickets,
+        loading: window.loading,
+        ots: {
+          brightspaceSchool: async (address) => { asked.push(address); if (address === 'canvas.edu') throw new Error('canvas.edu is not a Brightspace site.'); },
+          signInOpen: async () => ({ ownPages: true }),
+          connect: () => new Promise((resolve, reject) => { connection = { resolve, reject }; }),
+          signInCancel: async (site, attempt) => { cancelled.push([site, attempt === undefined]); },
+          onSignInStep: () => () => {},
+        },
+      };
+      ((window) => {
+        ${signinScript}
+      })(mockWindow);
+      const tick = () => new Promise((resolve) => setTimeout(resolve, 400));
+      const submit = async (address) => { container.querySelector('input').value = address; container.querySelector('form').requestSubmit(); await tick(); };
+      const mount = () => mockWindow.signinPanel.mount(container, { site: 'avenue', school: 'old.school.edu', onDone: () => { done += 1; } });
+      let panel = mount();
+      try {
+        const prefilled = container.querySelector('input').value === 'old.school.edu';
+        await submit('canvas.edu');
+        const refused = container.textContent.includes('canvas.edu is not a Brightspace site.') && !container.querySelector('input').readOnly;
+        await submit('learn.school.edu');
+        const waiting = container.textContent.includes('opened in a new window') && !!connection;
+        connection.reject(new Error('The sign-in window closed.'));
+        await tick();
+        const failed = container.textContent.includes('The sign-in window closed.');
+        [...container.querySelectorAll('button')].find((button) => button.textContent === 'Try again').click();
+        await tick();
+        connection.resolve({});
+        await tick();
+        panel = mount();
+        await submit('learn.school.edu');
+        panel.cancel();
+        return { prefilled, refused, waiting, failed, done, asked: asked.join(), cancelled: JSON.stringify(cancelled) };
+      } finally { panel.destroy(); container.remove(); }
+    })()`);
+    if (!school.prefilled || !school.refused || !school.waiting || !school.failed || school.done !== 1
+      || school.asked !== 'canvas.edu,learn.school.edu,learn.school.edu' || school.cancelled !== '[["avenue",true]]') failures.push(`choose a school: ${JSON.stringify(school)}`);
+
     const courseChooser = await run('course chooser', `(() => {
       showCourses();
       const dialog = document.getElementById('setup-dialog');
@@ -350,7 +397,7 @@ module.exports = async function smoke(window, app) {
         { id: 'n2', course: 'PHYSICS 1D03', title: 'No link here', summary: 'Hello', readFull: true, url: null, status: 'read', priority: 'low', summaryBy: 'ai' },
       ]);
       const list = document.getElementById('list-notices');
-      return { links: list.querySelectorAll('.title-link').length, open: [...list.querySelectorAll('button')].filter((b) => b.textContent === 'Open on Avenue').length, legacyText: list.textContent.includes('Hello'), marks: list.querySelectorAll('.summary-by').length };
+      return { links: list.querySelectorAll('.title-link').length, open: [...list.querySelectorAll('button')].filter((b) => b.textContent === 'Open on Brightspace').length, legacyText: list.textContent.includes('Hello'), marks: list.querySelectorAll('.summary-by').length };
     })()`);
     if (notice.links !== 1 || notice.open !== 1 || !notice.legacyText || notice.marks) failures.push(`notice links: ${JSON.stringify(notice)}`);
     const noticeStore = openNotices(path.join(app.getPath('userData'), 'notices.db'));
@@ -375,7 +422,7 @@ module.exports = async function smoke(window, app) {
     const feed = await run('activity feed', `(() => {
       state.events = [];
       appendEvent({ id: 'a', time: Date.now(), message: 'Assignment 6 is due Thu.', kind: 'success', audience: 'user', category: 'new', course: 'PHYSICS 1D03' });
-      appendEvent({ id: 'b', time: Date.now(), message: 'Avenue: 3 of 5 courses are in scope.', kind: 'info', audience: 'detail' });
+      appendEvent({ id: 'b', time: Date.now(), message: 'Brightspace: 3 of 5 courses are in scope.', kind: 'info', audience: 'detail' });
       appendEvent({ id: 'c', time: Date.now(), message: 'Old problem', audience: 'user', category: 'problem', kind: 'error' });
       appendEvent({ id: 'd', time: Date.now(), message: 'Old sign-in request', audience: 'user', category: 'needs-you', kind: 'error' });
       appendEvent({ id: 'e', time: Date.now(), message: 'Homework checked off on LON-CAPA.', audience: 'user', category: 'done' });
@@ -716,7 +763,7 @@ module.exports = async function smoke(window, app) {
     if (computer.missing.length) failures.push(`settings rows missing ${computer.missing.join(',')}`);
     if (computer.awakeHidden !== computer.isMac) failures.push(`not-mac rows: ${JSON.stringify(computer)}`);
     const expectedProviders = [
-      { id: 'avenue', name: 'Avenue', group: 'Course sites' },
+      { id: 'avenue', name: 'Brightspace', group: 'Course sites' },
       { id: 'google', name: 'Google Calendar', group: 'Calendars' },
       { id: 'outlook', name: 'Outlook Calendar', group: 'Calendars' },
       { id: 'teams', name: 'Microsoft Teams', group: 'Chat' },

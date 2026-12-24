@@ -2,6 +2,8 @@
 
 const os = require('node:os');
 const nodePath = require('node:path');
+const { isBrightspaceHost } = require('./brightspace.cjs');
+const { AVENUE_HOST } = require('./sites.cjs');
 const MAX_NOTIFY_MINUTES = 7 * 24 * 60;
 const TOUR_STATES = ['unseen', 'done', 'skipped'];
 const THEMES = Object.freeze(['system', 'light', 'dark']);
@@ -13,7 +15,7 @@ const DEADLINES_INTERVAL_LIMITS = Object.freeze({ min: 5, max: 240 });
 const DEADLINE_MODES = Object.freeze(['on', 'standby', 'off']);
 const MAX_COURSE_ROOT = 200;
 // Bump when a migration is added to migrateSettings. A file without it predates the migrations.
-const SETTINGS_SCHEMA = 4;
+const SETTINGS_SCHEMA = 5;
 
 const platformPath = (platform) => (platform === 'win32' ? nodePath.win32 : nodePath.posix);
 
@@ -21,6 +23,8 @@ function defaultsFor(platform = process.platform) {
   return Object.freeze({
     schema: SETTINGS_SCHEMA,
     macId: '',
+    // The school's Brightspace. Empty until one is chosen.
+    brightspaceHost: '',
     rememberPassword: true,
     // Off until the person says yes on the first-run prompt, so the OS permission prompt is never a surprise.
     notifications: Object.freeze({
@@ -41,7 +45,7 @@ function defaultsFor(platform = process.platform) {
     apiPort: 8770,
     courseRoot: platform === 'win32' ? '~\\Documents\\McMaster\\First Year' : '~/Documents/McMaster/First Year',
     keepAwake: false,
-    // Child's Math, LON-CAPA and the Avenue deadline pass. Standby only matters with the computer link, which is hidden.
+    // Child's Math, LON-CAPA and the Brightspace deadline pass. Standby only matters with the computer link, which is hidden.
     deadlineMode: 'on',
     link: Object.freeze({ enabled: false, repo: '', name: os.hostname().slice(0, 60) || 'This computer' }),
   });
@@ -86,6 +90,8 @@ function migrateSettings(raw, { platform = process.platform } = {}) {
     if (platform === 'darwin') migrated.enabled = { ...raw.enabled, echo: false };
   }
   if (from < 3) migrated.deadlineMode = raw.deadlineMode === 'off' ? 'off' : 'on';
+  // Before version 5 the only Brightspace was McMaster's. Someone who never got into it picks their own school.
+  if (from < 5) migrated.brightspaceHost = raw.enabled?.avenue === false && !raw.macId ? '' : AVENUE_HOST;
   return { ...migrated, schema: SETTINGS_SCHEMA };
 }
 
@@ -132,6 +138,8 @@ function validateSettings(input = {}, { platform = process.platform, home = os.h
   if (!THEMES.includes(theme)) throw new Error('Theme must be system, light or dark.');
   const macId = String(input.macId ?? '').trim().toLowerCase().replace(/@mcmaster\.ca$/, '');
   if (macId && !/^[a-z0-9._-]{1,40}$/.test(macId)) throw new Error('Enter your MacID, the part before @mcmaster.ca.');
+  const brightspaceHost = String(input.brightspaceHost ?? defaults.brightspaceHost).trim().toLowerCase();
+  if (brightspaceHost && !isBrightspaceHost(brightspaceHost)) throw new Error('Enter your school’s Brightspace address.');
   const loncapaUser = String(input.loncapaUser ?? '').trim();
   if (loncapaUser && !/^[A-Za-z0-9._@-]{1,64}$/.test(loncapaUser)) throw new Error('Enter your LON-CAPA username.');
   const loncapaDomain = String(input.loncapaDomain ?? defaults.loncapaDomain).trim().toLowerCase() || defaults.loncapaDomain;
@@ -155,7 +163,7 @@ function validateSettings(input = {}, { platform = process.platform, home = os.h
     })),
     appleCalendarDestination: typeof input.appleCalendarDestination === 'string' && /^(?:OnTheSamePage|id:[^\p{C}]{1,256})$/u.test(input.appleCalendarDestination) ? input.appleCalendarDestination : null,
     appleCalendar: typeof input.appleCalendar === 'boolean' ? input.appleCalendar : platform === 'darwin',
-    macId,
+    macId, brightspaceHost,
     loncapaUser, loncapaDomain,
     rememberPassword: input.rememberPassword !== false,
     notifications: validateNotifications(input.notifications, defaults.notifications),

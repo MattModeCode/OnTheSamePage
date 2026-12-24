@@ -9,9 +9,9 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 
 ## How it works
 
-1. **Connect** — Link McMaster's D2L Brightspace (Avenue), Child's Math, LON-CAPA, selected Microsoft Teams channels and your calendars in **Settings > Connectors**.
+1. **Connect** — Link your school's D2L Brightspace (any school; McMaster's is Avenue to Learn), Child's Math, LON-CAPA, selected Microsoft Teams channels and your calendars in **Settings > Connectors**.
 2. **See it on one board** — Cards from your courses and the **Add** menu sort into **Next 7 days**, **Later** and **Notices**, with **Done** behind the header toggle.
-3. **Stay current** — Confirmed Avenue submissions and finished Child's Math or LON-CAPA work check off automatically. The Activity screen is switched off for now.
+3. **Stay current** — Confirmed Brightspace submissions and finished Child's Math or LON-CAPA work check off automatically. The Activity screen is switched off for now.
 
 ## What you get
 
@@ -20,7 +20,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | **Board and colours** | Overdue and undated cards stay in **Next 7 days**, and due pills shift from grey (over 7 days) to yellow (3–7), orange (1–3) and red (under 24 hours) while overdue cards turn red. |
 | **Calendar** | Scroll each day’s tickets in **Week**, open a day in **Month**, or select a month in **Year**. **No date** lists unscheduled tickets. Edits and check-offs update the board too. |
 | **The Add menu** | Add tickets and subtasks with **Fill it in** or **Describe it**. Use the pencil to edit a ticket. |
-| **Saved site logins** | Sign in inside the app (one Microsoft sign-in covers Avenue, Echo360 and Child's Math) and save credentials with **Remember password**. |
+| **Saved site logins** | Sign in inside the app (at McMaster, one Microsoft sign-in covers Brightspace, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
 | **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
 | **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
@@ -78,7 +78,8 @@ Sign-in runs inside the app and can save passwords to Keychain; open the details
 <details>
 <summary>Sign-in panel, automatic schedule, session probes and edge cases</summary>
 
-- Selecting **Add** or **Sign in** opens the in-app sign-in panel mirroring the site's prompts: email, password with **Remember password** (saved to Keychain), Microsoft Authenticator **Approve on your phone** numbers, 6-digit app or SMS codes with an optional 30-day trust check, "Stay signed in?" and LON-CAPA login. One Microsoft sign-in covers Avenue, Echo360 and Child's Math. From Settings you can also use **Save password to Keychain** (with **Open sign-in window**), **Try saved password** or **Manage connection**.
+- **Brightspace at any school**: **Add** first asks for your school's Brightspace address and checks it with that server. McMaster (`avenue.mcmaster.ca`) continues in the panel described below. Every other school opens its own sign-in page in a window, whatever it uses (Microsoft, Okta, Shibboleth, Duo or Brightspace's own form); the window closes once Brightspace confirms the session. The app never sees or saves that password, so when the school ends the session you press **Sign in** again. To change schools, disconnect Brightspace and add it again.
+- Selecting **Add** or **Sign in** opens the in-app sign-in panel mirroring the site's prompts: email, password with **Remember password** (saved to Keychain), Microsoft Authenticator **Approve on your phone** numbers, 6-digit app or SMS codes with an optional 30-day trust check, "Stay signed in?" and LON-CAPA login. One McMaster sign-in covers Brightspace, Echo360 and Child's Math. From Settings you can also use **Save password to Keychain** (with **Open sign-in window**), **Try saved password** or **Manage connection**.
 - **Automatic sign-in and probes**: Sessions verify before each sync; Brightspace also checks on wake and periodically (`src/session/probe.cjs`). Automatic sign-in runs between 08:00 and 23:00 and fills saved passwords only on Microsoft's or LON-CAPA's own page. Unanswered **Approve on your phone** prompts retry after 15 minutes, then every 30; **Show sign-in** reveals the hidden window. A refused password or interrupted sign-in triggers **Automatic sign-in paused** on that computer until you update the saved sign-in in Connectors. Calling **Sign in** on a linked computer asks the other to sign in (at most once per 5 minutes per site and 6 times an hour). See [docs/signin-contract.md](docs/signin-contract.md).
 </details>
 

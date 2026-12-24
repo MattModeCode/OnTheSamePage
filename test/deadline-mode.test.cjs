@@ -32,7 +32,7 @@ test('a peer that switched the source off does not hold this computer back', () 
   assert.equal(decide({ peers: [peer('childsmath', { enabled: false })] }), 'run');
 });
 
-test('the Avenue deadline pass looks at the peer Avenue sync', () => {
+test('the Brightspace deadline pass looks at the peer Brightspace sync', () => {
   assert.equal(decide({ jobId: 'avenueDeadlines', peers: [peer('avenue')] }), 'standby');
   assert.equal(decide({ jobId: 'avenueDeadlines', peers: [peer('childsmath')] }), 'run');
 });

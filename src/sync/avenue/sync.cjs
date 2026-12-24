@@ -10,7 +10,8 @@ const core = require('./core.cjs');
 const { SITES } = require('../../sites.cjs');
 const { fitRelative } = require('../path-fit.cjs');
 
-const AVENUE_ORIGIN = new URL(SITES.avenue.home).origin;
+// Read on each pass, because the school can change while the app runs.
+const origin = () => new URL(SITES.avenue.home).origin;
 
 const DOWNLOAD_ATTEMPTS = 3;
 const RETRY_BASE_MS = 800;
@@ -75,7 +76,7 @@ async function downloadTo(fetchFn, url, file, sleep) {
       const response = await fetchFn(url);
       if (!response.ok) throw new Error(`Download failed with ${response.status}`);
       if ((response.headers.get('content-type') || '').includes('text/html') && !HTML_OK.test(file)) {
-        throw new Error('Avenue sent a web page instead of the file; the session may have expired');
+        throw new Error('Brightspace sent a web page instead of the file; the session may have expired');
       }
       return await atomicWrite(file, async (temporary) => {
         const hash = crypto.createHash('sha256');
@@ -106,7 +107,7 @@ async function loadManifest(file) {
   try { return core.parseManifest(JSON.parse(await fsp.readFile(file, 'utf8'))); }
   catch (error) {
     if (error.code === 'ENOENT') return core.emptyManifest();
-    throw new Error('The Avenue ledger could not be read, so nothing was synced. Check avenue-manifest.json in the app data folder.');
+    throw new Error('The Brightspace ledger could not be read, so nothing was synced. Check avenue-manifest.json in the app data folder.');
   }
 }
 
@@ -125,7 +126,7 @@ function collectAnnouncements(crawled) {
       title: topic.title,
       html: topic.inlineBody,
       postedAt: topic.revision,
-      url: `${AVENUE_ORIGIN}/d2l/le/news/${topic.orgUnitId}/${topic.id}/view`,
+      url: `${origin()}/d2l/le/news/${topic.orgUnitId}/${topic.id}/view`,
     })));
 }
 
@@ -139,7 +140,7 @@ function describeDeadlines(code, outcome) {
   const shown = ignored.slice(0, IGNORED_SHOWN).join('; ');
   const more = ignored.length > IGNORED_SHOWN ? `; and ${ignored.length - IGNORED_SHOWN} more` : '';
   const dated = outcome.deadlines.map((deadline) => `${deadline.title} (${String(deadline.dueAt).slice(0, 10)})`).join('; ');
-  return `Avenue: ${code} deadlines from ${counts}${dated ? `: ${dated}` : ''}.${ignored.length ? ` Not treated as deadlines: ${shown}${more}.` : ''}`;
+  return `Brightspace: ${code} deadlines from ${counts}${dated ? `: ${dated}` : ''}.${ignored.length ? ` Not treated as deadlines: ${shown}${more}.` : ''}`;
 }
 
 function newCrawler(fetchFn, settings) {
@@ -149,7 +150,7 @@ function newCrawler(fetchFn, settings) {
       return { status: response.status, body: await response.text() };
     },
   };
-  return new core.D2LCrawler(new core.D2LClient(http), { kinds: settings.kinds });
+  return new core.D2LCrawler(new core.D2LClient(http, { origin: origin() }), { kinds: settings.kinds, origin: origin() });
 }
 
 // The enrolled, active courses that are in the configuration, each tagged with its folder code.
@@ -173,10 +174,10 @@ async function selectCourses(crawler, config, log) {
     else unmatched.push(`${course.code} ${course.name}`.trim());
   }
   const unused = config.courses.filter((entry) => !courses.some((course) => matchCourse(course, { courses: [entry] })));
-  for (const entry of unused) log(`Avenue: no enrolment matched "${entry.folder}" (looked for ${entry.avenueMatch.join(', ')}).`, 'error');
-  if (unmatched.length) log(`Avenue: not syncing ${unmatched.join('; ')}.`);
-  if (courses.length === 0) throw new Error('None of the configured courses were found on Avenue.');
-  log(`Avenue: ${courses.length} of ${enrolled.length} enrolled courses are in scope.`);
+  for (const entry of unused) log(`Brightspace: no enrolment matched "${entry.folder}" (looked for ${entry.avenueMatch.join(', ')}).`, 'error');
+  if (unmatched.length) log(`Brightspace: not syncing ${unmatched.join('; ')}.`);
+  if (courses.length === 0) throw new Error('None of the configured courses were found on Brightspace.');
+  log(`Brightspace: ${courses.length} of ${enrolled.length} enrolled courses are in scope.`);
   return { courses, enrolled };
 }
 
@@ -222,7 +223,7 @@ async function runAvenueSync(deps) {
       queued = plan.planned.length;
       for (const item of plan.planned) work.push({ ...item, course });
     }
-    log(`Avenue: ${course.code} has ${outcome.topics.length} items, ${queued} to fetch.`);
+    log(`Brightspace: ${course.code} has ${outcome.topics.length} items, ${queued} to fetch.`);
     log(describeDeadlines(course.code, outcome));
   }
 
@@ -254,7 +255,7 @@ async function runAvenueSync(deps) {
       if (error.expired) { expired = error; return; }
       failed += 1;
       manifest = core.recordResult(manifest, topic, planned, 'failed', { error: error.message });
-      log(`Avenue: ${topic.title} failed: ${error.message}`, 'error');
+      log(`Brightspace: ${topic.title} failed: ${error.message}`, 'error');
     }
     done += 1;
     setProgress({ phase: 'downloading', done, total: work.length });
@@ -277,7 +278,7 @@ function summarize(result) {
   if (result.adopted) parts.push(`${result.adopted} already on disk`);
   if (result.failed) parts.push(`${result.failed} failed`);
   const tail = result.skipped ? ` ${result.skipped} item${result.skipped === 1 ? '' : 's'} unreachable.` : '';
-  return `Avenue sync: ${parts.join(', ')} across ${result.courses} courses.${tail}`;
+  return `Brightspace sync: ${parts.join(', ')} across ${result.courses} courses.${tail}`;
 }
 
 const listAvenueCourses = (fetchFn) => newCrawler(fetchFn, core.DEFAULT_SETTINGS).listCourses();

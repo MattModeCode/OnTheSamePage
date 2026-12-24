@@ -19,7 +19,8 @@
     return form;
   }
 
-  function mount(container, { site, onDone = () => {}, onCancel = () => {} }) {
+  // `school`: the saved Brightspace address, when the person is connecting and has to confirm their school first.
+  function mount(container, { site, school, onDone = () => {}, onCancel = () => {} }) {
     const { el, icon } = window.tickets;
     const api = window.ots;
     const root = el('div', 'signin-panel');
@@ -27,6 +28,7 @@
     let attempt;
     let disposed = false;
     let finished = false;
+    let inWindow = false;
     let screen;
     let opening = 0;
     let latest = 0;
@@ -106,7 +108,7 @@
       if (screen) window.loading.cancel(screen);
       clearInputs();
       root.remove();
-      if (cancelAttempt && attempt && !finished) void api.signInCancel(site, attempt).catch(() => {});
+      if (cancelAttempt && !finished && (attempt || inWindow)) void api.signInCancel(site, inWindow ? undefined : attempt).catch(() => {});
     }
 
     function cancel() {
@@ -295,6 +297,67 @@
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); }
     });
     const unsubscribe = api.onSignInStep(receive);
+
+    function askSchool() {
+      const next = el('section', 'signin-screen');
+      const heading = el('h1', 'signin-title', 'Find your school');
+      heading.tabIndex = -1;
+      const form = el('form', 'signin-form');
+      // No browser validation: the app checks the address with the school's server and says what is wrong.
+      form.noValidate = true;
+      const group = el('div', 'signin-fields');
+      const entry = field('Brightspace address', 'text', 'url', school);
+      entry.input.placeholder = 'learn.school.edu';
+      entry.input.inputMode = 'url';
+      entry.input.spellcheck = false;
+      entry.input.autocapitalize = 'none';
+      const problem = alert();
+      group.append(entry.wrapper, problem);
+      const submit = button('Next', 'ink-button');
+      form.append(group, submit);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = entry.input.readOnly = true;
+        problem.textContent = '';
+        entry.input.removeAttribute('aria-invalid');
+        try {
+          await window.loading.during(submit, () => api.brightspaceSchool(entry.input.value), { label: 'Checking your school' });
+          if (!disposed) open();
+        } catch (error) {
+          if (disposed) return;
+          problem.textContent = error.message;
+          entry.input.setAttribute('aria-invalid', 'true');
+          submit.disabled = entry.input.readOnly = false;
+          entry.input.focus();
+        }
+      });
+      next.append(button('Back', 'text-button signin-back', cancel), heading,
+        el('p', 'signin-body', 'Open Brightspace in your browser and paste its address. McMaster uses avenue.mcmaster.ca.'), form);
+      root.replaceChildren(next);
+      window.loading.enter([next], 'screen-in');
+      entry.input.focus();
+    }
+
+    // The school's own sign-in pages, in their own window. The app only learns whether Brightspace let the person in.
+    function openOwnPages() {
+      const next = el('section', 'signin-screen');
+      const heading = el('h1', 'signin-title', 'Sign in on your school’s page');
+      heading.tabIndex = -1;
+      next.append(button('Cancel', 'text-button signin-back', cancel), heading,
+        el('p', 'signin-body', 'Your school’s Brightspace opened in a new window. Sign in there as you usually do. The window closes by itself when you are in.'));
+      root.replaceChildren(next);
+      heading.focus();
+      inWindow = true;
+      api.connect(site).then(() => {
+        inWindow = false;
+        if (!disposed) render({ step: 'done' });
+      }, (error) => {
+        inWindow = false;
+        if (!disposed) render({ step: 'failed', message: error.message, recoverable: true });
+      });
+    }
+
     function open() {
       attempt = null;
       latest = 0;
@@ -307,6 +370,11 @@
       root.replaceChildren(shell);
       const finish = window.loading.begin(root, { placeholder, label: 'Loading sign-in' });
       api.signInOpen(site).then((result) => {
+        if (result.ownPages) {
+          finish();
+          if (!disposed && mine === opening) openOwnPages();
+          return;
+        }
         if (disposed || mine !== opening) { void api.signInCancel(site, result.attempt).catch(() => {}); return; }
         attempt = result.attempt;
         for (const packet of early.splice(0)) receive(packet);
@@ -315,7 +383,7 @@
         if (mine === opening) render({ step: 'failed', message: 'Could not open the sign-in page.', recoverable: true });
       });
     }
-    open();
+    if (school === undefined) open(); else askSchool();
 
     return Object.freeze({ destroy: () => close(true), cancel });
   }

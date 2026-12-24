@@ -33,7 +33,7 @@ function save(board, item, now, changes, config) {
   if (completion) changes.push(completion);
 }
 
-// Assignment folders with a due date, straight from Avenue. No AI involved.
+// Assignment folders with a due date, straight from Brightspace. No AI involved.
 function ingestAvenue(board, deadlines, now = new Date()) {
   const changes = [];
   // Dropbox and quiz dates first, so the calendar's repeats of them can be recognised.

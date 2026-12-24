@@ -602,7 +602,7 @@ async function start() {
 
 let setupView = 0;
 
-// The course chooser for Avenue, opened from onboarding, Settings and the connector rows.
+// The course chooser for Brightspace, opened from onboarding, Settings and the connector rows.
 function showCourses() {
   setupView += 1;
   const view = setupView;

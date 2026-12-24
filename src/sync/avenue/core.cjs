@@ -619,7 +619,7 @@ var D2LClient = class {
     try {
       parsed = JSON.parse(response.body);
     } catch {
-      throw new Error(`GET ${url} returned a non-JSON body; the Avenue session may have expired`);
+      throw new Error(`GET ${url} returned a non-JSON body; the Brightspace session may have expired`);
     }
     return isNotAuthorized(parsed) ? UNAVAILABLE : parsed;
   }

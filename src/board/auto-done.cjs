@@ -1,7 +1,7 @@
 'use strict';
 
 const PROGRESS_SOURCES = Object.freeze(['childsmath', 'loncapa']);
-const SOURCE_NAMES = Object.freeze({ avenue: 'Avenue', childsmath: 'Child’s Math', loncapa: 'LON-CAPA' });
+const SOURCE_NAMES = Object.freeze({ avenue: 'Brightspace', childsmath: 'Child’s Math', loncapa: 'LON-CAPA' });
 
 // What the source reports right now. A user reopening a card records this, so the card stays open until it changes.
 const progressKey = (card) => `${card.progressDone ?? ''}/${card.progressTotal ?? ''}|${card.submittedAt ?? ''}`;
@@ -40,7 +40,7 @@ function applyAutoDone(board, card, observation) {
 }
 
 function sourceProgress(card) {
-  if (card.source === 'avenue') return card.submittedAt ? 'Submitted on Avenue' : '';
+  if (card.source === 'avenue') return card.submittedAt ? 'Submitted on Brightspace' : '';
   const complete = isComplete(card);
   if (complete === null) return '';
   return complete ? `Complete on ${SOURCE_NAMES[card.source]}` : `${card.progressDone} of ${card.progressTotal} complete`;

@@ -175,7 +175,7 @@ test('an unreachable site does not drive sign-in', async () => {
   assert.equal(await w.manager.ensure('avenue'), false);
   assert.equal(w.windows.length, 0);
   assert.equal(w.manager.status('avenue').state, 'unknown');
-  assert.match(signInProblem('avenue', w.manager.status('avenue')).message, /Could not reach Avenue/);
+  assert.match(signInProblem('avenue', w.manager.status('avenue')).message, /Could not reach Brightspace/);
 });
 
 test('an unanswered approval shows the number, notifies once, then retries on a daytime schedule', async () => {
@@ -261,7 +261,7 @@ test('a LON-CAPA sign-in uses its own partition and leaves the McMaster sites al
 test('SignIn saying done is not trusted when the server still says signed out: the site is blocked until a press', async () => {
   const w = world({ server: { avenue: 'out' }, script: (_site, opened) => (opened === 0 ? [{ url: 'https://avenue.cllmcmaster.ca/d2l/home' }] : AVENUE_SIGN_IN) });
   assert.equal(await w.manager.ensure('avenue'), false);
-  assert.deepEqual([w.manager.status('avenue').state, w.manager.status('avenue').detail], ['blocked', 'Signed in, but Avenue still reports signed out.']);
+  assert.deepEqual([w.manager.status('avenue').state, w.manager.status('avenue').detail], ['blocked', 'Signed in, but Brightspace still reports signed out.']);
   assert.equal(w.windows[0].destroyed, true);
   assert.equal(w.timers().length, 0, 'no retry every 30 minutes');
 
@@ -446,7 +446,7 @@ test('seeing the account signed in clears its back-off, and a blip does not', as
   assert.equal(w.timers().length, 1);
   w.state.avenue = 'offline';
   await w.manager.keepAlive();
-  assert.equal(w.timers().length, 1, 'an unreachable Avenue beside signed-in siblings keeps the wait');
+  assert.equal(w.timers().length, 1, 'an unreachable Brightspace beside signed-in siblings keeps the wait');
   // The person signs in some other way; the next check sees it.
   w.state.avenue = 'in';
   await w.manager.keepAlive();
@@ -601,11 +601,11 @@ test('onChange returns an unsubscribe function', async () => {
 test('retryOnExpiry signs in once and reruns once; other errors pass straight through', async () => {
   let runs = 0;
   let signIns = 0;
-  const flaky = async () => { runs += 1; if (runs === 1) throw new SessionExpired('Avenue'); return 'done'; };
+  const flaky = async () => { runs += 1; if (runs === 1) throw new SessionExpired('Brightspace'); return 'done'; };
   assert.equal(await retryOnExpiry(flaky, async () => { signIns += 1; }), 'done');
   assert.deepEqual([runs, signIns], [2, 1]);
 
-  const always = async () => { throw new SessionExpired('Avenue'); };
+  const always = async () => { throw new SessionExpired('Brightspace'); };
   await assert.rejects(retryOnExpiry(always, async () => {}), SessionExpired);
   let called = false;
   await assert.rejects(retryOnExpiry(async () => { throw new Error('disk full'); }, async () => { called = true; }), /disk full/);
@@ -617,7 +617,7 @@ test('retryOnExpiry signs in once and reruns once; other errors pass straight th
 
 test('sign-in problems say whether the site was offline or needs the person', () => {
   assert.match(signInProblem('echo', { state: 'unknown', detail: '' }).message, /Could not reach Echo360/);
-  assert.match(signInProblem('avenue', { state: 'blocked', detail: 'Microsoft sign-in said: wrong' }).message, /Avenue needs you: Microsoft/);
+  assert.match(signInProblem('avenue', { state: 'blocked', detail: 'Microsoft sign-in said: wrong' }).message, /Brightspace needs you: Microsoft/);
   assert.match(signInProblem('childsmath', { state: 'signed-out', detail: 'Approval not answered' }).message, /needs you to sign in: Approval not answered/);
 });
 

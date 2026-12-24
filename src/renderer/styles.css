@@ -340,7 +340,7 @@ body.is-mac .not-mac { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Notice titles open the whole announcement on Avenue. */
+/* Notice titles open the whole announcement on Brightspace. */
 .ticket-heading { margin: 0; font: inherit; }
 .title-link { background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; color: inherit; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .title-link:hover { text-decoration-color: currentColor; }

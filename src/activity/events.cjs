@@ -39,7 +39,7 @@ function cardEvent({ card, change, automatic: sourceAction = false }, { automati
       const source = SOURCE_NAMES[card.source];
       if (!automatic || !source) return withCard(user('moved', `${card.title} is back on the board.`, { course }));
       const reason = card.source === 'avenue'
-        ? 'Avenue now shows the assignment as unsubmitted'
+        ? 'Brightspace now shows the assignment as unsubmitted'
         : `${source} now shows ${card.progressDone} of ${card.progressTotal} problems complete`;
       return withCard(user('moved', `${card.title} is back on the board. ${reason}.`, { course }));
     }
@@ -47,9 +47,9 @@ function cardEvent({ card, change, automatic: sourceAction = false }, { automati
   }
 }
 
-const noticesEvent = (count) => (count > 0 ? user('notice', `${plural(count, 'new notice')} from Avenue.`) : null);
+const noticesEvent = (count) => (count > 0 ? user('notice', `${plural(count, 'new notice')} from Brightspace.`) : null);
 const foundEvent = (count) => (count > 0 ? user('new', `${plural(count, 'deadline')} found in announcements or files.`) : null);
-const filesEvent = (count) => (count > 0 ? user('files', `${plural(count, 'new file')} saved from Avenue.`) : null);
+const filesEvent = (count) => (count > 0 ? user('files', `${plural(count, 'new file')} saved from Brightspace.`) : null);
 const needsYou = (message) => user('needs-you', message, { kind: 'error' });
 const problem = (message) => user('problem', message, { kind: 'error' });
 

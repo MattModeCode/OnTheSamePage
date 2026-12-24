@@ -29,9 +29,9 @@ A personal deadline board fed directly from the student's own signed-in course s
 
 ## Capabilities and Constraints
 
-- Sources: Avenue (assignments, quizzes, calendar, announcements), Child's Math (assignments with completion counts), LON-CAPA (homework folders), plus cards typed by hand and explicit deadlines in announcements. Echo360 and the computer link are hidden for now, code kept.
+- Sources: Brightspace (assignments, quizzes, calendar, announcements), Child's Math (assignments with completion counts), LON-CAPA (homework folders), plus cards typed by hand and explicit deadlines in announcements. Echo360 and the computer link are hidden for now, code kept.
 - Board columns: Next 7 days, Later, Notices; Done is a toggle, not a column.
-- Auto check-off: Child's Math and LON-CAPA at full completion, Avenue assignments once submitted; everything else by hand.
+- Auto check-off: Child's Math and LON-CAPA at full completion, Brightspace assignments once submitted; everything else by hand.
 - Notifications before work is due are optional.
 - Passwords stay in the operating system's secure storage and never leave the computer.
 

@@ -1,12 +1,12 @@
 'use strict';
 
-// Whether a structured deadline job (Child's Math, LON-CAPA, the Avenue deadline pass) runs on this turn.
+// Whether a structured deadline job (Child's Math, LON-CAPA, the Brightspace deadline pass) runs on this turn.
 //   on       always
 //   off      never
 //   standby  only when no linked computer reports a clean run of that source in the last 6 hours;
 //            with no linked computers it behaves as "on"
-// A linked computer's evidence is its own report of the source. The Avenue deadline pass keeps out of
-// Avenue's health, so the Avenue files sync is what stands in for it.
+// A linked computer's evidence is its own report of the source. The Brightspace deadline pass keeps out of
+// Brightspace's health, so the Brightspace files sync is what stands in for it.
 
 const STANDBY_WINDOW_MS = 6 * 60 * 60 * 1000;
 // A peer stamp further ahead than this is a wrong clock, not evidence of a recent run.

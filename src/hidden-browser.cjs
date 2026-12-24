@@ -4,9 +4,10 @@
 // sign-in windows. None is ever shown, except a sign-in window the person asks to see. Electron is
 // injected so main.cjs stays thin.
 
-const { SITES, onSite, navigationAllowed } = require('./sites.cjs');
+const { SITES, onSite, navigationAllowed, usesOwnPages } = require('./sites.cjs');
 
 // Where a sign-in window the person can see may go: the site itself, McMaster, and Microsoft's sign-in pages.
+// Another school's sign-in can pass through any host, so its window may load any https page.
 // Only top-level navigation is checked, so the pages' scripts and styles from asset hosts still load.
 const MICROSOFT_LOGIN_HOSTS = Object.freeze(['login.microsoftonline.com', 'login.microsoft.com', 'login.live.com']);
 
@@ -52,6 +53,7 @@ const READ_LONCAPA_PAGE = `(() => ({
 
 function shownWindowAllows(site, url) {
   if (!navigationAllowed(url)) return false;
+  if (usesOwnPages(site)) return true;
   const { hostname } = new URL(url);
   if (MICROSOFT_LOGIN_HOSTS.includes(hostname) || hostname === 'mcmaster.ca' || hostname.endsWith('.mcmaster.ca')) return true;
   return Boolean(SITES[site]) && onSite(SITES[site], url);
@@ -73,7 +75,7 @@ function createHiddenBrowser({ BrowserWindow, session, log = () => {} }) {
   const sniffing = new Map(); // partition -> the findPlaylist in progress; one at a time per partition
 
   // None of these sites needs camera, microphone, location, devices or notifications, and no page here
-  // downloads through the window: Avenue files come through session.fetch and Echo360 video through ffmpeg,
+  // downloads through the window: Brightspace files come through session.fetch and Echo360 video through ffmpeg,
   // neither of which raises will-download. Set once per partition, before any window uses it.
   function partitionSession(name) {
     const partition = session.fromPartition(name);
@@ -187,7 +189,8 @@ function createHiddenBrowser({ BrowserWindow, session, log = () => {} }) {
       destroy() { if (!window.isDestroyed()) window.destroy(); },
       isDestroyed: () => window.isDestroyed(),
       onClosed(listener) { closedListeners.add(listener); },
-      onLoaded(listener) { contents.on('did-finish-load', () => listener(contents.getURL())); },
+      // did-navigate too: a school's home page can take a long time to finish loading, or never do.
+      onLoaded(listener) { for (const event of ['did-navigate', 'did-finish-load']) contents.on(event, () => listener(contents.getURL())); },
     };
   }
 

@@ -12,7 +12,7 @@ const NOW = new Date('2026-10-20T12:00:00Z');
 const board = () => { let n = 0; return openBoard(':memory:', { now: () => new Date(NOW.getTime() + n++), makeId: () => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` }); };
 const add = (b, fields) => b.upsertFromSource({ kind: 'midterm', ...fields });
 
-// The SOCPSY 1Z03 midterm that reached the board three times: twice from Avenue's calendar (start and
+// The SOCPSY 1Z03 midterm that reached the board three times: twice from Brightspace's calendar (start and
 // end of the exam) and once from Claude reading an announcement with a long title.
 const socpsy = (b) => {
   add(b, { source: 'avenue', sourceKey: 'avenue:1:calendar-1', course: 'SOCPSY 1Z03', title: 'Midterm Exam', dueAt: '2026-10-21T15:30:00.000Z' });
@@ -20,7 +20,7 @@ const socpsy = (b) => {
   add(b, { source: 'ai', sourceKey: 'ai:1:midterm', course: 'SOCPSY 1Z03', title: 'SOCPSY 1Z03 Midterm Exam (open book, write anywhere, 11:30-12:20)', dueAt: '2026-10-21T15:30:00.000Z' });
 };
 
-test('a long Claude title matches the short Avenue one for the same exam', () => {
+test('a long Claude title matches the short Brightspace one for the same exam', () => {
   assert.ok(similar('Midterm Exam', 'SOCPSY 1Z03 Midterm Exam (open book, write anywhere, 11:30-12:20)', ['SOCPSY 1Z03']));
   assert.ok(similar('Assignment', 'Assignment', []), 'identical one-word titles still match');
   assert.ok(!similar('Midterm Exam', 'Final Exam', []));

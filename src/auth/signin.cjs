@@ -3,7 +3,7 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { nextStep, MICROSOFT_HOST, PAUSED } = require('./flows.cjs');
 const { inspectAuthPage, fillAndSubmit, fillLoncapa, clickSelector, pickAccount, actOnChallenge } = require('./page-scripts.cjs');
-const { LONCAPA_HOST } = require('../sites.cjs');
+const { LONCAPA_HOST, accountFor } = require('../sites.cjs');
 
 const TIMEOUT_MS = 3 * 60 * 1000;
 const POLL_MS = 1200;
@@ -21,8 +21,7 @@ function whereText(url) {
 }
 
 const onHost = (url, host) => { try { return new URL(url).hostname === host; } catch { return false; } };
-// LON-CAPA has its own login; every other site signs in through McMaster's Microsoft account.
-const accountFor = (site) => (site === 'loncapa' ? 'loncapa' : 'mcmaster');
+// The accounts whose passwords this module types. Another school's Brightspace is never one of them.
 const ACCOUNTS = Object.freeze(['mcmaster', 'loncapa']);
 const CHECK_PASSWORD = 'Check your password in OnTheSamePage settings.';
 const MCMASTER_ADDRESS = /@mcmaster\.ca$/i;
