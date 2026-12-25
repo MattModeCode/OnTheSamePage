@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   addCard: (input) => invoke('board:add', input),
   editCard: (id, changes, previous) => invoke('board:edit', { id, changes, previous }),
   previewTickets: (text) => invoke('board:preview', text),
+  hideDescribe: () => invoke('app:hide-describe'),
   addCards: (tickets) => invoke('board:add-many', tickets),
   doneCard: (id) => invoke('board:done', id),
   reopenCard: (id) => invoke('board:reopen', id),
