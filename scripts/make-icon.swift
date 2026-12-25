@@ -4,6 +4,7 @@ import AppKit
 // Run by scripts/make-icon.sh.
 //   make-icon app <size> <out.png>       ink tile with the cream mark (app icon, Windows tray)
 //   make-icon template <size> <out.png>  the mark alone in black on clear (macOS menu bar template)
+//   make-icon ios <size> <out.png>       the app icon without its rounded tile (iOS rounds the corners itself)
 
 let ink = NSColor(srgbRed: 0x1C / 255.0, green: 0x1C / 255.0, blue: 0x1C / 255.0, alpha: 1)
 let cream = NSColor(srgbRed: 0xEF / 255.0, green: 0xEE / 255.0, blue: 0xE5 / 255.0, alpha: 1)
@@ -28,8 +29,8 @@ func drawMark(in box: NSRect, color: NSColor, weight: Double) {
 
 func render(mode: String, size: Int) -> NSBitmapImageRep {
   let pixels = Double(size)
-  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
-                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: mode == "ios" ? 3 : 4,
+                             hasAlpha: mode != "ios", isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32)!
   NSGraphicsContext.saveGraphicsState()
   let context = NSGraphicsContext(bitmapImageRep: rep)!
   NSGraphicsContext.current = context
@@ -43,10 +44,11 @@ func render(mode: String, size: Int) -> NSBitmapImageRep {
     drawMark(in: NSRect(x: 0, y: 0, width: pixels, height: pixels), color: .black, weight: size <= 32 ? 10 : 8)
   } else {
     // macOS app icons keep about 10% clear margin around the tile.
-    let inset = size >= 128 ? pixels * 0.1 : 0
+    let inset = size >= 128 && mode == "app" ? pixels * 0.1 : 0
     let tile = NSRect(x: inset, y: inset, width: pixels - inset * 2, height: pixels - inset * 2)
     ink.setFill()
-    NSBezierPath(roundedRect: tile, xRadius: tile.width * 0.23, yRadius: tile.width * 0.23).fill()
+    let radius = mode == "app" ? tile.width * 0.23 : 0
+    NSBezierPath(roundedRect: tile, xRadius: radius, yRadius: radius).fill()
     drawMark(in: tile, color: cream, weight: size <= 32 ? 10 : 7.5)
   }
   NSGraphicsContext.restoreGraphicsState()
@@ -54,8 +56,8 @@ func render(mode: String, size: Int) -> NSBitmapImageRep {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 4, let size = Int(arguments[2]), size > 0, ["app", "template"].contains(arguments[1]) else {
-  FileHandle.standardError.write(Data("usage: make-icon app|template <size> <out.png>\n".utf8))
+guard arguments.count == 4, let size = Int(arguments[2]), size > 0, ["app", "template", "ios"].contains(arguments[1]) else {
+  FileHandle.standardError.write(Data("usage: make-icon app|template|ios <size> <out.png>\n".utf8))
   exit(2)
 }
 try! render(mode: arguments[1], size: size).representation(using: .png, properties: [:])!

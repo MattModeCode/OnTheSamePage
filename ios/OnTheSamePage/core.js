@@ -1637,6 +1637,7 @@ ${normaliseText(text)}`).digest("hex");
       var { validateLinkToken, TOKEN_PAGE } = require_link_token();
       var { laneOf } = require_lanes();
       var MAX_NAME = 60;
+      var comparable = (value) => JSON.stringify(Array.isArray(value) ? value.map(({ title, done }) => [title, done]) : value ?? null);
       function createMobileCore(host) {
         const now = host.now ?? (() => /* @__PURE__ */ new Date());
         const saved = JSON.parse(host.load() || "{}");
@@ -1707,8 +1708,8 @@ ${normaliseText(text)}`).digest("hex");
             const target = String(input.repo ?? "").trim();
             const outcome = await remoteFor(target, async () => token).checkRepo();
             if (outcome !== "ok") throw new Error(CHECK_MESSAGES[outcome]);
-            await stop();
             host.saveToken(token);
+            await stop();
             repo = target;
             name = String(input.name ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME) || "iPhone";
             save();
@@ -1732,7 +1733,12 @@ ${normaliseText(text)}`).digest("hex");
             changed();
           },
           // `changes` holds only what the person edited, so a field another device changed meanwhile is left alone.
-          edit(id, changes) {
+          // `previous` is how those fields looked when editing began, as in the desktop's board:edit.
+          edit(id, changes, previous) {
+            const card = board.get(id);
+            if (Object.keys(changes).some((key) => comparable(previous[key]) !== comparable(card?.[key]))) {
+              throw new Error("This ticket changed while you were editing. Reopen it to see the latest version.");
+            }
             board.patch(id, changes);
             changed();
           },

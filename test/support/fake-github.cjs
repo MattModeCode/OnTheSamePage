@@ -72,4 +72,9 @@ function createFakeGithub({ token = TOKEN, repo = REPO, isPrivate = true } = {})
   return { files, calls, state, fetch, listen, token, repo };
 }
 
+if (require.main === module) {
+  const port = Number(process.argv[2]) || 8787;
+  createFakeGithub().listen(port).then(() => console.log(`Fake GitHub on http://localhost:${port} with repo ${REPO}`));
+}
+
 module.exports = { createFakeGithub };

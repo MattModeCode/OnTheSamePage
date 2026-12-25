@@ -11,6 +11,8 @@ const { validateLinkToken, TOKEN_PAGE } = require('../replica/link-token.cjs');
 const { laneOf } = require('../board/lanes.cjs');
 
 const MAX_NAME = 60;
+// Swift writes object keys in no fixed order, so subtasks are compared by value.
+const comparable = (value) => JSON.stringify(Array.isArray(value) ? value.map(({ title, done }) => [title, done]) : value ?? null);
 
 // host: { deviceId, load, save, token, saveToken, fetch, setTimer, clearTimer, randomId, log, changed, now? }
 function createMobileCore(host) {
@@ -82,8 +84,8 @@ function createMobileCore(host) {
       const target = String(input.repo ?? '').trim();
       const outcome = await remoteFor(target, async () => token).checkRepo();
       if (outcome !== 'ok') throw new Error(CHECK_MESSAGES[outcome]);
-      await stop();
       host.saveToken(token);
+      await stop();
       repo = target;
       name = String(input.name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) || 'iPhone';
       save();
@@ -103,7 +105,15 @@ function createMobileCore(host) {
 
     create(input) { board.create(input); changed(); },
     // `changes` holds only what the person edited, so a field another device changed meanwhile is left alone.
-    edit(id, changes) { board.patch(id, changes); changed(); },
+    // `previous` is how those fields looked when editing began, as in the desktop's board:edit.
+    edit(id, changes, previous) {
+      const card = board.get(id);
+      if (Object.keys(changes).some((key) => comparable(previous[key]) !== comparable(card?.[key]))) {
+        throw new Error('This ticket changed while you were editing. Reopen it to see the latest version.');
+      }
+      board.patch(id, changes);
+      changed();
+    },
     done(id) { board.markDone(id); changed(); },
     reopen(id) { board.reopen(id); changed(); },
     // The title guards against a list that changed under the tap.
