@@ -9,7 +9,7 @@ const { openNotices } = require('../src/notices/store.cjs');
 // a missing element or horizontal overflow. Run with `npm run test:electron`.
 const PAGES = ['board', 'calendar', 'settings'];
 const SIZES = [[1240, 900], [760, 560]];
-const SETTINGS_SECTIONS = ['connectors', 'notifications', 'general'];
+const SETTINGS_SECTIONS = ['connectors', 'notifications', 'devices', 'general'];
 
 
 // Every visible piece of text on the current page against the first solid background behind it.

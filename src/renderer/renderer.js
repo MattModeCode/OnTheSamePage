@@ -573,6 +573,7 @@ async function start() {
     ['activity-log', activityPlaceholder],
     ['connected-list', connectorPlaceholders],
     ['settings-notifications', () => settingsPlaceholders($('settings-notifications'))],
+    ['settings-devices', () => settingsPlaceholders($('settings-devices'))],
     ['settings-general', () => settingsPlaceholders($('settings-general'))],
   ];
   const finish = regions.map(([id, placeholder]) => loading.begin($(id), { placeholder }));

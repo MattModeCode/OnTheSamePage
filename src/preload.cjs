@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   calendarAccess: (choose = false) => invoke('calendar:access', { choose: choose === true }),
   saveLinkToken: (token) => invoke('app:link-token', { token: typeof token === 'string' ? token : '' }),
   removeLinkToken: () => invoke('app:link-token-clear'),
+  openLinkTokenPage: () => invoke('app:link-token-page'),
   checkLink: (repo) => invoke('app:link-check', { repo: typeof repo === 'string' ? repo : '' }),
   onLog: (callback) => subscribe('app:log', callback),
   onSync: (callback) => subscribe('app:sync', callback),

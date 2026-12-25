@@ -45,7 +45,7 @@ function defaultsFor(platform = process.platform) {
     apiPort: 8770,
     courseRoot: platform === 'win32' ? '~\\Documents\\McMaster\\First Year' : '~/Documents/McMaster/First Year',
     keepAwake: false,
-    // Child's Math, LON-CAPA and the Brightspace deadline pass. Standby only matters with the computer link, which is hidden.
+    // Child's Math, LON-CAPA and the Brightspace deadline pass. Standby only matters while syncing with other devices.
     deadlineMode: 'on',
     link: Object.freeze({ enabled: false, repo: '', name: os.hostname().slice(0, 60) || 'This computer' }),
   });
@@ -80,7 +80,6 @@ function validateCourseRoot(input, platform, home) {
 
 // One-time changes to a settings file saved by an older version. Runs on load, before validation;
 // the schema number then makes sure it never runs again, so a later choice by the person is kept.
-// The computer link is hidden, so nothing delivers notices to a computer that does not read them itself.
 function migrateSettings(raw, { platform = process.platform } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.schema >= SETTINGS_SCHEMA) return raw;
   let migrated = { ...raw };

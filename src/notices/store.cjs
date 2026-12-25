@@ -10,15 +10,9 @@ const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { NOTICE_GROUPS, mergeNotices, toNoticeReplica } = require('../replica/merge.cjs');
 const { cardIdFor } = require('../board/card-id.cjs');
-const { clipSummary, HASH } = require('./text.cjs');
+const { HASH } = require('./text.cjs');
+const { STATUSES, NoticeError, cleanContent, checkedNotice } = require('./notice-rules.cjs');
 
-const STATUSES = Object.freeze(['unread', 'read', 'dismissed']);
-// Who wrote a summary, and whether the AI marked the post as one the student can skim. Local to this computer.
-const SUMMARY_BY = Object.freeze(['ai', 'text']);
-const PRIORITIES = Object.freeze(['normal', 'low']);
-const MAX_TITLE = 200;
-const MAX_COURSE = 60;
-const MAX_URL = 500;
 const MAX_HASHES = 5000;
 const MAX_SEEN = 20000;
 
@@ -45,41 +39,12 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS queue (source_key TEXT PRIMARY KEY, item_json TEXT NOT NULL, queued_at TEXT NOT NULL);
 `;
 
-class NoticeError extends Error {}
-
 const parseStamps = (text) => { try { const value = JSON.parse(text); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
 const toNotice = (row) => row && ({
   id: row.id, sourceKey: row.source_key, course: row.course, title: row.title, summary: row.summary,
   readFull: Boolean(row.read_full), postedAt: row.posted_at, url: row.url, summaryBy: row.summary_by, priority: row.priority, status: row.status,
   updatedAt: row.updated_at, stamps: parseStamps(row.stamps),
 });
-
-const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-const isoOrNull = (value) => {
-  if (value === null || value === undefined || value === '') return null;
-  const time = typeof value === 'string' ? Date.parse(value) : NaN;
-  if (Number.isNaN(time)) throw new NoticeError('A notice time must be an ISO 8601 date.');
-  return new Date(time).toISOString();
-};
-function cleanUrl(value) {
-  if (value === null || value === undefined || value === '') return null;
-  let url;
-  try { url = new URL(String(value)); } catch { throw new NoticeError('A notice link must be a web address.'); }
-  if (url.protocol !== 'https:' || url.href.length > MAX_URL) throw new NoticeError('A notice link must be a short https address.');
-  return url.href;
-}
-
-// The content group as it is stored: every field cleaned the same way for local and replicated notices.
-function cleanContent(input) {
-  const title = text(input.title, MAX_TITLE);
-  if (!title) throw new NoticeError('A notice needs a title.');
-  return {
-    course: text(input.course, MAX_COURSE), title, summary: clipSummary(input.summary),
-    readFull: Boolean(input.readFull), postedAt: isoOrNull(input.postedAt), url: cleanUrl(input.url),
-    summaryBy: SUMMARY_BY.includes(input.summaryBy) ? input.summaryBy : 'text',
-    priority: PRIORITIES.includes(input.priority) ? input.priority : 'normal',
-  };
-}
 
 function openNotices(file, { now = () => new Date(), deviceId = crypto.randomUUID() } = {}) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -175,7 +140,7 @@ function openNotices(file, { now = () => new Date(), deviceId = crypto.randomUUI
       try {
         for (const remote of remoteNotices) {
           let checked;
-          try { checked = this.checkReplica(remote); } catch { continue; }
+          try { checked = checkedNotice(remote); } catch { continue; }
           const local = one(checked.id);
           const { notices, changedIds: changed } = mergeNotices(local ? [toNoticeReplica(local)] : [], [checked]);
           if (!changed.length) continue;
@@ -189,12 +154,6 @@ function openNotices(file, { now = () => new Date(), deviceId = crypto.randomUUI
         throw error;
       }
       return { changedIds };
-    },
-
-    checkReplica(remote) {
-      if (!remote || typeof remote !== 'object' || typeof remote.id !== 'string' || !remote.id) throw new NoticeError('A replicated notice needs an id.');
-      if (!STATUSES.includes(remote.status)) throw new NoticeError('A replicated notice has an unknown status.');
-      return { ...remote, ...cleanContent(remote), sourceKey: `replica:${remote.id}` };
     },
 
     // Hashes of texts sent to Claude on any computer. Replicated, so neither computer sends one again.

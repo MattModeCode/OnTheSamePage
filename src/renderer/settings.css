@@ -69,14 +69,17 @@ body > svg[width="0"][height="0"] { position: absolute; width: 0; height: 0; }
   flex-wrap: wrap;
 }
 
+.settings-field input { width: min(260px, 100%); }
+#settings-devices .peers { margin-top: 10px; }
+
 @media (max-width: 720px) {
   .settings-page .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 
 @media (max-width: 520px) {
   .settings-page .group { padding-inline: 12px; }
-  .settings-page .settings-reminder { flex-wrap: wrap; gap: 8px; }
-  .settings-page .settings-reminder .row-name { flex-basis: 100%; }
+  .settings-page .settings-reminder, .settings-page .settings-field { flex-wrap: wrap; gap: 8px; }
+  .settings-page .settings-reminder .row-name, .settings-page .settings-field .row-name { flex-basis: 100%; }
   .settings-page .settings-reminder .switch { margin-inline-start: auto; }
 }
 

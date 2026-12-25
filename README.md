@@ -23,6 +23,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | **Saved site logins** | Sign in inside the app (at McMaster, one Microsoft sign-in covers Brightspace, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
 | **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
+| **Device sync and iPhone app** | Share one board between Mac, Windows and iPhone through your own private GitHub repo. See [Sync your devices](#sync-your-devices). |
 | **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
 
 <table>
@@ -47,8 +48,8 @@ Build from source (Node 22 or newer): `npm install`, then `npm run install:app` 
 <summary>Signing, Mac desktop widgets, Apple Calendar helper and development scripts</summary>
 
 - **Mac signing and widgets**: `npm run install:app` signs with an Apple Development or Developer ID identity from your keychain (`OTS_SIGN_IDENTITY` picks another) to keep Calendar permission across rebuilds and embeds desktop widgets (`scripts/build-widget.cjs`, App Group id `<your Team ID>.app.onthesamepage.widgets`). Right-click the desktop, choose **Edit Widgets** and search for OnTheSamePage for **Next due** (small) and **Next 7 days** (medium shows 3 cards, large shows 7); the app writes the next 8 open dated cards on every board change and every 15 minutes. Ad-hoc builds (`OTS_SIGN_IDENTITY=-`, including public release zips) skip widgets. Pushing a `v*` tag runs `.github/workflows/release.yml` to build all three zips.
-- **Running from source**: `npm start`, `npm run check`, `npm test`, `npm run test:electron` (`OTS_CAPTURE=<folder>` saves screenshots during the smoke test). On Mac from source, run `npm run build:helper` and `npm run setup:calendar` once for Apple Calendar. `src/sync/avenue/core.cjs` and `src/sync/echo/core.cjs` are generated from `vendor/` by `npm run build:core` (edit the TypeScript, rebuild, commit both).
-- **Layout**: `src/session/` (probes, sign-in, keep-alive), `src/sync/` (sites, scheduler, deadline mode), `src/board/` (board store, auto check-off, calendar sync, local API), `src/replica/` (merge rules, GitHub remote), `src/widgets/` and `helpers/widget/`, `src/notices/`, `src/reminders/`, `src/activity/`, `src/renderer/` (design rules in `DESIGN.md`).
+- **Running from source**: `npm start`, `npm run check`, `npm test`, `npm run test:electron` (`OTS_CAPTURE=<folder>` saves screenshots during the smoke test). On Mac from source, run `npm run build:helper` and `npm run setup:calendar` once for Apple Calendar. `src/sync/avenue/core.cjs` and `src/sync/echo/core.cjs` are generated from `vendor/` by `npm run build:core` (edit the TypeScript, rebuild, commit both). `npm run build:core` also bundles `src/mobile/` with the shared sync code into `ios/OnTheSamePage/core.js`, which the iPhone app runs. `npm run test:ios` tests that app in a simulator.
+- **Layout**: `src/session/` (probes, sign-in, keep-alive), `src/sync/` (sites, scheduler, deadline mode), `src/board/` (board store, auto check-off, calendar sync, local API), `src/replica/` (merge rules, GitHub remote), `src/mobile/` and `ios/` (iPhone app), `src/widgets/` and `helpers/widget/`, `src/notices/`, `src/reminders/`, `src/activity/`, `src/renderer/` (design rules in `DESIGN.md`).
 </details>
 
 ## First run
@@ -96,12 +97,33 @@ Use Settings for due-date notifications and the Add menu for new tickets.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
 </details>
 
-An optional hidden two-computer sync uses a private GitHub repo with `OTS_LINK=1`; open the details below to set it up.
+## Sync your devices
+
+Tickets and notices sync between Mac, Windows and iPhone through a private GitHub repo that you own. A change reaches your other open devices within about 20 seconds; changes made offline are sent later.
+
+1. Create a **private** GitHub repo that holds nothing else, such as `you/onthesamepage-sync`.
+2. In **Settings > Devices**, choose **Create a token on GitHub**. Under **Repository access**, pick only that repo. The form opens with **Contents: Read and write** filled in.
+3. Enter the repo and token, choose **Check**, then turn on **Sync tickets with my other devices**. Repeat on each device.
 
 <details>
-<summary>Hidden two-computer link (OTS_LINK=1)</summary>
-<p>Starts only with <code>OTS_LINK=1</code> (hidden from Settings). Create a private GitHub repo and a fine-grained token with <strong>Contents: Read and write</strong> on that repo only, then set the repo, computer name and token on the hidden controls. Each computer writes only <code>devices/&lt;id&gt;.json</code> (cards, notices, sync health, sign-in banner and requests such as sync now); passwords, the GitHub token and calendar event ids never leave the computer. Fields record who changed them and when so site defaults never overwrite your changes.</p>
+<summary>What is shared, and how conflicts settle</summary>
+
+- Each device writes only its own `devices/<id>.json`: tickets, notices, sync health, the sign-in banner and requests such as sync now. Passwords, the GitHub token and calendar event ids never leave the device. The app refuses to write to a public repo.
+- A ticket has four parts: its details (title, course and type), due date, status and subtasks. Each part keeps its latest change, so two devices can change different parts at once. If two devices change the same part while offline, such as ticking different subtasks, the later change wins.
+- Course sites are read on computers only. The iPhone shows what your computers found.
 </details>
+
+## iPhone app
+
+A native app for iOS 17 or newer, installed from a Mac with Xcode. It shows the board and notices, works offline, and lets you add, edit and check off tickets. It has no calendar view and sends no reminders; it syncs while it is open.
+
+1. In Xcode, add your Apple ID under **Settings > Accounts**. A free one works.
+2. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode**. Connect it to the Mac and tap **Trust**.
+3. Run `npm run install:ios`. The first time, also allow your Apple ID on the iPhone in **Settings > General > VPN & Device Management**.
+4. In the app, open **Settings** and enter the same repo and a token.
+
+With a free Apple ID the app stops opening after 7 days (**Settings** shows the date) and a phone can hold 3 such apps. Run `npm run install:ios` again to renew it; tickets and settings stay.
+
 
 Connect an MCP client (`src/mcp.cjs`) or query `127.0.0.1:8770` while OnTheSamePage is running; open the details below for client setup, local API endpoints and the `ots` CLI.
 
@@ -136,7 +158,7 @@ Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&st
 
 ## Privacy
 
-Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer, while passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
+Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer. If you turn on device sync, tickets and notices are also stored in the private GitHub repo you choose. Passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
 
 ## Licence
 

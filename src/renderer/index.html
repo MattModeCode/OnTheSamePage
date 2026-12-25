@@ -161,6 +161,7 @@
           <nav class="settings-nav" aria-label="Settings sections">
             <button type="button" data-section="connectors" aria-controls="settings-connectors" aria-current="true">Connectors</button>
             <button type="button" data-section="notifications" aria-controls="settings-notifications">Notifications</button>
+            <button type="button" data-section="devices" aria-controls="settings-devices">Devices</button>
             <button type="button" data-section="general" aria-controls="settings-general">General</button>
           </nav>
           <form id="settings-form" class="settings" novalidate>
@@ -182,6 +183,24 @@
                 </div>
               </div>
             </section>
+            <section class="group settings-load-group" id="settings-devices" data-settings-section="devices" aria-labelledby="g-devices" hidden>
+              <h2 id="g-devices">Devices</h2>
+              <div class="settings-load-content" inert>
+                <div class="rows">
+                  <label class="row"><span class="row-name">Sync tickets with my other devices</span><span id="link-state" class="row-value" role="status"></span><span class="switch"><input id="link-enabled" type="checkbox" aria-label="Sync tickets with my other devices"><span></span></span></label>
+                  <div class="row settings-field"><label class="row-name" for="link-repo">Sync repo</label><input id="link-repo" placeholder="owner/name" autocomplete="off" spellcheck="false" maxlength="140"></div>
+                  <div class="row settings-field"><label class="row-name" for="link-name">This computer’s name</label><input id="link-name" autocomplete="off" maxlength="60"></div>
+                  <div class="row settings-field"><label class="row-name" for="link-token">GitHub token</label><span id="link-token-saved" class="row-value" hidden>Saved</span><button type="button" id="link-token-remove" class="text-button" aria-label="Remove the GitHub token" hidden>Remove</button><input id="link-token" type="password" placeholder="github_pat_…" autocomplete="off" maxlength="255"><button type="button" id="link-token-save" class="chip-button" aria-label="Save the GitHub token">Save</button></div>
+                </div>
+                <p class="note">Use a private GitHub repo that holds nothing else, and a token that can only read and write it. Enter the same repo on each device.</p>
+                <div class="row-actions">
+                  <button type="button" id="link-check" class="chip-button">Check</button>
+                  <button type="button" id="link-token-page" class="text-button">Create a token on GitHub</button>
+                  <span id="link-check-result" role="status"></span>
+                </div>
+                <div id="link-peers" class="peers" role="group" aria-label="Other devices"></div>
+              </div>
+            </section>
             <section class="group settings-load-group" id="settings-general" data-settings-section="general" aria-labelledby="g-general" hidden>
               <h2 id="g-general">General</h2>
               <div class="settings-load-content" inert>
@@ -197,13 +216,6 @@
                 </div>
               </div>
             </section>
-            <!-- Kept for later: the link to other computers is managed separately. -->
-            <div class="hidden-settings" hidden>
-              <input id="link-enabled" type="checkbox"><span id="link-state"></span>
-              <input id="link-repo"><input id="link-name"><span id="link-token-saved"></span><input id="link-token" type="password">
-              <button type="button" id="link-token-save"></button><button type="button" id="link-check"></button><button type="button" id="link-token-remove"></button>
-              <span id="link-check-result"></span><div id="link-peers"></div>
-            </div>
           </form>
         </div>
       </section>

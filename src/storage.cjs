@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { SETTINGS_SCHEMA, migrateSettings, validateSettings } = require('./config.cjs');
+const { validateLinkToken } = require('./replica/link-token.cjs');
 
 const ACCOUNTS = Object.freeze(['mcmaster', 'loncapa']);
 const LINK_TOKEN_FILE = 'credentials-github.bin';
@@ -181,19 +182,6 @@ class SettingsStore {
   async forgetLinkToken() {
     await fs.rm(path.join(this.directory, LINK_TOKEN_FILE), { force: true });
   }
-}
-
-const MAX_LINK_TOKEN = 255;
-// Fine-grained tokens start github_pat_, classic ones ghp_. The charset also keeps line breaks out of the header.
-const LINK_TOKEN = /^(?:github_pat_|ghp_)[A-Za-z0-9_]+$/;
-
-// Error text never repeats the input.
-function validateLinkToken(input) {
-  const token = typeof input === 'string' ? input.trim() : '';
-  if (!token) throw new Error('Enter a GitHub token.');
-  if (token.length > MAX_LINK_TOKEN) throw new Error(`A GitHub token is at most ${MAX_LINK_TOKEN} characters.`);
-  if (!LINK_TOKEN.test(token)) throw new Error('That is not a GitHub token. It should start with github_pat_ or ghp_.');
-  return token;
 }
 
 module.exports = { SettingsStore, ACCOUNTS, LINK_TOKEN_FILE, validateLinkToken };

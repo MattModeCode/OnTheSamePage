@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuilds every icon from scripts/make-icon.swift: the macOS .icns, the Windows .ico, and the tray marks.
+# Rebuilds every icon from scripts/make-icon.swift: the macOS .icns, the Windows .ico, the iPhone icon and the tray marks.
 # The results are committed, so this only runs when the logo changes (macOS only).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +21,7 @@ for size in 16 24 32 48 64 256; do draw app "${size}" "${work}/ico/${size}.png";
 node scripts/make-ico.cjs assets/icon.ico "${work}"/ico/{16,24,32,48,64,256}.png
 
 draw app 1024 assets/icon.png
+draw ios 1024 ios/OnTheSamePage/Assets.xcassets/AppIcon.appiconset/icon.png
 draw template 16 assets/tray/trayTemplate.png
 draw template 32 assets/tray/trayTemplate@2x.png
 draw app 16 assets/tray/tray-win.png
