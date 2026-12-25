@@ -28,4 +28,5 @@ if ! xcrun devicectl device install app --quiet --timeout 120 --device "${phone}
   exit 1
 fi
 security cms -D -i "${app}/embedded.mobileprovision" > "${work}/profile.plist" 2> /dev/null
-echo "Installed on your iPhone. Run this again before $(plutil -extract ExpirationDate raw "${work}/profile.plist")."
+expires="$(plutil -extract ExpirationDate raw "${work}/profile.plist")"
+echo "Installed on your iPhone. Run this again before $(node -p 'new Date(process.argv[1]).toLocaleString("en-CA", { dateStyle: "long", timeStyle: "short" })' "${expires}")."
