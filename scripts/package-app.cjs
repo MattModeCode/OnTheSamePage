@@ -26,7 +26,7 @@ function findIdentity() {
   return listing.match(/"((?:Apple Development|Developer ID Application)[^"]+)"/)?.[1] || '-';
 }
 
-const IGNORE = [/^\/assets\/(?!tray(\/|$)|icon\.png$)/, /^\/(test|release|build|helpers|scripts|vendor|\.impeccable|\.git|\.github|\.claude)(\/|$)/, /\.md$/, /^\/\.gitattributes$/, /^\/package-lock\.json$/];
+const IGNORE = [/^\/assets\/(?!tray(\/|$)|icon\.png$)/, /^\/(test|release|build|helpers|ios|scripts|vendor|\.impeccable|\.git|\.github|\.claude)(\/|$)/, /\.md$/, /^\/\.gitattributes$/, /^\/package-lock\.json$/];
 // SHA-256 of the pinned ffmpeg-static 5.3.0 win32-x64 binary. Empty until pinned from a CI log; OTS_FFMPEG_SHA256 overrides it.
 // ffmpeg-static 5.3.0 win32-x64, as first downloaded by CI (2026-11-18); a different binary stops the package step.
 const FFMPEG_WIN32_SHA256 = '04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00';

@@ -36,10 +36,10 @@ struct SettingsView: View {
                     Button("Disconnect", role: .destructive) { work { try await core.run("disconnect") } }
                 }
         }
-        Section("Other devices") {
+        Section("Other devices, last change") {
             if core.state.devices.isEmpty { Text("No other devices yet").foregroundStyle(Color.muted) }
             ForEach(core.state.devices) { device in
-                LabeledContent(device.name, value: ISO.date(device.lastSeenAt).map { "Last change \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")
+                LabeledContent(device.name, value: ISO.date(device.lastSeenAt).map { $0.formatted(.dateTime.month(.abbreviated).day().hour().minute()) } ?? "")
             }
         }
     }

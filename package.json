@@ -1,7 +1,7 @@
 {
   "name": "onthesamepage",
   "productName": "OnTheSamePage",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Collects course deadlines, completion and notices on one board and syncs them to connected calendars.",
   "private": true,
   "main": "src/start.cjs",
@@ -17,7 +17,9 @@
     "build:helper": "node scripts/build-helper.cjs",
     "setup:calendar": "node scripts/setup-calendar.cjs",
     "package": "node scripts/package-app.cjs",
-    "install:app": "scripts/install-app.sh"
+    "install:app": "scripts/install-app.sh",
+    "install:ios": "scripts/install-ios.sh",
+    "test:ios": "scripts/test-ios.sh"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

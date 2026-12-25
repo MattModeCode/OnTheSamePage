@@ -110,7 +110,7 @@ test('check-offs, reopens, edits and subtasks sync both ways', async (t) => {
   await settle();
   assert.equal(iphone.card('Essay two').status, 'todo');
   await later();
-  iphone.call('edit', essay.id, { kind: 'exam' });
+  iphone.call('edit', essay.id, { kind: 'exam' }, { kind: essay.kind });
   await settle();
   assert.equal(mac.board.get(essay.id).kind, 'exam');
   assertSame(all);
@@ -128,7 +128,7 @@ test('offline edits on every device all survive, and the latest edit to one fiel
   mac.board.patch(lab.id, { dueAt: '2027-01-11T17:00:00.000Z' });
   pc.board.patch(lab.id, { title: 'Lab 3 report' });
   await later();
-  iphone.call('edit', lab.id, { title: 'Lab 3 write-up' });
+  iphone.call('edit', lab.id, { title: 'Lab 3 write-up' }, { title: lab.title });
   await iphone.sync();
   assert.equal(iphone.call('view').sync.state, 'error');
   github.state.offline = false;
@@ -169,7 +169,7 @@ test('a course-site refresh never undoes a check-off or a new title from the pho
   const item = { source: 'avenue', sourceKey: 'avenue:a1', course: 'ENG 1A03', title: 'Reflection', kind: 'assignment', dueAt: '2027-01-20T04:59:00.000Z', url: 'https://avenue.cllmcmaster.ca/d2l/x' };
   const { card } = mac.board.upsertFromSource(item);
   await settle();
-  iphone.call('edit', card.id, { title: 'Reflection 1' });
+  iphone.call('edit', card.id, { title: 'Reflection 1' }, { title: card.title });
   iphone.call('done', card.id);
   await settle();
   await later();
