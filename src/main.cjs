@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, Menu, Notification, Tray, shell, nativeImage, nativeTheme, net, session, safeStorage, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Notification, Tray, shell, nativeImage, nativeTheme, net, screen, session, safeStorage, powerMonitor, powerSaveBlocker } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -69,6 +69,8 @@ if (!smokeTest && !app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => showWindow());
 
 let window;
+let describeWindow;
+let describeHiddenAt = 0;
 let tray;
 let store;
 let settings;
@@ -134,6 +136,56 @@ function showWindow() {
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
+}
+
+// The app's own page. It never navigates away or opens another window.
+function createUiWindow(options) {
+  const ui = new BrowserWindow({
+    title: 'OnTheSamePage', backgroundColor: WINDOW_BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'], ...options,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,
+      nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false,
+    },
+  });
+  ui.webContents.on('will-navigate', (event) => event.preventDefault());
+  ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  return ui;
+}
+
+const DESCRIBE_SIZE = Object.freeze({ width: 420, height: 440 });
+
+// Describe it on its own, beside the tray icon: under it on a Mac, above the taskbar on Windows.
+// The window is kept after the first click, so a half-typed draft is still there the next time.
+function showDescribe(iconBounds) {
+  const { workArea } = screen.getDisplayMatching(iconBounds);
+  const { width, height } = DESCRIBE_SIZE;
+  const x = Math.round(Math.min(Math.max(iconBounds.x + iconBounds.width / 2 - width / 2, workArea.x), workArea.x + workArea.width - width));
+  const atTop = iconBounds.y < workArea.y + workArea.height / 2;
+  const y = Math.round(atTop ? Math.max(workArea.y, iconBounds.y + iconBounds.height) : workArea.y + workArea.height - height);
+  if (describeWindow) {
+    describeWindow.setPosition(x, y);
+    describeWindow.show();
+    return describeWindow;
+  }
+  describeWindow = createUiWindow({
+    ...DESCRIBE_SIZE, x, y, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    skipTaskbar: true, alwaysOnTop: true,
+    // A panel takes the keyboard without bringing the board forward, and opens over full-screen apps.
+    ...(isMac ? { type: 'panel' } : {}),
+  });
+  describeWindow.once('ready-to-show', () => { if (!smokeTest) describeWindow.show(); });
+  describeWindow.on('blur', () => { describeHiddenAt = Date.now(); describeWindow.hide(); });
+  describeWindow.on('close', (event) => { if (!quitting) { event.preventDefault(); describeWindow.hide(); } });
+  describeWindow.on('closed', () => { describeWindow = null; });
+  void describeWindow.loadFile(UI_FILE, { hash: 'describe' });
+  return describeWindow;
+}
+
+function toggleDescribe(_event, bounds) {
+  if (describeWindow?.isVisible()) { describeWindow.hide(); return; }
+  // Pressing the icon takes focus from the open window and hides it before the click arrives; that click meant close.
+  if (Date.now() - describeHiddenAt < 300) return;
+  showDescribe(bounds);
 }
 
 function appStatus() {
@@ -667,7 +719,7 @@ const WINDOW_BACKGROUND = Object.freeze({ light: '#EFEEE5', dark: '#0F0F10' });
 // "System" follows macOS; the page's own prefers-color-scheme rules follow this.
 function applyTheme() {
   nativeTheme.themeSource = settings.theme;
-  window?.setBackgroundColor(WINDOW_BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']);
+  for (const ui of [window, describeWindow]) ui?.setBackgroundColor(WINDOW_BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']);
 }
 
 // A login start stays in the tray. macOS says so itself; Windows is told by the argument the login item passes.
@@ -910,6 +962,7 @@ function registerIPC() {
   handle('app:link-token-page', () => shell.openExternal(TOKEN_PAGE));
   handle('app:link-check', async (input) => linkControl.check(input, settings));
   handle('app:show-signin', async (id) => { sessions.showSignInWindow(siteId(id)); });
+  handle('app:hide-describe', () => { describeWindow?.hide(); });
   handle('board:add', async (input) => {
     const card = board.create(input);
     ticketsAdded([card.id]);
@@ -1020,12 +1073,15 @@ function createTray() {
   const image = trayImage();
   tray = new Tray(image);
   if (image.isEmpty()) tray.setTitle('Mc');
-  tray.setToolTip('OnTheSamePage');
-  tray.setContextMenu(Menu.buildFromTemplate([
+  tray.setToolTip('OnTheSamePage: click to add tickets, right-click for the menu');
+  const menu = Menu.buildFromTemplate([
     { label: 'Open OnTheSamePage', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
-  ]));
+  ]);
+  // Not setContextMenu: on a Mac that takes over the left click too.
+  tray.on('click', toggleDescribe);
+  tray.on('right-click', () => tray.popUpContextMenu(menu));
 }
 
 // The board lives in the app's data folder; Vega reaches it only through the local API.
@@ -1077,20 +1133,13 @@ async function createWindow() {
   if (store.writeBackError) log(`Settings: the upgraded settings could not be saved (${store.writeBackError}).`, 'error');
   nativeTheme.themeSource = settings.theme;
   const startedHidden = wasStartedHidden();
-  window = new BrowserWindow({
-    title: 'OnTheSamePage', width: 1240, height: 900, minWidth: 760, minHeight: 560,
-    backgroundColor: WINDOW_BACKGROUND[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'],
+  window = createUiWindow({
+    width: 1240, height: 900, minWidth: 760, minHeight: 560,
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 9 } }
       : { icon: path.join(__dirname, '..', 'assets', 'icon.png') }),
     show: !smokeTest && !startedHidden,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true,
-      nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false,
-    },
   });
-  window.webContents.on('will-navigate', (event) => event.preventDefault());
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
   // Closing the window keeps syncing in the background; Quit lives in the tray and app menu.
@@ -1161,7 +1210,7 @@ app.whenReady().then(async () => {
     : { role: 'viewMenu' };
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, viewMenu, { role: 'windowMenu' }]));
   await createWindow();
-  if (smokeTest) await require('../scripts/electron-smoke.cjs')(window, app);
+  if (smokeTest) await require('../scripts/electron-smoke.cjs')(window, app, showDescribe);
   else createTray();
 }).catch((error) => {
   console.error(error);

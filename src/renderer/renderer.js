@@ -564,6 +564,7 @@ function bind() {
 
 async function start() {
   document.body.classList.toggle('is-mac', navigator.userAgent.includes('Mac'));
+  if (location.hash === '#describe') return; // the menu bar window: import.js runs it, without the board
   bind();
   showSection(remembered('ots.settingsSection', 'connectors'));
   showPage(location.hash.slice(1) || 'board');

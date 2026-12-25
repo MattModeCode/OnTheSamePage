@@ -455,3 +455,14 @@ body.is-mac .not-mac { display: none; }
 .import-preview .ticket-body { gap: 2px; }
 #import-message { margin-bottom: 12px; }
 #import-message.form-error { color: var(--error); }
+
+/* The menu bar window: Describe it fills it and the board stays out. */
+.describe-window { --window-bar-height: 0px; }
+.describe-window > :is(.window-bar, .app) { display: none; }
+.describe-window #import-dialog { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; }
+.describe-window #import-form { display: flex; flex-direction: column; height: 100%; padding: 18px; }
+.describe-window #import-title { margin: 0 0 12px; }
+.describe-window #import-workspace { flex: 1; min-height: 0; margin: 0 -4px 10px; padding: 4px 4px 0; overflow-y: auto; }
+.describe-window .import-preview { max-height: none; margin-bottom: 0; }
+.describe-window .import-input textarea { resize: none; }
+.describe-window .toast { bottom: 68px; }

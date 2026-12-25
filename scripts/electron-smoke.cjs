@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { screen } = require('electron');
 const { openNotices } = require('../src/notices/store.cjs');
 
 // Loads the real UI, walks every page at a wide and a narrow desktop window, and fails on
@@ -49,7 +50,7 @@ const SAMPLE_LINK = JSON.stringify({
   }],
 });
 
-module.exports = async function smoke(window, app) {
+module.exports = async function smoke(window, app, showDescribe) {
   const failures = [];
   const run = async (label, code) => {
     try {
@@ -816,6 +817,28 @@ module.exports = async function smoke(window, app) {
       }
     }
 
+    // The menu bar window: Describe it alone, inside the screen, adding to the same board.
+    const describe = showDescribe({ x: 0, y: 0, width: 30, height: 24 });
+    const place = describe.getBounds();
+    const { workArea } = screen.getDisplayMatching(place);
+    if (place.x < workArea.x || place.y < workArea.y || place.y + place.height > workArea.y + workArea.height) failures.push(`menu bar window is off the screen: ${JSON.stringify(place)}`);
+    const alone = await describe.webContents.executeJavaScript(`(async () => {
+      const get = (id) => document.getElementById(id);
+      const until = async (check) => { for (let i = 0; i < 100 && !check(); i += 1) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(check()); };
+      const opened = await until(() => get('import-dialog').open);
+      const onlyDialog = getComputedStyle(document.querySelector('.app')).display === 'none';
+      get('import-text').value = 'Menu bar lab report tomorrow at 5pm';
+      get('import-text').dispatchEvent(new Event('input'));
+      const previewed = await until(() => !get('import-submit').disabled);
+      const button = get('import-submit').getBoundingClientRect();
+      const fits = document.documentElement.scrollWidth <= innerWidth && button.bottom <= innerHeight;
+      get('import-submit').click();
+      const ready = await until(() => get('import-dialog').open && !get('import-text').value && !get('toast').hidden);
+      return { opened, onlyDialog, previewed, fits, ready, toast: get('toast').textContent };
+    })()`, true);
+    if (!alone.opened || !alone.onlyDialog || !alone.previewed || !alone.fits || !alone.ready || alone.toast !== 'Added 1 ticket.') failures.push(`menu bar window: ${JSON.stringify(alone)}`);
+    const onBoard = await run('menu bar ticket', `window.ots.initial().then(({ cards }) => cards.some((card) => /menu bar lab report/i.test(card.title) && card.dueAt))`);
+    if (!onBoard) failures.push('the menu bar ticket is not on the board');
   } catch (error) {
     failures.push(error.message);
   }

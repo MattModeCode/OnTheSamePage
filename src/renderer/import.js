@@ -18,6 +18,8 @@
   let saving = false;
   let revision = 0;
   const removed = new Set();
+  // The menu bar window is this dialog alone. It is always open there, and closing it hides the window.
+  const alone = location.hash === '#describe';
   const edited = new Map();
   // Keep edits on unchanged lines as the person continues typing, even for repeated titles.
   function withKeys(found) {
@@ -141,7 +143,8 @@
 
   function open() {
     reset();
-    dialog.showModal();
+    if (alone) dialog.show();
+    else dialog.showModal();
     draft.focus();
     void refresh();
   }
@@ -149,6 +152,19 @@
   window.importTasks = { open };
   draft.addEventListener('input', refresh);
   $('import-form').addEventListener('submit', onSubmit);
-  $('import-close').addEventListener('click', () => dialog.close());
+  $('import-close').addEventListener('click', () => (alone ? api.hideDescribe() : dialog.close()));
   dialog.addEventListener('close', () => { if (!dialog.open) reset(); });
+  if (alone) {
+    document.body.classList.add('describe-window');
+    dialog.addEventListener('close', open);
+    window.addEventListener('focus', () => {
+      if ($('ticket-dialog').open) return;
+      draft.focus();
+      void refresh(); // a draft left overnight has a new "tomorrow"
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.isComposing && !$('ticket-dialog').open) api.hideDescribe();
+    });
+    open();
+  }
 })();
