@@ -1,7 +1,7 @@
 {
   "name": "onthesamepage",
   "productName": "OnTheSamePage",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Collects course deadlines, completion and notices on one board and syncs them to connected calendars.",
   "private": true,
   "main": "src/start.cjs",
