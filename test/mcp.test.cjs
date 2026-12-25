@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { openBoard } = require('../src/board/store.cjs');
@@ -90,7 +91,7 @@ test('an MCP client can add, list, change and finish tickets', { timeout: 10000 
   const hello = await send('initialize', { protocolVersion: '2025-06-18' });
   assert.equal(hello.result.protocolVersion, '2025-06-18');
   const { result } = await send('tools/list');
-  assert.deepEqual(result.tools.map(({ name }) => name), ['create_tickets', 'list_tickets', 'update_ticket', 'complete_ticket']);
+  assert.deepEqual(result.tools.map(({ name }) => name), ['create_tickets', 'list_tickets', 'get_ticket', 'list_courses', 'list_notices', 'update_ticket', 'set_subtask', 'complete_ticket', 'reopen_ticket']);
 
   const steps = [{ title: 'Draft', done: false }];
   const added = await call('create_tickets', { tickets: [{ title: 'Quiz', dueAt: 'someday' }, { title: 'Essay', dueAt: '2026-12-12', subtasks: steps }] });
@@ -127,4 +128,47 @@ test('an MCP client can add, list, change and finish tickets', { timeout: 10000 
   releaseChange();
   assert.equal((await importing)[0].outcome, 'added');
   assert.equal(board.list().filter(({ title }) => title === ticket.title).length, 1);
+});
+
+// A client in a Docker container: the app's own HTTP endpoint, reached under Docker's name for this computer.
+test('a container reaches MCP over HTTP with the token, and nothing else', { timeout: 10000 }, async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ots-mcp-http-'));
+  const board = openBoard(':memory:');
+  const token = loadOrCreateToken(directory);
+  const api = createBoardApi({ board, token, port: 0, mcp: createServer({ directory }) });
+  t.after(async () => { await api.close(); board.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const port = await api.listen();
+  fs.writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({ apiPort: port }));
+
+  const send = ({ message, method = 'POST', route = '/mcp', headers }) => new Promise((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port, method, path: route, headers: { host: `host.docker.internal:${port}`, authorization: `Bearer ${token}`, ...headers } }, async (response) => {
+      const body = Buffer.concat(await response.toArray()).toString('utf8');
+      resolve({ status: response.statusCode, body: body && JSON.parse(body) });
+    }).on('error', reject);
+    request.end(message && JSON.stringify({ jsonrpc: '2.0', ...message }));
+  });
+  const ping = { id: 1, method: 'ping' };
+  assert.equal((await send({ message: ping, headers: { authorization: 'Bearer wrong' } })).status, 401);
+  assert.equal((await send({ message: ping, headers: { host: `evil.example:${port}` } })).status, 403);
+  assert.equal((await send({ method: 'GET', route: '/cards' })).status, 403);
+  assert.equal((await send({ method: 'GET' })).status, 405);
+  assert.equal((await send({ message: ping, headers: { 'mcp-protocol-version': '1999-01-01' } })).status, 400);
+  assert.deepEqual(await send({ message: { method: 'notifications/initialized' } }), { status: 202, body: '' });
+  assert.equal((await send({ message: { id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } } })).body.result.serverInfo.name, 'onthesamepage');
+
+  const call = async (name, args = {}) => {
+    const { result } = (await send({ message: { id: 1, method: 'tools/call', params: { name, arguments: args } }, headers: { 'mcp-protocol-version': '2025-11-25' } })).body;
+    return result.isError ? { error: result.content[0].text } : JSON.parse(result.content[0].text);
+  };
+  const [{ id }] = await call('create_tickets', { tickets: [{ title: 'Poster', course: 'Side project', dueAt: '2026-12-20' }, { title: 'Essay', course: 'ENGLISH 1A03' }] });
+  // Calls at the same time each keep the other's subtask.
+  await Promise.all(['Print', 'Draft'].map((title) => call('set_subtask', { id, title })));
+  await call('set_subtask', { id, title: 'Draft', done: true });
+  assert.deepEqual((await call('get_ticket', { id })).subtasks.toSorted((a, b) => a.title.localeCompare(b.title)), [{ title: 'Draft', done: true }, { title: 'Print', done: false }]);
+  assert.match((await call('set_subtask', { id, title: ' ' })).error, /title/);
+  assert.deepEqual((await call('list_tickets', { course: 'side project' })).map(({ title }) => title), ['Poster']);
+  assert.deepEqual((await call('list_tickets', { search: 'draft' })).map(({ title }) => title), ['Poster']);
+  assert.equal((await call('complete_ticket', { id })).status, 'done');
+  assert.deepEqual((await call('list_courses')).map(({ course, open }) => [course, open]).toSorted(), [['ENGLISH 1A03', 1], ['Side project', 0]]);
+  assert.equal((await call('reopen_ticket', { id })).status, 'todo');
 });

@@ -23,7 +23,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | **Saved site logins** | Sign in inside the app (at McMaster, one Microsoft sign-in covers Brightspace, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
 | **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
-| **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
+| **Local MCP server** | Connect an MCP client (`src/mcp.cjs`, or `/mcp` over HTTP) or query the local API on `127.0.0.1:8770` while the app is running. |
 
 <table>
   <tr>
@@ -107,7 +107,9 @@ Connect an MCP client (`src/mcp.cjs`) or query `127.0.0.1:8770` while OnTheSameP
 <details>
 <summary>MCP client setup, local API endpoints and ots CLI</summary>
 
-Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update and complete tickets directly (skipping the **Describe it** preview). ChatGPT on the web cannot reach this local server.
+Keep OnTheSamePage running to connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` (`apiPort` in settings) with `Authorization: Bearer <token>` from `api-token` in `~/Library/Application Support/OnTheSamePage/` (Mac) or `%APPDATA%\OnTheSamePage\` (Windows). MCP calls list, add, update, complete and reopen tickets directly (skipping the **Describe it** preview), and read courses and notices. No tool deletes anything. ChatGPT on the web cannot reach this local server.
+
+**Over HTTP** (for example a bot running in Docker): use `http://127.0.0.1:8770/mcp`, or `http://host.docker.internal:8770/mcp` from a Docker Desktop container, with the same bearer token. It is a stateless Streamable HTTP endpoint. Containers can reach only `/mcp` under Docker's name for this computer, not the endpoints below.
 
 Packaged builds set `ELECTRON_RUN_AS_NODE=1` and pass the app executable and `src/mcp.cjs` inside `app.asar` (from source, use `node src/mcp.cjs` without `ELECTRON_RUN_AS_NODE`):
 - **Mac**: `/Applications/OnTheSamePage.app/Contents/MacOS/OnTheSamePage` and `/Applications/OnTheSamePage.app/Contents/Resources/app.asar/src/mcp.cjs`
@@ -130,7 +132,7 @@ args = ['ELECTRON_RUN_AS_NODE=1', '/Applications/OnTheSamePage.app/Contents/MacO
 ```
 Tickets accept up to 50 subtasks as an array of `{title, done?}` objects. A PATCH with `subtasks` replaces the list. Omit the field to keep the current list.
 
-Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?, subtasks?}`), `POST /cards/import` (`card: null` if unchanged, `updated: true` if subtasks merged), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
+Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?, subtasks?}`), `POST /cards/import` (`card: null` if unchanged, `updated: true` if subtasks merged), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/subtasks` (`{title, done?}` adds or checks one subtask), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
 </details>
 
 ## Privacy

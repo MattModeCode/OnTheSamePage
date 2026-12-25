@@ -24,6 +24,7 @@ const { decideDeadlineRun } = require('./sync/deadline-mode.cjs');
 const { loadLedger } = require('./sync/ledger.cjs');
 const { openBoard } = require('./board/store.cjs');
 const { createBoardApi } = require('./board/api.cjs');
+const { createServer: createMcpServer } = require('./mcp.cjs');
 const { extractTickets } = require('./ai/providers.cjs');
 const { MAX_TICKETS, cleanTicket, addTickets } = require('./ai/ticket.cjs');
 const { loadOrCreateToken } = require('./board/token.cjs');
@@ -1047,7 +1048,7 @@ async function startBoard() {
   notices = openNotices(path.join(directory, 'notices.db'), { deviceId });
   if (smokeTest) return;
   boardApi = createBoardApi({
-    board, notices, token: loadOrCreateToken(directory), port: settings.apiPort,
+    board, notices, mcp: createMcpServer({ directory }), token: loadOrCreateToken(directory), port: settings.apiPort,
     onChange: (card, change) => change === 'created' ? ticketsAdded([card.id]) : afterCardChanges([card.id]),
     onSyncRequest: requestSync, isSourceEnabled: siteEnabled,
     getStatus: () => buildStatus({ device: deviceInfo(), localHealth: localHealth(), peers: replicator?.peers() ?? [] }),

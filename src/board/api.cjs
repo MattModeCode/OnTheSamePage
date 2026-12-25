@@ -5,15 +5,19 @@ const crypto = require('node:crypto');
 const { BoardError } = require('./store.cjs');
 const { laneOf } = require('./lanes.cjs');
 const { SITES } = require('../sites.cjs');
+const { PROTOCOLS } = require('../mcp.cjs');
 
 const HOST = '127.0.0.1';
+const MCP_PATH = '/mcp';
+// The name Docker gives this computer inside a container. Only MCP answers to it.
+const DOCKER_HOST = 'host.docker.internal';
 const MAX_BODY_BYTES = 64 * 1024;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 const NOTICE_STATUSES = ['unread', 'read', 'dismissed'];
 const SYNC_PATH = /^\/sync\/([^/]{1,64})$/;
 // One sync request per source in this window, so a looping caller cannot hammer the sites' sign-in.
 const SYNC_COOLDOWN_MS = 30 * 1000;
-const CARD_PATH = /^\/cards\/([0-9a-f-]{8,64})(\/done|\/reopen)?$/;
+const CARD_PATH = /^\/cards\/([0-9a-f-]{8,64})(\/done|\/reopen|\/subtasks)?$/;
 
 function tokenMatches(header, token) {
   const given = Buffer.from(String(header || '').replace(/^Bearer\s+/i, ''));
@@ -21,7 +25,7 @@ function tokenMatches(header, token) {
   return given.length === wanted.length && crypto.timingSafeEqual(given, wanted);
 }
 
-function readJson(request) {
+function readBody(request) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -30,20 +34,24 @@ function readJson(request) {
       if (size > MAX_BODY_BYTES) { reject(new BoardError('Request body too large.', 413)); request.destroy(); return; }
       chunks.push(chunk);
     });
-    request.on('end', () => {
-      if (size === 0) { resolve({}); return; }
-      try {
-        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
-        resolve(body);
-      } catch { reject(new BoardError('The body must be a JSON object.')); }
-    });
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     request.on('error', reject);
   });
 }
 
+async function readJson(request) {
+  const text = await readBody(request);
+  if (!text) return {};
+  try {
+    const body = JSON.parse(text);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
+    return body;
+  } catch { throw new BoardError('The body must be a JSON object.'); }
+}
+
 // The board as Vega sees it. Every change goes through `onChange` so the calendar follows.
-function createBoardApi({ board, notices = null, token, port, now = () => new Date(), onChange = async () => {}, getStatus = null, onSyncRequest = null, isSourceEnabled = () => true }) {
+// `mcp` answers one JSON-RPC message (see mcp.cjs), served as MCP's Streamable HTTP transport.
+function createBoardApi({ board, notices = null, mcp = null, token, port, now = () => new Date(), onChange = async () => {}, getStatus = null, onSyncRequest = null, isSourceEnabled = () => true }) {
   const lastSyncRequest = new Map();
   const present = (card) => {
     const { stamps, edits, reopenMark, progressDone, progressTotal, ...visible } = card;
@@ -55,6 +63,13 @@ function createBoardApi({ board, notices = null, token, port, now = () => new Da
   async function route(request, url) {
     const { pathname } = url;
     if (request.method === 'GET' && pathname === '/health') return [200, { ok: true }];
+    if (pathname === MCP_PATH && mcp) {
+      if (request.method !== 'POST') throw new BoardError('Send MCP messages with POST.', 405);
+      const version = request.headers['mcp-protocol-version'];
+      if (version && !PROTOCOLS.includes(version)) throw new BoardError('Unsupported MCP protocol version.');
+      const reply = await mcp(await readBody(request));
+      return reply ? [200, reply] : [202];
+    }
     if (request.method === 'GET' && pathname === '/status' && getStatus) return [200, getStatus()];
     if (request.method === 'GET' && pathname === '/cards') {
       const status = url.searchParams.get('status') || undefined;
@@ -94,6 +109,11 @@ function createBoardApi({ board, notices = null, token, port, now = () => new Da
       await changed(card, 'edited');
       return [200, { card: present(board.get(card.id)) }];
     }
+    if (match && request.method === 'POST' && match[2] === '/subtasks') {
+      const card = board.setSubtask(match[1], await readJson(request));
+      await changed(card, 'edited');
+      return [200, { card: present(board.get(card.id)) }];
+    }
     if (match && request.method === 'POST' && match[2]) {
       const reopening = match[2] === '/reopen';
       const card = reopening ? board.reopen(match[1]) : board.markDone(match[1]);
@@ -130,7 +150,8 @@ function createBoardApi({ board, notices = null, token, port, now = () => new Da
       const url = new URL(request.url, `http://${HOST}`);
       const host = request.headers.host || '';
       const bound = server.address()?.port ?? port;
-      if (![`${HOST}:${bound}`, `localhost:${bound}`].includes(host)) { send(403, { error: 'Forbidden.' }); return; }
+      const names = [HOST, 'localhost', ...(url.pathname === MCP_PATH ? [DOCKER_HOST] : [])];
+      if (!names.some((name) => host === `${name}:${bound}`)) { send(403, { error: 'Forbidden.' }); return; }
       if (!tokenMatches(request.headers.authorization, token)) { send(401, { error: 'Missing or wrong bearer token.' }); return; }
       const [status, body] = await route(request, url);
       send(status, body);

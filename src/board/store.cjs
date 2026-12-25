@@ -394,6 +394,14 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       return one(id);
     },
 
+    // One subtask by title, leaving the rest, so callers at the same time cannot overwrite each other's list.
+    setSubtask(id, input) {
+      const { subtasks } = must(id);
+      const [subtask] = checkedSubtasks([input]);
+      const index = subtasks.findIndex(({ title }) => title === subtask.title);
+      return this.patch(id, { subtasks: index < 0 ? [...subtasks, subtask] : subtasks.with(index, subtask) });
+    },
+
     // A card ticked off by mistake goes back to the list. Archived cards stay archived: those include merged duplicates.
     // What the source reports at that moment is remembered, so automatic check-off waits for it to change.
     reopen(id) {
