@@ -33,6 +33,7 @@ const { mergeDuplicates } = require('./board/dedupe.cjs');
 const { getDeviceId } = require('./device-id.cjs');
 const { createGithubRemote } = require('./replica/remote-github.cjs');
 const { createReplicator } = require('./replica/replicator.cjs');
+const { TOKEN_PAGE } = require('./replica/link-token.cjs');
 const { AUTH_STATES } = require('./replica/replica-file.cjs');
 const { buildStatus } = require('./replica/status.cjs');
 const { createLinkControl, buildLinkState, nextBanner, createRequestHandler, handledFile } = require('./replica/link-control.cjs');
@@ -50,8 +51,6 @@ const { isTeamsUrl } = require('./connectors/sync.cjs');
 const { openActivityLog } = require('./activity-log.cjs');
 
 const LANE_REFRESH_MS = 60 * 60 * 1000;
-// The computer link is available only when explicitly requested.
-const LINK_AVAILABLE = process.env.OTS_LINK === '1';
 // Standby waits this long for the link's first pull, so a launch does not run what the other computer already has.
 const LINK_SETTLE_MS = 5 * 60 * 1000;
 // Windows has no "opened at login" flag; the login item passes this argument instead.
@@ -205,7 +204,7 @@ const deviceInfo = () => ({ id: deviceId, name: settings.link.name, platform: pr
 const linkState = () => buildLinkState({ settings, hasToken: linkHasToken, status: replicator?.status(), peers: replicator?.peers() ?? [] });
 const publishLink = () => send('app:link', linkState());
 
-// Starts, restarts or stops the link to the other computers to match the settings and the saved token.
+// Starts, restarts or stops the link to the other devices to match the settings and the saved token.
 // One change at a time, so a token save and a settings save cannot start two replicators.
 let linkRun = Promise.resolve();
 function applyLink() {
@@ -222,8 +221,7 @@ async function startLink() {
   linkHasToken = await linkControl.hasToken();
   if (shuttingDown) return;
   const wasRunning = Boolean(previous);
-  // The computer link is hidden from the app; it starts only with OTS_LINK=1.
-  if (smokeTest || !LINK_AVAILABLE || !settings.link.enabled) { if (wasRunning) log('Link to your other computers is off.'); return; }
+  if (smokeTest || !settings.link.enabled) { if (wasRunning) log('Link to your other devices is off.'); return; }
   if (!linkHasToken) { log('Link is on, but no GitHub token is saved.'); return; }
   const [owner, repo] = settings.link.repo.split('/');
   const handled = handledFile(path.join(app.getPath('userData'), 'link-requests.json'));
@@ -247,7 +245,7 @@ async function startLink() {
   replicator.onChange(publishLink);
   linkStartedAt = Date.now();
   void replicator.start();
-  log('Link to your other computers is on.');
+  log('Link to your other devices is on.');
 }
 
 // A request that gets no answer must fail, not hang the whole site's sync. Only the wait for the response is capped,
@@ -909,6 +907,7 @@ function registerIPC() {
   // The token is write-only from the window: it learns hasToken and nothing more.
   handle('app:link-token', async (input) => { await linkControl.saveToken(input); return linkState(); });
   handle('app:link-token-clear', async () => { await linkControl.clearToken(); return linkState(); });
+  handle('app:link-token-page', () => shell.openExternal(TOKEN_PAGE));
   handle('app:link-check', async (input) => linkControl.check(input, settings));
   handle('app:show-signin', async (id) => { sessions.showSignInWindow(siteId(id)); });
   handle('board:add', async (input) => {

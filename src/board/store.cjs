@@ -7,29 +7,16 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { laneOf, DAY_MS, ARCHIVE_AFTER_DAYS } = require('./lanes.cjs');
-const { CARD_GROUPS, mergeCards, toReplica, clampStamps } = require('../replica/merge.cjs');
+const { CARD_GROUPS, mergeCards, toReplica } = require('../replica/merge.cjs');
 const { cardIdFor } = require('./card-id.cjs');
-const { winnerId } = require('../replica/clash.cjs');
+const {
+  KINDS, BoardError, cleanTitle, cleanCourse, cleanKind, cleanDue, cleanCount, cleanUrl,
+  checkedSubtasks, mergeSubtasks, groupOf, checkedReplica, patchChanges, settleClash,
+} = require('./card-rules.cjs');
 const { ensureTicketColumns, SCHEMA_VERSION, backupBeforeV2, migrateToV2 } = require('./migrate.cjs');
 const { progressKey } = require('./auto-done.cjs');
-const { LATEST_DUE_YEAR, MAX_SUBTASKS, cleanTicket, cleanSubtasks, sameTicket } = require('../ai/ticket.cjs');
+const { MAX_SUBTASKS, cleanTicket, sameTicket } = require('../ai/ticket.cjs');
 const { resolveCourse, DISCIPLINES } = require('./course.cjs');
-
-const KINDS = Object.freeze(['assignment', 'midterm', 'exam', 'lab', 'quiz', 'other']);
-const MAX_TITLE = 200;
-const MAX_COURSE = 60;
-const STATUSES = Object.freeze(['todo', 'done', 'archived']);
-const SOURCES = Object.freeze(['avenue', 'echo', 'childsmath', 'loncapa', 'ai', 'manual']);
-const MAX_PROGRESS = 100000;
-const MAX_SOURCE_KEY = 200;
-// A replicated stamp is never trusted further ahead of this computer's clock than this.
-const MAX_STAMP_AHEAD_MS = 5 * 60 * 1000;
-const DEVICE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const isoOrNull = (value) => {
-  if (typeof value !== 'string') return null;
-  const time = Date.parse(value);
-  return Number.isNaN(time) ? null : new Date(time).toISOString();
-};
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -50,90 +37,6 @@ CREATE TABLE IF NOT EXISTS cards (
 CREATE INDEX IF NOT EXISTS cards_status_due ON cards (status, due_at);
 `;
 
-class BoardError extends Error {
-  constructor(message, code = 400) {
-    super(message);
-    this.code = code;
-  }
-}
-
-const mustBeText = (value, name) => { if (value !== null && value !== undefined && typeof value !== 'string') throw new BoardError(`${name} must be text.`); };
-
-function cleanTitle(value) {
-  mustBeText(value, 'title');
-  const title = String(value ?? '').replace(/\s+/g, ' ').trim();
-  if (!title) throw new BoardError('A card needs a title.');
-  if (title.length > MAX_TITLE) throw new BoardError(`A title can be at most ${MAX_TITLE} characters.`);
-  return title;
-}
-
-function cleanCourse(value) {
-  mustBeText(value, 'course');
-  const course = String(value ?? '').replace(/\s+/g, ' ').trim();
-  if (course.length > MAX_COURSE) throw new BoardError(`A course can be at most ${MAX_COURSE} characters.`);
-  return course;
-}
-
-function cleanKind(value) {
-  const kind = value ?? 'assignment';
-  if (!KINDS.includes(kind)) throw new BoardError(`kind must be one of ${KINDS.join(', ')}.`);
-  return kind;
-}
-
-// Cards keep due dates as UTC ISO strings so ordering and comparisons are plain string and number work.
-function cleanDue(value) {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value !== 'string') throw new BoardError('dueAt must be an ISO 8601 date.');
-  const time = Date.parse(value);
-  if (Number.isNaN(time) || new Date(time).getUTCFullYear() > LATEST_DUE_YEAR) throw new BoardError('dueAt must be an ISO 8601 date.');
-  return new Date(time).toISOString();
-}
-
-function checkedSubtasks(value) {
-  try { return cleanSubtasks(value); }
-  catch (error) { throw new BoardError(error.message); }
-}
-
-// Match repeated titles one-to-one so importing the same checklist twice is harmless.
-function mergeSubtasks(existing, incoming) {
-  const subtasks = existing.map((task) => ({ ...task }));
-  const unmatched = [...subtasks];
-  for (const task of incoming) {
-    const index = unmatched.findIndex((other) => other.title === task.title);
-    if (index < 0) subtasks.push(task);
-    else {
-      unmatched[index].done ||= task.done;
-      unmatched.splice(index, 1);
-    }
-  }
-  return subtasks;
-}
-
-// Only explicit edits override later course-site refreshes.
-function checkedEdits(value = {}) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BoardError('Invalid ticket edits.');
-  const edits = {};
-  if ('title' in value) edits.title = cleanTitle(value.title);
-  if ('course' in value) edits.course = cleanCourse(value.course);
-  if ('kind' in value) edits.kind = cleanKind(value.kind);
-  return edits;
-}
-
-function cleanCount(value, name) {
-  if (value === null || value === undefined) return null;
-  if (!Number.isInteger(value) || value < 0 || value > MAX_PROGRESS) throw new BoardError(`${name} must be a whole number from 0 to ${MAX_PROGRESS}.`);
-  return value;
-}
-
-function cleanUrl(value) {
-  if (value === null || value === undefined || value === '') return null;
-  mustBeText(value, 'url');
-  let url;
-  try { url = new URL(value); } catch { throw new BoardError('url must be a web address.'); }
-  if (!/^https?:$/.test(url.protocol)) throw new BoardError('url must be a web address.');
-  return url.href;
-}
-
 const parseStamps = (text) => { try { const stamps = JSON.parse(text); return stamps && typeof stamps === 'object' ? stamps : {}; } catch { return {}; } };
 
 // Card field -> column. Fields inside a replicated group are stamped when written; reopenMark is local only.
@@ -144,8 +47,6 @@ const COLUMNS = Object.freeze({
   progressDone: 'progress_done', progressTotal: 'progress_total', submittedAt: 'submitted_at',
   reopenMark: 'reopen_mark', subtasks: 'subtasks', edits: 'edits',
 });
-const groupOf = (field) => Object.keys(CARD_GROUPS).find((group) => CARD_GROUPS[group].includes(field));
-
 const toCard = (row) => row && ({
   id: row.id, source: row.source, sourceKey: row.source_key, course: row.course, title: row.title,
   kind: row.kind, url: row.url, dueAt: row.due_at, sourceDueAt: row.source_due_at, duePinned: Boolean(row.due_pinned),
@@ -218,31 +119,6 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
       .run(id, card.source, card.sourceKey, card.course, card.title, card.kind, card.url ?? null, card.dueAt, card.dueAt,
         JSON.stringify(card.subtasks ?? []), card.progressDone ?? null, card.progressTotal ?? null, card.submittedAt ?? null, stamp.at, stamp.at, JSON.stringify(stamps));
     return one(id);
-  }
-
-  // A stamp from another computer names a device id, and is never later than a few minutes from now here.
-  function checkedStamps(stamps) {
-    const named = Object.fromEntries(Object.entries(stamps && typeof stamps === 'object' ? stamps : {})
-      .filter(([, value]) => typeof value?.by === 'string' && DEVICE_ID.test(value.by)));
-    return clampStamps(named, now().getTime() + MAX_STAMP_AHEAD_MS);
-  }
-
-  // Remote cards come from another computer, so every field is checked before it is stored.
-  function checkedReplica(remote) {
-    if (!remote || typeof remote !== 'object' || typeof remote.id !== 'string' || !remote.id) throw new BoardError('A replicated card needs an id.');
-    if (!STATUSES.includes(remote.status)) throw new BoardError('A replicated card has an unknown status.');
-    if (!SOURCES.includes(remote.source) || typeof remote.sourceKey !== 'string' || !remote.sourceKey || remote.sourceKey.length > MAX_SOURCE_KEY) {
-      throw new BoardError('A replicated card needs a known source and key.');
-    }
-    if (remote.doneBy !== null && remote.doneBy !== undefined && !['user', 'auto'].includes(remote.doneBy)) throw new BoardError('A replicated card has an unknown doneBy.');
-    return {
-      ...remote, subtasks: checkedSubtasks(remote.subtasks), edits: checkedEdits(remote.edits),
-      title: cleanTitle(remote.title), course: cleanCourse(remote.course), kind: cleanKind(remote.kind),
-      dueAt: cleanDue(remote.dueAt), sourceDueAt: cleanDue(remote.sourceDueAt), duePinned: Boolean(remote.duePinned),
-      doneAt: cleanDue(remote.doneAt), submittedAt: cleanDue(remote.submittedAt), url: cleanUrl(remote.url),
-      progressDone: cleanCount(remote.progressDone, 'progressDone'), progressTotal: cleanCount(remote.progressTotal, 'progressTotal'),
-      createdAt: isoOrNull(remote.createdAt), updatedAt: isoOrNull(remote.updatedAt), stamps: checkedStamps(remote.stamps),
-    };
   }
 
   function writeReplica(merged, local, reopened) {
@@ -375,21 +251,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     },
 
     patch(id, input) {
-      const card = must(id);
-      const next = {
-        title: 'title' in input ? cleanTitle(input.title) : card.title,
-        course: 'course' in input ? cleanCourse(input.course) : card.course,
-        kind: 'kind' in input ? cleanKind(input.kind) : card.kind,
-        dueAt: 'dueAt' in input ? cleanDue(input.dueAt) : card.dueAt,
-      };
-      next.duePinned = card.source !== 'manual' && next.dueAt !== card.dueAt ? true : card.duePinned;
-      const changes = Object.fromEntries(Object.entries(next).filter(([field, value]) => value !== card[field]));
-      const edits = checkedEdits(changes);
-      if (Object.keys(edits).length) changes.edits = { ...card.edits, ...edits };
-      if ('subtasks' in input) {
-        const subtasks = checkedSubtasks(input.subtasks);
-        if (JSON.stringify(subtasks) !== JSON.stringify(card.subtasks)) changes.subtasks = subtasks;
-      }
+      const changes = patchChanges(must(id), input);
       update(id, changes, 'user');
       return one(id);
     },
@@ -466,7 +328,7 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     // A user reopen from elsewhere is remembered, so automatic check-off waits for the source to change.
     applyReplica(remoteCards) {
       if (!Array.isArray(remoteCards)) throw new BoardError('Replicated cards must be a list.');
-      const checked = remoteCards.map(checkedReplica);
+      const checked = remoteCards.map((card) => checkedReplica(card, now().getTime()));
       const changedIds = [];
       const skippedIds = [];
       db.exec('BEGIN');
@@ -500,20 +362,14 @@ function openBoard(file, { now = () => new Date(), makeId = () => crypto.randomU
     // The survivor keeps its own calendar event; the loser's moves over only when the survivor has none,
     // and otherwise comes back as orphanedEventId for the caller to remove from the calendar.
     resolveKeyClash(remoteCard) {
-      const remote = checkedReplica(remoteCard);
+      const remote = checkedReplica(remoteCard, now().getTime());
       const local = toCard(db.prepare('SELECT * FROM cards WHERE source_key = ?').get(remote.sourceKey));
       if (!local || local.id === remote.id) return { winnerId: local?.id ?? remote.id, removedId: null, changed: false, orphanedEventId: null };
-      const keepId = winnerId(remote.sourceKey, local.id, remote.id);
-      const localWins = keepId === local.id;
       // If the remote card's id already exists here under another key, its own history merges in first.
-      const sameId = localWins ? null : one(remote.id);
-      const winner = localWins ? toReplica(local)
-        : toReplica(sameId ? mergeCards([toReplica(sameId)], [remote]).cards[0] : remote);
-      const loser = { ...toReplica(localWins ? remote : local), id: keepId };
-      const { cards, changedIds } = mergeCards([winner], [loser]);
+      const sameId = one(remote.id);
+      const { keepId, localWins, merged, changed } = settleClash(local, remote, sameId);
       // The local card already holds everything the remote loser carries: nothing to write.
-      if (localWins && !changedIds.length) return { winnerId: keepId, removedId: remote.id, changed: false, orphanedEventId: null };
-      const merged = toReplica(cards[0]);
+      if (!changed) return { winnerId: keepId, removedId: remote.id, changed: false, orphanedEventId: null };
       const winnerEvent = localWins ? local.calendarEventId ?? null : sameId?.calendarEventId ?? null;
       const loserEvent = localWins ? null : local.calendarEventId ?? null;
       const orphanedEventId = winnerEvent && loserEvent && winnerEvent !== loserEvent ? loserEvent : null;

@@ -30,6 +30,7 @@ class RemoteAuthError extends RemoteError {}
 class RemoteMissingError extends RemoteError {}
 class RemoteRateLimitError extends RemoteError {}
 class RemoteNetworkError extends RemoteError {}
+class RemotePublicError extends RemoteError {}
 
 function checkNames(owner, repo) {
   if (!OWNER.test(String(owner))) throw new RangeError('The repo owner is not a valid GitHub name.');
@@ -185,9 +186,20 @@ function createGithubRemote({ fetch: fetchFn, getToken, owner, repo, now = Date.
     return request('PUT', `/contents/${DIRECTORY}/${id}.json`, { body });
   }
 
+  // Tickets never go to a repo anyone can read. Asked once, before this link's first write.
+  let isPrivate = false;
+  async function requirePrivate() {
+    if (isPrivate) return;
+    const response = await request('GET', '');
+    if (!response.ok) throw failure(response);
+    if ((await response.json())?.private === false) throw new RemotePublicError(CHECK_MESSAGES.public, { status: response.status });
+    isPrivate = true;
+  }
+
   // Creates or updates devices/<id>.json. A stale or missing sha (409/422) is re-read and retried once.
   async function writeDevice(id, json) {
     checkDeviceId(id);
+    await requirePrivate();
     const text = typeof json === 'string' ? json : JSON.stringify(json);
     let sha = shas.get(id) ?? (await readDevice(id))?.sha;
     let response = await put(id, text, sha);
@@ -235,7 +247,7 @@ function createGithubRemote({ fetch: fetchFn, getToken, owner, repo, now = Date.
       if (error instanceof RemoteNetworkError) return 'offline';
       return error instanceof RemoteAuthError ? 'no-token' : 'error';
     }
-    if (response.ok) return 'ok';
+    if (response.ok) return (await response.json().catch(() => null))?.private === false ? 'public' : 'ok';
     const problem = failure(response);
     if (problem instanceof RemoteRateLimitError) return 'error';
     if (response.status === 401) return 'bad-token';
@@ -252,10 +264,11 @@ const CHECK_MESSAGES = Object.freeze({
   'no-token': 'Save a GitHub token first.',
   'bad-token': 'GitHub did not accept the token.',
   'no-access': 'The token cannot reach this repo.',
+  public: 'This repo is public. Make it private so nobody else can read your tickets.',
   offline: 'Could not reach GitHub.',
   error: 'GitHub could not check the link right now. Try again later.',
 });
 
 module.exports = {
-  createGithubRemote, CHECK_MESSAGES, RemoteError, RemoteAuthError, RemoteMissingError, RemoteRateLimitError, RemoteNetworkError, DEVICE_ID,
+  createGithubRemote, CHECK_MESSAGES, RemoteError, RemoteAuthError, RemoteMissingError, RemoteRateLimitError, RemoteNetworkError, RemotePublicError, DEVICE_ID,
 };

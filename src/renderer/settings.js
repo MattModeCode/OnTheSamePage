@@ -1,6 +1,6 @@
 'use strict';
 
-const SETTINGS_SECTIONS = ['connectors', 'notifications', 'general'];
+const SETTINGS_SECTIONS = ['connectors', 'notifications', 'devices', 'general'];
 
 // ---- Link (settings) ----
 
@@ -23,10 +23,11 @@ function renderLink(link = state.link) {
   $('link-state').textContent = LINK_LABELS[link.state] || link.lastError || 'Could not sync';
   $('link-token-saved').hidden = !link.hasToken;
   $('link-token-remove').hidden = !link.hasToken;
+  $('link-token').hidden = $('link-token-save').hidden = link.hasToken;
   const rows = link.peers.map(peerRow);
   if (!rows.length) {
     const empty = el('div', 'link-peer');
-    empty.append(el('span', '', 'No other computers yet'));
+    empty.append(el('span', '', 'No other devices yet'));
     rows.push(empty);
   }
   $('link-peers').replaceChildren(...rows);
@@ -213,6 +214,7 @@ function bindSettings() {
   });
   $('link-token-remove').addEventListener('click', () => api.removeLinkToken().then((link) => { renderLink(link); toast('Token removed'); }, (error) => toast(error.message, 'error')));
   $('link-check').addEventListener('click', checkLink);
+  $('link-token-page').addEventListener('click', () => report(api.openLinkTokenPage()));
   $('notify-test').addEventListener('click', async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
