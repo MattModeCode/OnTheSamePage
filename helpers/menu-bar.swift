@@ -1,5 +1,6 @@
 // The Mac menu bar icon, as its own small app inside OnTheSamePage.app. macOS keeps "Allow in the Menu Bar" per bundle
-// id, and a stale record there can go on hiding an app's icon while its switch is on. This id has no such record.
+// id. When its preferences service restarts, MenuBarAgent stops hearing that switch until it restarts too, and goes on
+// hiding an app that was off at the time. This id is new to it, so the icon shows.
 // Usage: OnTheSamePageMenuBar <tooltip>. Prints one JSON line per action and quits when stdin closes,
 // so it never outlives the app.
 import Cocoa
