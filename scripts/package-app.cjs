@@ -90,7 +90,7 @@ async function packageDarwin() {
     overwrite: true,
     asar: true,
     prune: true,
-    extraResource: [path.join(root, 'build', 'calendar-helper'), ...(widget ? [widget.groupFile, widget.writer] : []), ...connectorResources()],
+    extraResource: [path.join(root, 'build', 'calendar-helper'), path.join(root, 'build', 'OnTheSamePageMenuBar.app'), ...(widget ? [widget.groupFile, widget.writer] : []), ...connectorResources()],
     // The extension goes in before signing, so the one signing pass seals it inside the app.
     afterCopy: widget ? [async ({ buildPath }) => {
       const plugIns = path.join(buildPath, '..', '..', 'PlugIns');

@@ -30,6 +30,7 @@ const { loadOrCreateToken } = require('./board/token.cjs');
 const { ingestAvenue, ingestChildsMath, ingestLoncapa } = require('./board/ingest.cjs');
 const { reconcileCalendar } = require('./board/calendar-sync.cjs');
 const { mergeDuplicates } = require('./board/dedupe.cjs');
+const { startMenuBar } = require('./menu-bar.cjs');
 const { getDeviceId } = require('./device-id.cjs');
 const { createGithubRemote } = require('./replica/remote-github.cjs');
 const { createReplicator } = require('./replica/replicator.cjs');
@@ -181,7 +182,7 @@ function showDescribe(iconBounds) {
   return describeWindow;
 }
 
-function toggleDescribe(_event, bounds) {
+function toggleDescribe(bounds) {
   if (describeWindow?.isVisible()) { describeWindow.hide(); return; }
   // Pressing the icon takes focus from the open window and hides it before the click arrives; that click meant close.
   if (Date.now() - describeHiddenAt < 300) return;
@@ -1069,19 +1070,32 @@ function trayImage() {
   return image;
 }
 
+const TRAY_HINT = 'OnTheSamePage: click to add tickets, right-click for the menu';
+const quitFromTray = () => { quitting = true; app.quit(); };
+
 function createTray() {
   const image = trayImage();
   tray = new Tray(image);
   if (image.isEmpty()) tray.setTitle('Mc');
-  tray.setToolTip('OnTheSamePage: click to add tickets, right-click for the menu');
+  tray.setToolTip(TRAY_HINT);
   const menu = Menu.buildFromTemplate([
     { label: 'Open OnTheSamePage', click: showWindow },
     { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+    { label: 'Quit', click: quitFromTray },
   ]);
   // Not setContextMenu: on a Mac that takes over the left click too.
-  tray.on('click', toggleDescribe);
+  tray.on('click', (_event, bounds) => toggleDescribe(bounds));
   tray.on('right-click', () => tray.popUpContextMenu(menu));
+}
+
+// The installed Mac app shows its icon through a helper; everything else, and a Mac whose helper stops, uses Electron's.
+function createIcon() {
+  const helped = isMac && startMenuBar({
+    resources: process.resourcesPath, tooltip: TRAY_HINT,
+    onClick: toggleDescribe, onOpen: showWindow, onQuit: quitFromTray,
+    onExit: () => { if (!quitting) { log('The menu bar helper stopped.', 'error'); createTray(); } },
+  });
+  if (!helped) createTray();
 }
 
 // The board lives in the app's data folder; Vega reaches it only through the local API.
@@ -1211,7 +1225,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, viewMenu, { role: 'windowMenu' }]));
   await createWindow();
   if (smokeTest) await require('../scripts/electron-smoke.cjs')(window, app, showDescribe);
-  else createTray();
+  else createIcon();
 }).catch((error) => {
   console.error(error);
   app.exit(1);
