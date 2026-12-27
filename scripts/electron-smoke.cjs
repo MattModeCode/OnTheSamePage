@@ -817,6 +817,47 @@ module.exports = async function smoke(window, app, showDescribe) {
       }
     }
 
+    // Course calendars: a sample connection, since the smoke profile has none. Clicking its switch reaches the real
+    // service, which refuses without a calendar, so the switch must go back.
+    for (const theme of ['light', 'dark']) {
+      for (const [width, height] of SIZES) {
+        window.setContentSize(width, height);
+        const name = `manage-calendar-${width}-${theme}`;
+        await run(`${name} theme`, `window.ots.save({ theme: '${theme}' })`);
+        const manage = await run(name, `(async () => {
+          const cloudConnectors = state.cloudConnectors;
+          const open = async (byCourse) => {
+            document.getElementById('manage-dialog').close();
+            state.cloudConnectors = [...cloudConnectors.filter(({ id }) => id !== 'icloud'),
+              { id: 'icloud', name: 'Apple Calendar · iCloud', status: 'connected', selection: [{ id: 'sample', name: 'OnTheSamePage' }], byCourse }];
+            renderConnectors();
+            document.querySelector('[data-connector="icloud"] button').click();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            return document.querySelector('#manage-content [aria-label="A calendar for each course"]');
+          };
+          showPage('settings');
+          showSection('connectors');
+          const off = await open(false);
+          const wasOff = off?.checked === false;
+          off?.click();
+          const until = performance.now() + 2000;
+          while ((off?.checked || off?.disabled) && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 20));
+          const reverted = off?.checked === false && !off.disabled;
+          const on = await open(true);
+          state.cloudConnectors = cloudConnectors;
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const content = document.getElementById('manage-content');
+          return { wasOff, reverted, on: on?.checked, detail: content.querySelector('.connector-status-text').textContent, fits: content.scrollWidth <= content.clientWidth + 1 };
+        })()`);
+        if (!manage.wasOff || !manage.reverted || !manage.on || !manage.fits || manage.detail !== 'Writing events to course calendars and OnTheSamePage') failures.push(`${name}: ${JSON.stringify(manage)}`);
+        const weak = await run(`${name} contrast`, CONTRAST_AUDIT);
+        if (weak.length) failures.push(`${name}: low contrast: ${weak.join(' | ')}`);
+        if (process.env.OTS_CAPTURE) fs.writeFileSync(path.join(process.env.OTS_CAPTURE, `${name}.png`), (await window.webContents.capturePage()).toPNG());
+        await run(`${name} close`, `document.getElementById('manage-dialog').close(); renderConnectors()`);
+      }
+    }
+    await run('restore system theme after connectors', `window.ots.save({ theme: 'system' })`);
+
     // The menu bar window: Describe it alone, inside the screen, adding to the same board.
     const describe = showDescribe({ x: 0, y: 0, width: 30, height: 24 });
     const place = describe.getBounds();

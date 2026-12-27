@@ -9,6 +9,7 @@ const { firstSentence } = require('../notices/text.cjs');
 const encoded = encodeURIComponent;
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const EVENT_PROPERTY = 'String {47d5cdf5-80ab-4e40-9d2c-c22ee9cfdd11} Name OnTheSamePageCard';
+const COURSE_PROPERTY = 'String {47d5cdf5-80ab-4e40-9d2c-c22ee9cfdd11} Name OnTheSamePageCourse';
 
 function createApi(base, auth, fetch) {
   return async function request(path, { method = 'GET', body, allow = [] } = {}) {
@@ -49,6 +50,8 @@ async function list(request, path, key, limit = 100) {
 
 function calendarAdapter(id, request) {
   const google = id === 'google';
+  const eventsIn = (calendar) => `${google ? 'calendars' : 'me/calendars'}/${encoded(calendar)}/events`;
+  const marked = (path, property, value) => `${path}?${new URLSearchParams({ $filter: `singleValueExtendedProperties/Any(ep: ep/id eq '${property}' and ep/value eq '${value}')`, $select: 'id' })}`;
   return {
     async choices() {
       const calendars = google
@@ -57,23 +60,47 @@ function calendarAdapter(id, request) {
       return calendars.filter((entry) => entry.id && (google || entry.canEdit))
         .map((entry) => ({ id: entry.id, name: entry.summary || entry.name }));
     },
-    async createCalendar() {
-      const { data } = await request(google ? 'calendars' : 'me/calendars', {
-        method: 'POST', body: google ? { summary: 'OnTheSamePage' } : { name: 'OnTheSamePage' },
+    // With a course, returns the calendar the app already made for it, if any. A mark, not the name, tells it from a
+    // calendar the user made.
+    async createCalendar(course) {
+      const name = course?.name || 'OnTheSamePage';
+      const mark = course && `Added by OnTheSamePage: ${course.key}`;
+      if (course) {
+        const existing = google
+          ? (await list(request, 'users/me/calendarList?minAccessRole=writer', 'items')).find(({ description }) => description === mark)
+          : (await request(marked('me/calendars', COURSE_PROPERTY, course.key))).data.value?.[0];
+        if (existing) return { id: existing.id, name };
+      }
+      const create = (label, allow) => request(google ? 'calendars' : 'me/calendars', {
+        method: 'POST', allow, body: google ? { summary: label, ...(course && { description: mark }) }
+          : { name: label, ...(course && { singleValueExtendedProperties: [{ id: COURSE_PROPERTY, value: course.key }] }) },
       });
-      if (!data.id) throw new ConnectionError('The new calendar could not be found.');
-      return { id: data.id, name: 'OnTheSamePage' };
+      let created = await create(name, course ? [409] : []);
+      // Outlook refuses a second calendar with the same name.
+      if (created.status === 409) created = await create(`${name} (OnTheSamePage)`);
+      if (!created.data.id) throw new ConnectionError('The new calendar could not be found.');
+      return { id: created.data.id, name };
+    },
+    // Removes only the event this app wrote for the ticket; one that is already gone is fine.
+    async remove(calendar, cardId) {
+      const key = digest(`${calendar}:${cardId}`);
+      const path = eventsIn(calendar);
+      const drop = (event) => request(`${path}/${encoded(event)}`, { method: 'DELETE', allow: [404, 410] });
+      if (google) { await drop(key); return; }
+      const { data } = await request(marked(path, EVENT_PROPERTY, key), { allow: [404] });
+      for (const event of data.value || []) await drop(event.id);
     },
     async put(calendar, card, known) {
       const key = digest(`${calendar}:${card.id}`);
-      const path = google ? `calendars/${encoded(calendar)}/events` : `me/calendars/${encoded(calendar)}/events`;
+      const path = eventsIn(calendar);
       const notes = ['Added by OnTheSamePage.', card.course, sourceProgress(card), card.url].filter(Boolean).join('\n');
       const { start, end } = eventTimes(card.dueAt);
       if (google) {
         const fields = { summary: card.title, description: notes, start: { dateTime: start }, end: { dateTime: end } };
         const created = known ? { status: 409 } : await request(path, { method: 'POST', body: { ...fields, id: key }, allow: [409] });
         if (created.status === 409) {
-          const saved = await request(`${path}/${key}`, { method: 'PATCH', body: fields, allow: [404, 410] });
+          // An event that left this calendar earlier keeps its ID there as cancelled, so coming back restores it.
+          const saved = await request(`${path}/${key}`, { method: 'PATCH', body: known ? fields : { ...fields, status: 'confirmed' }, allow: [404, 410] });
           if ([404, 410].includes(saved.status)) {
             if (!known) throw new ConnectionError('The calendar event is temporarily unavailable.');
             return this.put(calendar, card);
@@ -87,8 +114,7 @@ function calendarAdapter(id, request) {
         const updated = await request(`${path}/${encoded(known)}`, { method: 'PATCH', body: fields, allow: [404] });
         if (updated.status !== 404) return known;
       }
-      const query = new URLSearchParams({ $filter: `singleValueExtendedProperties/Any(ep: ep/id eq '${EVENT_PROPERTY}' and ep/value eq '${key}')`, $select: 'id' });
-      const { data: matches } = await request(`${path}?${query}`);
+      const { data: matches } = await request(marked(path, EVENT_PROPERTY, key));
       const existing = matches.value?.[0]?.id;
       if (existing) {
         await request(`${path}/${encoded(existing)}`, { method: 'PATCH', body: fields });

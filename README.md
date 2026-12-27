@@ -22,7 +22,7 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | **The Add menu** | Add tickets and subtasks with **Fill it in** or **Describe it**. Use the pencil to edit a ticket. |
 | **Saved site logins** | Sign in inside the app (at McMaster, one Microsoft sign-in covers Brightspace, Echo360 and Child's Math) and save credentials with **Remember password**. |
 | **Due date reminders** | Notifications in **Settings > Notifications** alert you 1 day and 2 hours before open, dated, non-overdue work is due. |
-| **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. |
+| **Calendar deadline sync** | Publish deadlines to an `OnTheSamePage` calendar in Google Calendar or Outlook, or to Apple Calendar. Google, Outlook and iCloud can also keep a calendar for each course. |
 | **Device sync and iPhone app** | Share one board between Mac, Windows and iPhone through your own private GitHub repo. See [Sync your devices](#sync-your-devices). |
 | **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
 
@@ -65,6 +65,7 @@ Manage course sites, calendars and Microsoft Teams in **Settings > Connectors**;
 
 - **Settings > Connectors** groups **Course sites**, **Calendars** and **Chat** (**Add** to set up; **Manage** to pick followed courses, followed Teams, the target calendar or disconnect).
 - Calendar events start at the ticket time and last 30 minutes. Google Calendar and Outlook publish to an `OnTheSamePage` calendar after sign-in. Apple Calendar uses macOS Calendar permission or an iCloud app-specific password. On macOS, the app can link to a personal event with a similar title and the same start time. It only moves events it created.
+- **A calendar for each course** (**Manage** on Google Calendar, Outlook Calendar or an iCloud Apple Calendar) gives each course code its own calendar and moves the app's events there. Tickets without a course code stay in the chosen calendar. Turning it off moves the events back; the app never deletes a calendar.
 - **OAuth registrations** (included in packaged builds; required when launching from source or packaging): set Microsoft mobile/desktop redirect to `http://127.0.0.1/oauth/callback` (the app picks a free loopback port per attempt). Unconfigured connectors show as unavailable.
 
 | Setting | Registration |
