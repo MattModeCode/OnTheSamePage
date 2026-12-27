@@ -337,6 +337,10 @@ test('choosing the same or another calendar keeps course calendars, and needs a 
   assert.equal(view.byCourse, true);
   await service.sync('icloud').catch(() => {});
   assert.deepEqual({ ...cloud.placed(), Form: null }, { ...ON, Form: null });
+  cloud.fault = { at: 0, kind: 'disk' };
+  await assert.rejects(service.setByCourse('icloud', false), /disk is full/);
+  cloud.fault = null;
+  assert.equal(service.views().find(({ id }) => id === 'icloud').byCourse, true, 'a switch that was not saved does not count');
   await service.disconnect('icloud');
   await assert.rejects(service.setByCourse('icloud', true), /Choose a calendar first/);
 });

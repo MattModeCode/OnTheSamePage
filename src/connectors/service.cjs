@@ -248,8 +248,9 @@ function createConnectorService({ store, secureStorage, fetch, openBrowser, env,
       }),
       setByCourse: (on) => serial(async () => {
         if (id === 'teams' || !selection?.choices?.length) throw new ConnectionError('Choose a calendar first.');
-        selection.byCourse = on === true;
-        await save();
+        const changed = { ...selection, byCourse: on === true };
+        await store.write(preferences, JSON.stringify(changed));
+        selection = changed;
         onChange();
         return view();
       }),
