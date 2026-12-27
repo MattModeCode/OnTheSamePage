@@ -580,23 +580,49 @@ function connectorRow(id, name, after = () => {}, listed = false) {
   }, { id: listed ? id : undefined, alert: signedOut, syncing: active && !signedOut && site?.syncing });
 }
 
+const cloudDestination = ({ selection: [calendar], byCourse }) => !calendar ? 'Choose a calendar'
+  : `Writing events to ${byCourse ? 'course calendars and ' : ''}${calendar.name}`;
+
+function courseCalendarsRow(item, destination) {
+  const label = 'A calendar for each course';
+  const row = el('label', 'row');
+  const control = el('span', 'switch');
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = item.byCourse;
+  input.setAttribute('aria-label', label);
+  input.addEventListener('change', async () => {
+    input.disabled = true;
+    try {
+      const saved = await loading.during(row, () => api.cloudByCourse(item.id, input.checked), { label: 'Saving preference' });
+      destination.querySelector('.connector-status-text').textContent = cloudDestination(saved);
+      showSaved();
+    } catch (error) {
+      input.checked = !input.checked;
+      toast(error.message, 'error');
+    } finally { input.disabled = false; }
+  });
+  control.append(input, el('span'));
+  row.append(el('span', 'row-name', label), control);
+  return row;
+}
+
 function cloudRow(item, after = () => {}, listed = false) {
   const connected = cloudConnected(item);
   const isTeams = item.id === 'teams';
   const needsAccess = item.status === 'needs-you';
   const detail = item.requiresSignIn ? 'Needs sign-in' : needsAccess ? 'Check account access' : isTeams
-    ? `Following ${plural(item.selection.length, 'team')}`
-    : item.selection.length ? `Writing events to ${item.selection[0].name}` : 'Choose a calendar';
+    ? `Following ${plural(item.selection.length, 'team')}` : cloudDestination(item);
   const name = listed ? window.connectorCatalog.NAMES[item.id] : item.name;
   const action = item.requiresSignIn ? 'Sign in' : connected ? 'Manage' : listed ? 'Add' : 'Connect';
   const row = connectionRow(name, connected ? detail : 'Not connected', action, () => {
     if (!connected) { showCloud(item, after); return; }
-    showManage(item.name, [
-      connectionRow(needsAccess ? 'Account access' : isTeams ? 'Followed teams' : 'Destination', detail, needsAccess ? 'Reconnect' : 'Choose', () => {
-        $('manage-dialog').close();
-        showCloud(item, after);
-      }),
-    ], async () => {
+    const destination = connectionRow(needsAccess ? 'Account access' : isTeams ? 'Followed teams' : 'Destination', detail, needsAccess ? 'Reconnect' : 'Choose', () => {
+      $('manage-dialog').close();
+      showCloud(item, after);
+    });
+    const byCourse = !isTeams && !needsAccess && item.selection.length;
+    showManage(item.name, [destination, ...(byCourse ? [courseCalendarsRow(item, destination)] : [])], async () => {
       await api.cloudDisconnect(item.id);
       showSaved();
       after();

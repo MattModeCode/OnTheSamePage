@@ -821,6 +821,11 @@ function registerIPC() {
     syncCloud();
     return result;
   });
+  handle('cloud:by-course', async ({ id, on } = {}) => {
+    const result = await cloudConnectors.setByCourse(id, on);
+    syncCloud(false, id);
+    return result;
+  });
   handle('cloud:disconnect', (id) => cloudConnectors.disconnect(id));
   handle('cloud:sync', () => syncCloud());
   const courseAppChoices = async (id) => {

@@ -158,7 +158,7 @@ test('iCloud uses the constrained HTTPS fetch during calendar discovery', async 
   }
   const adapter = appleAdapter(async () => { throw new Error('should never reach an external destination'); },
     async () => ({ username: 'student@example.com', password: 'abcd-efgh-ijkl-mnop' }), Client);
-  assert.deepEqual(await adapter.choices(), [{ id: 'https://p01-caldav.icloud.com/first/', name: 'School' }]);
+  assert.deepEqual(await adapter.choices(), [{ id: 'https://caldav.icloud.com/first/', name: 'School' }]);
   await assert.rejects(observed.fetch('https://other.example.com'), /unexpected address/);
 });
 

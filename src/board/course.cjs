@@ -142,4 +142,32 @@ function resolveCourse(item, config = {}) {
   return subjects.length === 1 ? subjects[0] : fallback;
 }
 
-module.exports = { resolveCourse, DISCIPLINES };
+const GLUED_SECTION = new RegExp(`(${SUFFIX})[A-Z][0-9]{2}(?![A-Z0-9])`, 'g');
+
+// Reads each ticket's course as one code, so every spelling of a course shares a key: { key, name }, or null unless
+// there is exactly one code. ENG 1P13 and ENGINEER 1P13 are one course, under the saved key if there is one, unless the
+// course sites use both codes, like CHEM 2A03 and CHEMBIO 2A03.
+// shortcut: McMaster-style codes only, like the rest of this file; widen SUFFIX for other schools' codes.
+function courseCodes(cards, saved = []) {
+  const known = knownCodes(cards.map(({ course }) => clean(course)).sort((a, b) => b.length - a.length));
+  const read = ({ course }) => {
+    const codes = codesIn([clean(course).toUpperCase().replace(GLUED_SECTION, '$1')], null, known);
+    return codes.length === 1 ? identity(...codes[0].split(' ')) : null;
+  };
+  const fromSites = new Set(cards.filter(({ source }) => !['manual', 'ai'].includes(source)).map(read));
+  return (card) => {
+    const code = read(card);
+    if (!code) return null;
+    const [dept, number] = code.split(' ');
+    const same = (other) => {
+      const [otherDept, otherNumber] = (other || '').split(' ');
+      return number === otherNumber && (dept.startsWith(otherDept) || otherDept.startsWith(dept))
+        && !(fromSites.has(code) && fromSites.has(other));
+    };
+    const key = saved.includes(code) ? code : saved.find(same)
+      || (fromSites.has(code) ? code : [...fromSites, ...known.keys()].find(same)) || code;
+    return { key, name: known.get(key) || key };
+  };
+}
+
+module.exports = { resolveCourse, courseCodes, DISCIPLINES };

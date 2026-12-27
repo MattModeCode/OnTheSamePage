@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('ots', Object.freeze({
   cloudCancel: (id) => invoke('cloud:cancel', id),
   cloudChoices: (id) => invoke('cloud:choices', id),
   cloudSelect: (id, selected) => invoke('cloud:select', { id, selected }),
+  cloudByCourse: (id, on) => invoke('cloud:by-course', { id, on }),
   cloudDisconnect: (id) => invoke('cloud:disconnect', id),
   cloudSync: () => invoke('cloud:sync'),
   onCloud: (callback) => subscribe('app:cloud', callback),
