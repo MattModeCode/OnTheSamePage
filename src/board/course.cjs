@@ -142,16 +142,18 @@ function resolveCourse(item, config = {}) {
   return subjects.length === 1 ? subjects[0] : fallback;
 }
 
-const GLUED_SECTION = new RegExp(`(${SUFFIX})[A-Z][0-9]{2}(?![A-Z0-9])`, 'g');
+// A section or the term of a two-term course, written onto the code: 1E03C01, 1P13A.
+const GLUED_SECTION = new RegExp(`(${SUFFIX})(?:[AB]|[A-Z][0-9]{2})(?![A-Z0-9])`, 'g');
 
 // Reads each ticket's course as one code, so every spelling of a course shares a key: { key, name }, or null unless
 // there is exactly one code. ENG 1P13 and ENGINEER 1P13 are one course, under the saved key if there is one, unless the
 // course sites use both codes, like CHEM 2A03 and CHEMBIO 2A03.
 // shortcut: McMaster-style codes only, like the rest of this file; widen SUFFIX for other schools' codes.
 function courseCodes(cards, saved = []) {
-  const known = knownCodes(cards.map(({ course }) => clean(course)).sort((a, b) => b.length - a.length));
-  const read = ({ course }) => {
-    const codes = codesIn([clean(course).toUpperCase().replace(GLUED_SECTION, '$1')], null, known);
+  const plain = ({ course }) => clean(course).toUpperCase().replace(GLUED_SECTION, '$1');
+  const known = knownCodes(cards.map(plain).sort((a, b) => b.length - a.length));
+  const read = (card) => {
+    const codes = codesIn([plain(card)], null, known);
     return codes.length === 1 ? identity(...codes[0].split(' ')) : null;
   };
   const fromSites = new Set(cards.filter(({ source }) => !['manual', 'ai'].includes(source)).map(read));

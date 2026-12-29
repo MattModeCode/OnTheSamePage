@@ -458,9 +458,11 @@ test('every spelling of a course shares one calendar', () => {
     ['sections and titles', ['CHEM 1E03 C01', 'chem1e03c01', 'CHEM 1E03: General Chemistry', 'Fall 2026 CHEM 1E03 L02'].map(site), [], Array(4).fill('CHEM 1E03')],
     ['physics', [site('PHYSICS 1D03'), typed('phys 1d03'), { course: 'PHYS 1D03', source: 'loncapa' }], [], Array(3).fill('PHYS 1D03')],
     ['a short form', [site('ENGINEER 1P13'), typed('ENG 1P13'), typed('eng1p13')], [], Array(3).fill('ENGINEER 1P13')],
+    ['a two-term course', [site('ENGINEER 1P13A'), site('ENGINEER 1P13B'), typed('ENG 1P13')], [], Array(3).fill('ENGINEER 1P13')],
+    ['a two-term course with a long name', [site('PHYSICS 1D03A'), { course: 'PHYS 1D03', source: 'loncapa' }], [], Array(2).fill('PHYS 1D03')],
     ['a calendar made for the short form', [typed('ENG 1P13'), site('ENGINEER 1P13')], ['ENG 1P13'], Array(2).fill('ENG 1P13')],
     ['two real courses', [site('CHEM 2A03'), site('CHEMBIO 2A03')], ['CHEMBIO 2A03'], ['CHEM 2A03', 'CHEMBIO 2A03']],
-    ['a number alone', [site('CHEM 1E03'), typed('1E03')], [], Array(2).fill('CHEM 1E03')],
+    ['a number alone', [site('CHEM 1E03'), typed('1E03'), typed('1e03a')], [], Array(3).fill('CHEM 1E03')],
     ['no single code', ['', undefined, 'Math', 'Physics', 'Writing', 'MATH 1A03/1ZA3', 'CHEM 1E03 and MATH 1ZA3', '<b>&"', 'x'.repeat(60)].map(typed), [], Array(9).fill(null)],
   ]) {
     const codeOf = courseCodes(cards, saved);
