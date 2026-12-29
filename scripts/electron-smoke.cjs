@@ -165,6 +165,14 @@ module.exports = async function smoke(window, app, showDescribe) {
         expect((await window.ots.initial()).settings.tourState === 'skipped', 'Tour dismissal was not saved');
         document.querySelector('.tour-completion:popover-open')?.hidePopover();
 
+        const connected = state.settings;
+        const enabled = { ...connected.enabled, avenue: false, childsmath: false, loncapa: false };
+        for (const sync of [false, true]) {
+          state.settings = { ...connected, enabled, link: { ...connected.link, enabled: sync } };
+          renderSettings();
+          expect(document.getElementById('board-setup').hidden === sync, 'Connect a course app should show only when sync is off');
+        }
+
         // The raw IPC save returns settings without updating the renderer.
         state.settings = await window.ots.save({ setupStep: 1 });
         renderSettings();
