@@ -13,6 +13,8 @@ const INTERVAL_LIMITS = Object.freeze({ min: 15, max: 24 * 60 });
 const DEADLINES_INTERVAL_LIMITS = Object.freeze({ min: 5, max: 240 });
 
 const DEADLINE_MODES = Object.freeze(['on', 'standby', 'off']);
+// How many months ahead the board and calendar show; 0 shows everything.
+const LOOK_AHEAD_MONTHS = Object.freeze([0, 1, 2, 3, 6]);
 const MAX_COURSE_ROOT = 200;
 // Bump when a migration is added to migrateSettings. A file without it predates the migrations.
 const SETTINGS_SCHEMA = 5;
@@ -37,6 +39,7 @@ function defaultsFor(platform = process.platform) {
     }),
     launchAtLogin: true,
     theme: 'system',
+    lookAheadMonths: 0,
     intervals: Object.freeze({ avenue: 120, echo: 60, childsmath: 60, loncapa: 60, avenueDeadlines: 15 }),
     // Echo360 is dormant. Preserve the legacy preference if this feature returns.
     enabled: Object.freeze({ avenue: true, echo: false, childsmath: true, loncapa: true }),
@@ -135,6 +138,8 @@ function validateSettings(input = {}, { platform = process.platform, home = os.h
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid settings.');
   const theme = input.theme ?? defaults.theme;
   if (!THEMES.includes(theme)) throw new Error('Theme must be system, light or dark.');
+  const lookAheadMonths = Number(input.lookAheadMonths ?? defaults.lookAheadMonths);
+  if (!LOOK_AHEAD_MONTHS.includes(lookAheadMonths)) throw new Error('Choose how far ahead to show from the list.');
   const macId = String(input.macId ?? '').trim().toLowerCase().replace(/@mcmaster\.ca$/, '');
   if (macId && !/^[a-z0-9._-]{1,40}$/.test(macId)) throw new Error('Enter your MacID, the part before @mcmaster.ca.');
   const brightspaceHost = String(input.brightspaceHost ?? defaults.brightspaceHost).trim().toLowerCase();
@@ -169,7 +174,7 @@ function validateSettings(input = {}, { platform = process.platform, home = os.h
     launchAtLogin: input.launchAtLogin !== false,
     // 'unseen' until the tour is offered; an existing install that never had the field is treated as done.
     tourState: TOUR_STATES.includes(input.tourState) ? input.tourState : 'done',
-    theme,
+    theme, lookAheadMonths,
     intervals, enabled,
     link: validateLink(input.link),
     apiPort: integer(input.apiPort ?? defaults.apiPort, 'Board API port', 1024, 65535),

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { key, week, month, move, group } = require('../src/renderer/calendar-dates.js');
+const { key, week, month, move, beyond, group } = require('../src/renderer/calendar-dates.js');
 
 test('weeks start on Monday and include Sunday across year boundaries', () => {
   const dates = week(new Date(2027, 0, 3));
@@ -57,4 +57,17 @@ test('local weeks and deadlines survive both clock changes and UTC midnight', (t
   assert.deepEqual(grouped.get('2026-10-31'), [prior]);
   assert.deepEqual(grouped.get('2026-11-01'), [early, late]);
   assert.deepEqual(grouped.get(''), cards.slice(3));
+});
+
+test('the look-ahead limit hides only open, dated work after its last day', () => {
+  const now = new Date(2027, 0, 31, 9);
+  const card = (dueAt, status = 'todo') => ({ dueAt: dueAt && dueAt.toISOString(), status });
+  // One month after January 31 is the last day of February, all of it.
+  assert.equal(beyond(card(new Date(2027, 1, 28, 23, 59)), 1, now), false);
+  assert.equal(beyond(card(new Date(2027, 2, 1, 0, 0)), 1, now), true);
+  assert.equal(beyond(card(new Date(2027, 2, 1)), 2, now), false);
+  assert.equal(beyond(card(new Date(2029, 0, 1)), 0, now), false);
+  assert.equal(beyond(card(null), 1, now), false);
+  assert.equal(beyond(card(new Date(2026, 11, 1)), 1, now), false);
+  assert.equal(beyond(card(new Date(2028, 0, 1), 'done'), 1, now), false);
 });

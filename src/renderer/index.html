@@ -99,7 +99,7 @@
         </div>
         <div id="board" class="board">
           <section class="column" aria-labelledby="col-week"><h2 id="col-week">Next 7 days <span id="count-week" class="count"></span></h2><div id="list-week" class="stack"></div></section>
-          <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count"></span></h2><div id="list-later" class="stack"></div></section>
+          <section class="column" aria-labelledby="col-later"><h2 id="col-later">Later <span id="count-later" class="count"></span></h2><div id="list-later" class="stack"></div><button type="button" id="later-far" class="chip-button small" aria-pressed="false" hidden></button></section>
           <section class="column" aria-labelledby="col-notices"><div class="notices-head"><h2 id="col-notices" tabindex="-1">Notices <span id="count-notices" class="count"></span></h2>
             <button type="button" id="notices-clear" class="chip-button" aria-label="Dismiss all notices" hidden>Clear all</button></div><div id="list-notices" class="stack"></div></section>
         </div>
@@ -113,6 +113,7 @@
           <div class="head-tools">
             <select id="cal-course" class="quiet-select" aria-label="Course"></select>
             <button type="button" id="cal-done" class="chip-button" aria-pressed="true">Show done</button>
+            <button type="button" id="cal-far" class="chip-button" aria-pressed="false" hidden></button>
             <button type="button" id="cal-undated" class="chip-button" aria-haspopup="dialog">No date <span id="cal-undated-count" class="count"></span></button>
             <button type="button" id="cal-add" class="ink-button spring" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
           </div>
@@ -211,6 +212,7 @@
                     <button type="button" class="chip-button" data-theme="light" aria-pressed="false">Light</button>
                     <button type="button" class="chip-button" data-theme="dark" aria-pressed="false">Dark</button>
                   </div></div>
+                  <div class="row"><label class="row-name" for="look-ahead">Show work due</label><select id="look-ahead" class="quiet-select"><option value="0">Any time</option><option value="1">Within 1 month</option><option value="2">Within 2 months</option><option value="3">Within 3 months</option><option value="6">Within 6 months</option></select></div>
                   <div class="row"><span class="row-name">Product tour</span><button type="button" id="settings-replay-tour" class="chip-button">Replay the tour</button></div>
                   <label class="row not-mac"><span class="row-name">Keep this computer awake</span><span class="switch"><input id="keep-awake" type="checkbox" aria-label="Keep this computer awake"><span></span></span></label>
                 </div>

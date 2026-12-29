@@ -183,7 +183,9 @@
     const now = new Date();
     const date = cursor || now;
     const today = dates.key(now);
-    grouped = dates.group(state.cards.filter((card) => inCourse(card) && (showDone || card.status === 'todo')));
+    const cards = state.cards.filter((card) => inCourse(card) && (showDone || card.status === 'todo'));
+    renderFarChip('cal-far', cards);
+    grouped = dates.group(cards.filter(isShown));
     $('cal-undated-count').textContent = items('').length;
     $('cal-done').setAttribute('aria-pressed', String(showDone));
     for (const button of document.querySelectorAll('[data-period]')) {

@@ -249,3 +249,9 @@ test('tourState: unseen is kept, anything else and the missing field read as don
   assert.equal(validateSettings({}).tourState, 'done', 'an install from before the tour never sees the offer');
   assert.equal(validateSettings({ tourState: 'bogus' }).tourState, 'done');
 });
+
+test('the look-ahead limit shows everything by default and takes only listed months', () => {
+  assert.equal(validateSettings({}).lookAheadMonths, 0);
+  assert.equal(validateSettings({ lookAheadMonths: 2 }).lookAheadMonths, 2);
+  for (const months of [-1, 4, 1.5, 'soon']) assert.throws(() => validateSettings({ lookAheadMonths: months }), /how far ahead/);
+});

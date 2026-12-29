@@ -11,7 +11,7 @@ const state = {
   page: 'board', settings: null, sites: [], cards: [], notices: [], courses: [], events: [],
   cloudConnectors: [],
   section: 'connectors',
-  course: '', showDone: false,
+  course: '', showDone: false, showFar: false,
   link: { enabled: false, hasToken: false, state: 'off', lastError: '', peers: [] },
 };
 
@@ -323,6 +323,21 @@ const noticeHandlers = {
 };
 
 const inCourse = (item) => !state.course || item.course === state.course;
+// Past the look-ahead limit from Settings. Such work is tucked behind a chip that counts it, never dropped.
+const tooFar = (card) => window.calendarDates.beyond(card, state.settings.lookAheadMonths);
+const isShown = (card) => state.showFar || !tooFar(card);
+const FAR_FORMAT = { month: 'short', day: 'numeric' };
+const horizonLabel = () => window.calendarDates.horizon(state.settings.lookAheadMonths).toLocaleDateString([], FAR_FORMAT);
+
+function renderFarChip(id, cards) {
+  const chip = $(id);
+  const count = cards.filter(tooFar).length;
+  chip.hidden = count === 0;
+  if (!count) return;
+  chip.setAttribute('aria-pressed', String(state.showFar));
+  chip.replaceChildren(`After ${horizonLabel()} `, el('span', 'count', count));
+}
+
 const byDoneAt = (a, b) => (Date.parse(b.doneAt) || 0) - (Date.parse(a.doneAt) || 0);
 
 function fill(listId, countId, items, build, emptyText) {
@@ -420,7 +435,9 @@ function renderBoard(cards = state.cards) {
   const build = (card) => window.tickets.card(card, handlers, now);
   const open = window.boardLayout.arrange(cards.filter(inCourse), boardLayout, now);
   fill('list-week', 'count-week', open.next7, draggable, 'Nothing due this week');
-  fill('list-later', 'count-later', open.later, draggable, 'Nothing further out');
+  renderFarChip('later-far', open.later);
+  const later = open.later.filter(isShown);
+  fill('list-later', 'count-later', later, draggable, later.length === open.later.length ? 'Nothing further out' : `Nothing else due by ${horizonLabel()}`);
   fill('list-done', null, [...lanes.done, ...lanes.archive].sort(byDoneAt), build, 'Nothing finished yet');
   $('count-done').textContent = String(lanes.done.length + lanes.archive.length);
   if (state.page === 'calendar') window.ticketCalendar.render();
@@ -476,7 +493,9 @@ function setDone(show) {
 
 function focusCard(id) {
   showPage('board', { animate: false });
-  setDone(['done', 'archive'].includes(state.cards.find((card) => card.id === id)?.lane));
+  const card = state.cards.find((item) => item.id === id);
+  if (card && !isShown(card)) { state.showFar = true; renderBoard(); }
+  setDone(['done', 'archive'].includes(card?.lane));
   if (state.course) { state.course = ''; renderCourses(); renderBoard(); renderNotices(); }
   const node = document.querySelector(`[data-view="board"] [data-card-id="${CSS.escape(String(id))}"]`);
   if (!node) return;
@@ -513,6 +532,9 @@ function bind() {
   window.addEventListener('load', () => $('app-main').scrollTo({ top: 0 }), { once: true });
   $('done-toggle').addEventListener('click', () => setDone(!state.showDone));
   $('notices-clear').addEventListener('click', clearNotices);
+  for (const id of ['later-far', 'cal-far']) {
+    $(id).addEventListener('click', () => { state.showFar = !state.showFar; renderBoard(); });
+  }
   const filters = [$('course-filter'), $('cal-course')];
   for (const filter of filters) {
     filter.addEventListener('change', () => {

@@ -115,6 +115,8 @@
         apply(fields);
         return;
       }
+      // Someone who dates a ticket past the look-ahead limit should still see where it went.
+      if (tooFar({ ...fields, status: original?.status ?? 'todo' })) state.showFar = true;
       if (id) {
         const changes = Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
           JSON.stringify(value) !== JSON.stringify(original[key])));
