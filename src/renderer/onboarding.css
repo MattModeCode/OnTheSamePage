@@ -22,7 +22,7 @@
 .onb-p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .onb-lead { font-size: 16px; line-height: 1.5; }
 .onb-note { font-size: 13px; }
-.onb-actions { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.onb-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
 .onb-col > svg:first-child { width: 44px; height: 44px; }
 
 
@@ -38,6 +38,9 @@
 .onb-pill svg { width: 12px; height: 12px; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .onb-choices { display: flex; gap: 6px; }
 .chip-choice[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.onb-join { display: flex; flex-direction: column; gap: 8px; }
+.onb-join label { font-size: 13px; font-weight: 500; }
+.onb-join .form-error { margin: 0; }
 .onb-signin { display: flex; flex-direction: column; gap: 16px; }
 .onb-col > .text-button { align-self: flex-start; margin-left: -4px; }
 

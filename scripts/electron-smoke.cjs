@@ -72,7 +72,7 @@ module.exports = async function smoke(window, app, showDescribe) {
     if (!banner.shown || banner.rows !== 3 || banner.dots !== 0 || !banner.number) failures.push(`sign-in banner: ${JSON.stringify(banner)}`);
     // Link: the section is there, the window never holds a token, and checks without one stay off the network.
     const link = await run('Link settings', `(async () => {
-      const ids = ['link-enabled', 'link-repo', 'link-name', 'link-token', 'link-token-save', 'link-token-remove', 'link-check', 'link-check-result', 'link-peers'];
+      const ids = ['link-enabled', 'link-repo', 'link-name', 'link-token', 'link-token-save', 'link-token-remove', 'link-check', 'link-check-result', 'link-copy-code', 'link-peers'];
       const missing = ids.filter((id) => !document.getElementById(id));
       const initial = await window.ots.initial();
       const check = await window.ots.checkLink('example/sync-data').then((value) => value.outcome, (error) => error.message);
@@ -119,6 +119,15 @@ module.exports = async function smoke(window, app, showDescribe) {
         expect(settings.setupStep === 0 && settings.tourState === 'unseen', 'Expected a fresh onboarding profile');
         const welcome = await step('One board for every deadline.');
         expect(button(welcome, 'Skip setup'), 'Missing Skip setup on the welcome screen');
+
+        click(welcome, 'Sync with my other computer');
+        const joining = await step('Sync with your other computer');
+        joining.querySelector('#onb-setup-code').value = 'not-a-code';
+        click(joining, 'Connect');
+        await until('a refused setup code', () => joining.querySelector('.form-error').textContent.startsWith('That is not a setup code.'));
+        expect(!(await window.ots.initial()).settings.link.enabled, 'A refused code turned sync on');
+        click(joining, 'Back');
+        await step('One board for every deadline.');
 
         // Teams can be unavailable in CI. Render its Add row without configuring OAuth.
         if (!cloudConnectors.some(({ id, status }) => id === 'teams' && status !== 'unavailable')) {

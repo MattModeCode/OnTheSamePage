@@ -23,6 +23,20 @@ function clockWarning(name, skewMs) {
   return `${name} clock is off by ${Math.round(Math.abs(skewMs) / MINUTE_MS)} min`;
 }
 
+// A setup code carries the repo and the token to another computer. It is encoded, not encrypted: whoever has it has the token.
+const SETUP_CODE = /^ots1-([A-Za-z0-9_-]{1,1000})$/;
+
+function readSetupCode(input, settings) {
+  try {
+    const [, body] = SETUP_CODE.exec(String(input ?? '').trim());
+    const [repo, token] = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return { repo: validateSettings({ ...settings, link: { ...settings.link, enabled: true, repo } }).link.repo, token: validateLinkToken(token) };
+  } catch {
+    // Never repeats the input, which may hold a token.
+    throw new Error('That is not a setup code. Copy it again from Settings, Devices on your other computer.');
+  }
+}
+
 // An error from below could in theory quote what it was given; this makes sure the token is not in it.
 function scrub(message, secret) {
   const text = String(message || 'Something went wrong.');
@@ -75,6 +89,10 @@ function createLinkControl({ store, createRemote, log = () => {}, onTokenChange 
     const repo = validateSettings({ ...settings, link: { ...settings.link, repo: input?.repo ?? settings.link.repo } }).link.repo;
     const token = await getToken();
     if (!token) return { outcome: 'no-token', message: CHECK_MESSAGES['no-token'] };
+    return checkWith(token, repo);
+  }
+
+  async function checkWith(token, repo) {
     const [owner, name] = repo.split('/');
     let outcome;
     try { outcome = await createRemote({ getToken: async () => token, owner, repo: name }).checkRepo(); } catch { outcome = 'error'; }
@@ -82,7 +100,22 @@ function createLinkControl({ store, createRemote, log = () => {}, onTokenChange 
     return { outcome, message: CHECK_MESSAGES[outcome] };
   }
 
-  return { getToken, hasToken, saveToken, clearToken, check };
+  async function setupCode(settings) {
+    const token = await getToken();
+    if (!token || !settings.link.repo) throw new Error('Save a sync repo and a GitHub token first.');
+    return `ots1-${Buffer.from(JSON.stringify([settings.link.repo, token])).toString('base64url')}`;
+  }
+
+  // Nothing is saved until GitHub lets the token into a private repo. Returns the repo for the settings.
+  async function join(input, settings) {
+    const { repo, token } = readSetupCode(input?.code, settings);
+    const { outcome, message } = await checkWith(token, repo);
+    if (outcome !== 'ok') throw new Error(message);
+    await saveToken({ token });
+    return repo;
+  }
+
+  return { getToken, hasToken, saveToken, clearToken, check, setupCode, join };
 }
 
 // The window's view of the link, built from known fields only.
