@@ -193,9 +193,10 @@
                   <div class="row settings-field"><label class="row-name" for="link-name">This computer’s name</label><input id="link-name" autocomplete="off" maxlength="60"></div>
                   <div class="row settings-field"><label class="row-name" for="link-token">GitHub token</label><span id="link-token-saved" class="row-value" hidden>Saved</span><button type="button" id="link-token-remove" class="text-button" aria-label="Remove the GitHub token" hidden>Remove</button><input id="link-token" type="password" placeholder="github_pat_…" autocomplete="off" maxlength="255"><button type="button" id="link-token-save" class="chip-button" aria-label="Save the GitHub token">Save</button></div>
                 </div>
-                <p class="note">Use a private GitHub repo that holds nothing else, and a token that can only read and write it. Enter the same repo on each device.</p>
+                <p class="note">Use a private GitHub repo that holds nothing else, and a token that can only read and write it. Enter the same repo on each device. For a new computer, choose <strong>Copy setup code</strong> here once sync is on, then paste it on that computer’s welcome screen. The code contains your token, so treat it like a password.</p>
                 <div class="row-actions">
                   <button type="button" id="link-check" class="chip-button">Check</button>
+                  <button type="button" id="link-copy-code" class="chip-button" hidden>Copy setup code</button>
                   <button type="button" id="link-token-page" class="text-button">Create a token on GitHub</button>
                   <span id="link-check-result" role="status"></span>
                 </div>

@@ -148,6 +148,38 @@ test('the window payload says off, needs a token, or the replicator state', () =
   assert.equal(buildLinkState({ settings: settings(), hasToken: true, status: { state: 'auth', lastError: 'GitHub did not accept the access token.' } }).state, 'auth');
 });
 
+// ---- Setup code ----
+
+test('a setup code carries the repo and token to another computer, which saves them only after GitHub agrees', async () => {
+  const first = control();
+  await assert.rejects(first.link.setupCode(settings()), /Save a sync repo/);
+  await first.link.saveToken({ token: TOKEN });
+  const code = await first.link.setupCode(settings());
+  const fresh = validateSettings({});
+
+  const calls = [];
+  const second = control({ fetchFn: async (url) => { calls.push(url); return new Response('{"private":true}', { status: 200 }); } });
+  assert.equal(await second.link.join({ code: `  ${code}\n` }, fresh), 'Someone/sync-data');
+  assert.equal(await second.link.getToken(), TOKEN);
+  assert.deepEqual(calls, ['https://api.github.com/repos/Someone/sync-data']);
+
+  for (const [answer, message] of [[() => new Response('{"private":false}'), /public/], [() => new Response('{}', { status: 401 }), /did not accept/], [() => { throw new TypeError('x'); }, /Could not reach/]]) {
+    const refused = control({ fetchFn: async () => answer() });
+    await assert.rejects(refused.link.join({ code }, fresh), message);
+    assert.equal(await refused.link.hasToken(), false);
+  }
+  assert.ok([...first.logs, ...second.logs].every((line) => !line.includes(TOKEN) && !line.includes(code)));
+});
+
+test('a bad setup code is refused before any request, without repeating it', async () => {
+  const encode = (value) => `ots1-${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
+  const { link } = control({ fetchFn: async () => { assert.fail('no request expected'); } });
+  for (const code of [undefined, '', TOKEN, 'ots1-', 'ots1-%%%', encode(null), encode(['', TOKEN]), encode(['../evil', TOKEN]), encode(['a/b', 'hunter2'])]) {
+    await assert.rejects(link.join({ code }, validateSettings({})), { message: 'That is not a setup code. Copy it again from Settings, Devices on your other computer.' });
+  }
+  assert.equal(await link.hasToken(), false);
+});
+
 // ---- Check link ----
 
 test('check link makes one authenticated GET of the repo and maps each answer', async () => {

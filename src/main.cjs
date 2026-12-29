@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, Menu, Notification, Tray, shell, nativeImage, nativeTheme, net, screen, session, safeStorage, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Menu, Notification, Tray, shell, nativeImage, nativeTheme, net, screen, session, safeStorage, powerMonitor, powerSaveBlocker } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -962,9 +962,16 @@ function registerIPC() {
     if (attempt === undefined) { sessions.closeSignInWindow(siteId(site)); return; }
     interactiveSignIn.runner().cancel(siteId(site), attempt);
   });
-  // The token is write-only from the window: it learns hasToken and nothing more.
+  // The token is write-only from the window: it learns hasToken and nothing more. A setup code goes straight to the clipboard.
   handle('app:link-token', async (input) => { await linkControl.saveToken(input); return linkState(); });
   handle('app:link-token-clear', async () => { await linkControl.clearToken(); return linkState(); });
+  handle('app:link-code', async () => { clipboard.writeText(await linkControl.setupCode(settings)); });
+  handle('app:link-join', async (input) => {
+    const repo = await linkControl.join(input, settings);
+    await saveSettings((current) => ({ link: { ...current.link, enabled: true, repo } }));
+    await applyLink();
+    return settings;
+  });
   handle('app:link-token-page', () => shell.openExternal(TOKEN_PAGE));
   handle('app:link-check', async (input) => linkControl.check(input, settings));
   handle('app:show-signin', async (id) => { sessions.showSignInWindow(siteId(id)); });

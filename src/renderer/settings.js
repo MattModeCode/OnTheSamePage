@@ -24,6 +24,7 @@ function renderLink(link = state.link) {
   $('link-token-saved').hidden = !link.hasToken;
   $('link-token-remove').hidden = !link.hasToken;
   $('link-token').hidden = $('link-token-save').hidden = link.hasToken;
+  $('link-copy-code').hidden = !(link.enabled && link.hasToken);
   const rows = link.peers.map(peerRow);
   if (!rows.length) {
     const empty = el('div', 'link-peer');
@@ -48,6 +49,11 @@ async function saveLinkToken() {
     field.value = '';
     toast('Token saved');
   } catch (error) { field.value = ''; showCheck(error.message, true); }
+}
+
+async function copySetupCode() {
+  await api.copySetupCode();
+  toast('Setup code copied. Treat it like a password.');
 }
 
 async function checkLink() {
@@ -110,7 +116,8 @@ function showSection(section) {
 function renderSettings() {
   const { settings } = state;
   const setupIncomplete = settings.setupStep < 6;
-  $('board-setup').hidden = !setupIncomplete && ['avenue', 'childsmath', 'loncapa'].some((id) => settings.enabled[id]);
+  // A computer that syncs gets its tickets from the others, so it needs no course app of its own.
+  $('board-setup').hidden = !setupIncomplete && (settings.link.enabled || ['avenue', 'childsmath', 'loncapa'].some((id) => settings.enabled[id]));
   $('board-connect').textContent = setupIncomplete ? 'Resume setup' : 'Connect a course app';
   for (const section of document.querySelectorAll('.settings-load-content[inert]')) section.inert = false;
   if (saveQueued) return;
@@ -217,6 +224,7 @@ function bindSettings() {
   });
   $('link-token-remove').addEventListener('click', () => api.removeLinkToken().then((link) => { renderLink(link); toast('Token removed'); }, (error) => toast(error.message, 'error')));
   $('link-check').addEventListener('click', checkLink);
+  $('link-copy-code').addEventListener('click', () => report(copySetupCode()));
   $('link-token-page').addEventListener('click', () => report(api.openLinkTokenPage()));
   $('notify-test').addEventListener('click', async (event) => {
     const button = event.currentTarget;
@@ -245,9 +253,11 @@ const SCHOOL_CONNECTORS = [
   ['loncapa', 'LON-CAPA'],
 ];
 
-function applySettings(patch) {
+const applySettings = (patch) => writeSettings(() => api.save(patch));
+
+function writeSettings(write) {
   return queueSettingsWrite(async () => {
-    state.settings = await api.save(patch);
+    state.settings = await write();
     renderSettings();
     renderConnectors();
     showSaved();

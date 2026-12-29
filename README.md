@@ -105,12 +105,13 @@ Tickets and notices sync between Mac, Windows and iPhone through a private GitHu
 
 1. Create a **private** GitHub repo that holds nothing else, such as `you/onthesamepage-sync`.
 2. In **Settings > Devices**, choose **Create a token on GitHub**. Under **Repository access**, pick only that repo. The form opens with **Contents: Read and write** filled in.
-3. Enter the repo and token, choose **Check**, then turn on **Sync tickets with my other devices**. Repeat on each device.
+3. Enter the repo and token, choose **Check**, then turn on **Sync tickets with my other devices**.
+4. On a new computer, skip the rest: choose **Copy setup code** on the first one, then **Sync with my other computer** on the new one's welcome screen and paste it. The code contains your GitHub token, so treat it like a password. On an iPhone or a computer that is already set up, enter the repo and a token instead.
 
 <details>
 <summary>What is shared, and how conflicts settle</summary>
 
-- Each device writes only its own `devices/<id>.json`: tickets, notices, sync health, the sign-in banner and requests such as sync now. Passwords, the GitHub token and calendar event ids never leave the device. The app refuses to write to a public repo.
+- Each device writes only its own `devices/<id>.json`: tickets, notices, sync health, the sign-in banner and requests such as sync now. Passwords and calendar event ids never leave the device, and the GitHub token leaves only in a setup code you copy yourself. The app refuses to write to a public repo.
 - A ticket has four parts: its details (title, course and type), due date, status and subtasks. Each part keeps its latest change, so two devices can change different parts at once. If two devices change the same part while offline, such as ticking different subtasks, the later change wins.
 - Course sites are read on computers only. The iPhone shows what your computers found.
 </details>

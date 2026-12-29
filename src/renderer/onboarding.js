@@ -2,7 +2,7 @@
 
 // Onboarding: welcome, connect, preferences, then the app window on the
 // right grows to fill the screen and becomes the board. Contract: docs/revamp-contracts.md.
-// Relies on renderer.js globals (state, api, applySettings, connectConnector, availableCloud, cloudConnected,
+// Relies on renderer.js globals (state, api, applySettings, writeSettings, connectConnector, availableCloud, cloudConnected,
 // hasMacCalendar, usesMcMasterSignIn, showCourses, showCloud, showAppleCalendar, showPage, toast), all defined before the first run().
 (() => {
   const STEP_ORDER = ['welcome', 'connect', 'prefs'];
@@ -113,7 +113,7 @@
   // ---- steps ----
   function setCurrent(name) {
     current = name;
-    for (const known of ['welcome', 'connect', 'signin', 'prefs', 'grow']) root.classList.toggle(`onb--${known}`, known === name);
+    for (const known of ['welcome', 'connect', 'signin', 'join', 'prefs', 'grow']) root.classList.toggle(`onb--${known}`, known === name);
     const index = STEP_ORDER.indexOf(name === 'signin' ? 'connect' : name);
     segs.hidden = index < 0;
     [...segs.children].forEach((seg, at) => {
@@ -158,10 +158,54 @@
   function welcome() {
     const col = column();
     const actions = el('div', 'onb-actions');
-    actions.append(inkButton('Get started', () => go('connect')), quietButton('Skip setup', (event) => finish(event.currentTarget)));
+    actions.append(inkButton('Get started', () => go('connect')), quietButton('Sync with my other computer', () => show('join', join)), quietButton('Skip setup', (event) => finish(event.currentTarget)));
     const items = [mark(44), heading('One board for every deadline.', true), para('Brightspace, Child’s Math and LON-CAPA land on one wall, coloured only by how soon they are due.', 'onb-lead'), actions];
     stagger(items);
     col.append(...items);
+    return col;
+  }
+
+  // A computer that joins gets its tickets from the others, so the rest of setup is skipped.
+  function join() {
+    const col = column();
+    const form = el('form', 'onb-join');
+    const field = el('input');
+    field.id = 'onb-setup-code';
+    field.type = 'password';
+    field.autocomplete = 'off';
+    field.placeholder = 'ots1-…';
+    field.setAttribute('aria-describedby', 'onb-join-error');
+    const label = el('label', '', 'Setup code');
+    label.htmlFor = field.id;
+    const error = el('p', 'form-error');
+    error.id = 'onb-join-error';
+    error.setAttribute('role', 'alert');
+    const connectButton = inkButton('Connect', () => {});
+    connectButton.type = 'submit';
+    const back = quietButton('Back', () => go('welcome'));
+    const actions = el('div', 'onb-actions');
+    actions.append(connectButton, back);
+    form.append(label, field, error, actions);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy || connectButton.disabled) return;
+      connectButton.disabled = back.disabled = true;
+      error.textContent = '';
+      try {
+        await loading.during(connectButton, () => writeSettings(() => api.joinLink(field.value)), { label: 'Connecting' });
+      } catch (failure) {
+        error.textContent = failure.message;
+        field.focus();
+        return;
+      } finally { connectButton.disabled = back.disabled = false; }
+      await finish(connectButton);
+    });
+    col.append(
+      heading('Sync with your other computer'),
+      para('On that computer, open Settings, then Devices. Turn on sync, choose Copy setup code and paste the code here.'),
+      form,
+      para('Your tickets come from that computer, so you can skip the rest of setup. To check your courses from this one too, connect them later in Settings.', 'onb-note'),
+    );
     return col;
   }
 

@@ -7,7 +7,8 @@ A new install starts with a full-screen setup flow (`src/renderer/onboarding.js`
 On startup, `src/renderer/renderer.js` checks `state.settings.setupStep`. When it is less than `6`, `window.onboarding.run()` opens a modal dialog over the app window:
 
 1. An intro sequence shows three loading dots (`1400 ms`), then the OnTheSamePage logo and wordmark (`1500 ms`).
-2. **Welcome**: offers **Get started** and **Skip setup**. Choosing **Skip setup** sets `setupStep` to `6` and opens the Board.
+2. **Welcome**: offers **Get started**, **Sync with my other computer** and **Skip setup**. Choosing **Skip setup** sets `setupStep` to `6` and opens the Board.
+   - **Sync with my other computer** (`join`) takes a setup code copied from **Settings > Devices** on a computer that already syncs. The app checks the repo, saves the token, turns sync on and goes straight to the Board, skipping steps 3 and 4.
 3. **Connect** (`connect`): lists connectors from `window.connectorCatalog` in three groups (`Course sites`, `Calendars`, `Chat`). Selecting **Add** on a course site opens `window.signinPanel` inside the step; selecting **Add** on Apple Calendar or a cloud connector opens its setup dialog. Choosing **Continue** or **Skip for now** moves to preferences.
 4. **Preferences** (`prefs`): lets the user toggle **Notify me before work is due** (turning it on sends a test notification to trigger the operating system permission prompt), toggle **Open at login**, and choose **Theme** (`System`, `Light`, `Dark`). Choosing **Finish** sets `setupStep` to `6`.
 5. When setup finishes, the mock Board window on the right expands to fill the screen, switches to the real Board, removes the overlay, and calls `window.tour.offer()`.
@@ -42,7 +43,7 @@ In `src/storage.cjs`, `SettingsStore.load()` seeds `setupStep: 0` and `tourState
 
 ## Resume setup and Replay the tour
 
-- **Resume setup**: on the Board, `#board-setup` is shown whenever `setupStep < 6` or no course site (`avenue`, `childsmath`, `loncapa`) is enabled. While `setupStep < 6`, the button reads **Resume setup**; clicking it calls `window.onboarding.run()`, which opens at the step matching `setupStep` (`welcome` for `0`, `connect` for `1`, `prefs` for `2`–`5`).
+- **Resume setup**: on the Board, `#board-setup` is shown whenever `setupStep < 6` or no course site (`avenue`, `childsmath`, `loncapa`) is enabled on a computer that does not sync. While `setupStep < 6`, the button reads **Resume setup**; clicking it calls `window.onboarding.run()`, which opens at the step matching `setupStep` (`welcome` for `0`, `connect` for `1`, `prefs` for `2`–`5`).
 - **Replay the tour**: in **Settings > General > Product tour**, clicking **Replay the tour** calls `window.tour.replay()` (an alias for `start()`). It switches to the Board if another page is active and opens the four-stop coach-mark tour (Board header, a ticket, the **Add** button, and **Settings**) regardless of `tourState`, without modifying `tourState`. Dismissing the tour or the opt-in dialog also displays a completion popover with a **Replay** button.
 
 ## Reduced-motion behaviour
@@ -58,7 +59,8 @@ In `src/storage.cjs`, `SettingsStore.load()` seeds `setupStep: 0` and `tourState
 - While onboarding is open, `.app` has the `inert` attribute so background controls are removed from the tab order and unreachable by shortcuts.
 - Each step's `<h1>` has `tabIndex = -1` and receives focus (`preventScroll: true`) when the step is displayed.
 - `Tab` moves through the active step's controls in DOM order:
-  - **Welcome**: **Get started**, then **Skip setup**.
+  - **Welcome**: **Get started**, **Sync with my other computer**, then **Skip setup**.
+  - **Sync with my other computer**: the setup code field, **Connect**, then **Back**. `Enter` in the field connects.
   - **Connect**: each unconnected connector's **Add** button in catalogue order (`Course sites`, `Calendars`, `Chat`), then **Continue** and **Skip for now**.
   - **Sign-in**: **Back**, then the `signinPanel` controls (its `<h1>` has `tabIndex = -1` and receives focus on each sign-in step).
   - **Preferences**: **Notify me before work is due** switch, **Open at login** switch, **Theme** buttons (`System`, `Light`, `Dark`), **Finish**, and **Back**.
