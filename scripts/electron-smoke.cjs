@@ -589,6 +589,33 @@ module.exports = async function smoke(window, app, showDescribe) {
       expect(find('.cal-cell[data-date="' + today + '"]'), 'Month did not open');
       find('#cal-today').click();
     })()`);
+    // The limit stays on through the calendar layout and contrast checks below, so they cover its chip.
+    const farAhead = await run('look-ahead limit', `(async () => {
+      const find = (selector) => document.querySelector(selector);
+      const until = async (ready, message) => {
+        const end = performance.now() + 3000;
+        while (!ready()) {
+          if (performance.now() > end) throw new Error(message);
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      };
+      const far = window.calendarDates.move(new Date(), 'month', 4);
+      await window.ots.addCard({ title: 'Smoke far away', dueAt: far.toISOString() });
+      const shown = () => find('#list-later').textContent.includes('Smoke far away');
+      await until(shown, 'No limit should show everything');
+      const limit = find('#look-ahead');
+      limit.value = '2';
+      limit.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => !shown(), 'The limit did not hide far work');
+      const hidden = { near: find('#list-later').textContent.includes('Smoke later'), chip: find('#later-far').textContent, saved: (await window.ots.initial()).settings.lookAheadMonths };
+      find('#later-far').click();
+      const revealed = shown();
+      find('#later-far').click();
+      const again = !shown();
+      window.ticketCalendar.render();
+      return { ...hidden, revealed, again, calendar: !find('#cal-far').hidden };
+    })()`);
+    if (!farAhead.near || !/^After .+ 1$/.test(farAhead.chip) || farAhead.saved !== 2 || !farAhead.revealed || !farAhead.again || !farAhead.calendar) failures.push(`look-ahead limit: ${JSON.stringify(farAhead)}`);
     for (const [width, height] of SIZES) {
       window.setContentSize(width, height);
       const theme = width === 1240 ? 'light' : 'dark';

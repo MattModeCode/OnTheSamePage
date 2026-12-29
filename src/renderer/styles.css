@@ -190,6 +190,7 @@ input:focus-visible, select:focus-visible { outline: none; border-color: var(--i
 .stack.grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
 /* Keep room for the initial placeholders even when a lane resolves empty. */
 .column > .stack { min-height: 198px; align-content: start; }
+#later-far { margin-top: 10px; }
 #list-notices { min-height: 248px; }
 #list-done { min-height: 95px; }
 .count:empty { visibility: hidden; }

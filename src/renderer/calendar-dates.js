@@ -35,6 +35,14 @@
     return noon(date, Math.min(last, date.getDate()), target);
   }
 
+  // The last day a limit of this many months shows.
+  const horizon = (months, now = new Date()) => move(now, 'month', months);
+
+  // Open work due after that day. No limit, undated and finished work are never beyond it.
+  function beyond(card, months, now = new Date()) {
+    return months > 0 && card.status === 'todo' && Boolean(card.dueAt) && key(new Date(card.dueAt)) > key(horizon(months, now));
+  }
+
   function group(cards) {
     const groups = new Map();
     for (const card of cards) {
@@ -48,7 +56,7 @@
     return groups;
   }
 
-  const calendarDates = Object.freeze({ key, days, week, month, move, group });
+  const calendarDates = Object.freeze({ key, days, week, month, move, horizon, beyond, group });
   if (typeof module === 'object' && module.exports) module.exports = calendarDates;
   else window.calendarDates = calendarDates;
 })();

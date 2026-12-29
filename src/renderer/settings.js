@@ -116,11 +116,13 @@ function renderSettings() {
   if (saveQueued) return;
   $('launch-at-login').checked = settings.launchAtLogin;
   selectTheme(settings.theme);
+  $('look-ahead').value = String(settings.lookAheadMonths);
   $('keep-awake').checked = settings.keepAwake;
   $('link-enabled').checked = settings.link.enabled;
   $('link-repo').value = settings.link.repo;
   $('link-name').value = settings.link.name;
   renderNotifications();
+  renderBoard();
 }
 
 function selectTheme(theme) {
@@ -140,6 +142,7 @@ function readSettingsForm() {
       })),
     },
     launchAtLogin: $('launch-at-login').checked, theme: $('theme').querySelector('[aria-pressed="true"]').dataset.theme,
+    lookAheadMonths: Number($('look-ahead').value),
     keepAwake: $('keep-awake').checked,
     link: { enabled: $('link-enabled').checked, repo: $('link-repo').value, name: $('link-name').value },
   };
