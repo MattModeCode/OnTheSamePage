@@ -1,19 +1,56 @@
 <div align="center">
-  <img src="assets/logo.svg" alt="OnTheSamePage" width="72" height="72"><h1>OnTheSamePage</h1>
-  <p>Deadlines, announcements and published progress from McMaster course sites on one board, synced to your calendar.</p>
+  <img src="assets/logo.svg" width="96" alt="">
+  <h1>OnTheSamePage</h1>
+  <p>Track course deadlines and notices on one board and sync due dates to your calendar.</p>
+  <p>
+    <a href="https://github.com/MattModeCode/OnTheSamePage/actions/workflows/ci.yml"><img alt="Build and test status" src="https://github.com/MattModeCode/OnTheSamePage/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+    <a href="https://github.com/MattModeCode/OnTheSamePage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MattModeCode/OnTheSamePage"></a>
+    <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  </p>
+  <p>
+    <a href="https://github.com/MattModeCode/OnTheSamePage/releases/latest">Download</a> ·
+    <a href="#install">Install</a> ·
+    <a href="#sync-your-devices">Device sync</a> ·
+    <a href="#iphone-app">iPhone</a> ·
+    <a href="#privacy">Privacy</a>
+  </p>
 </div>
 
-[![Watch the 20-second OnTheSamePage launch video showing the McMaster course board](assets/readme/launch.jpg)](assets/readme/launch.mp4?raw=true)
+![OnTheSamePage course board with upcoming deadlines and notices](assets/readme/board-dark.png)
 
-Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” by [Sascha Ende](https://ende.app/en), trimmed and faded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[Watch the 20-second demo](assets/readme/launch.mp4?raw=true) · [First-run guide](docs/first-run.md) · [Local API](#developer-tools)
 
-## How it works
+## From course sites to calendar
 
-1. **Connect** — Link your school's D2L Brightspace (any school; McMaster's is Avenue to Learn), Child's Math, LON-CAPA, selected Microsoft Teams channels and your calendars in **Settings > Connectors**.
-2. **See it on one board** — Cards from your courses and the **Add** menu sort into **Next 7 days**, **Later** and **Notices**, with **Done** behind the header toggle.
-3. **Stay current** — Confirmed Brightspace submissions and finished Child's Math or LON-CAPA work check off automatically. The Activity screen is switched off for now.
+- **Connect your courses.** Add D2L Brightspace at any school, including McMaster’s Avenue to Learn, Child’s Math, LON-CAPA and selected Microsoft Teams channels.
+- **Plan your week.** Review **Next 7 days**, **Later** and **Notices**. Add your own tickets and subtasks alongside course work.
+- **Track submissions.** Confirmed Brightspace submissions and completed Child’s Math or LON-CAPA work move to **Done** automatically. Use the header toggle to see completed work.
+- **Publish deadlines.** Send due dates to Google Calendar, Outlook or Apple Calendar. Enable reminders for one day and two hours before a deadline.
 
-## What you get
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="assets/readme/connect-dark.png" alt="Connect your courses setup screen listing course sites, calendars and Microsoft Teams" width="100%"><br><em>Connect course sites, calendars and Microsoft Teams.</em></td>
+    <td width="50%" valign="top"><img src="assets/readme/add-menu-dark.png" alt="Board Add menu showing Describe it and Fill it in" width="100%"><br><em>Add cards with Describe it or Fill it in.</em></td>
+  </tr>
+</table>
+
+## Install
+
+[Download the latest release](https://github.com/MattModeCode/OnTheSamePage/releases/latest) for your computer. Public builds lack a paid signing certificate. Verify the source before approving any operating system prompt.
+
+| Platform | Steps |
+|---|---|
+| **Mac** (macOS 14 or newer) | Unzip `OnTheSamePage-darwin-arm64.zip` (Apple silicon) or `OnTheSamePage-darwin-x64.zip` (Intel), drag `OnTheSamePage.app` to Applications, choose **Open Anyway** in **System Settings > Privacy & Security**, and allow Calendar access when asked. |
+| **Windows** (64-bit) | Unzip `OnTheSamePage-win32-x64.zip` to `%LOCALAPPDATA%\Programs\OnTheSamePage`, run `OnTheSamePage.exe`, and choose **More info** then **Run anyway** if SmartScreen prompts. |
+
+## First run
+
+Setup opens automatically. Connect your course sites and calendars, choose notifications and a theme, then take the tour. **Open at login** is on by default.
+
+Use **Resume setup** on the board to finish later. Manage accounts in **Settings > Connectors** or choose **Replay the tour** under **Settings > General > Product tour**.
+
+<details>
+<summary>Board, calendar and reminder settings</summary>
 
 | Feature | Details |
 |---|---|
@@ -27,35 +64,41 @@ Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” 
 | **Device sync and iPhone app** | Share one board between Mac, Windows and iPhone through your own private GitHub repo. See [Sync your devices](#sync-your-devices). |
 | **Local MCP server** | Connect an MCP client (`src/mcp.cjs`) or query the local API on `127.0.0.1:8770` while the app is running. |
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><img src="assets/readme/connect-dark.png" alt="Connect your courses setup screen listing course sites, calendars and Microsoft Teams" width="100%"><br><em>Connect course sites, calendars and Microsoft Teams.</em></td>
-    <td width="50%" valign="top"><img src="assets/readme/add-menu-dark.png" alt="Board Add menu showing Describe it and Fill it in" width="100%"><br><em>Add cards with Describe it or Fill it in.</em></td>
-  </tr>
-</table>
+The Activity screen is currently disabled. See the [setup guide](docs/first-run.md) for **Keep this computer awake** on Windows and Linux.
 
-## Install
-
-Download the zip from the [latest release](../../releases/latest). Because the app is not code-signed with a paid certificate, each system asks you to confirm once.
-
-| Platform | Steps |
-|---|---|
-| **Mac** (macOS 14 or newer) | Unzip `OnTheSamePage-darwin-arm64.zip` (Apple silicon) or `OnTheSamePage-darwin-x64.zip` (Intel), drag `OnTheSamePage.app` to Applications, choose **Open Anyway** in **System Settings > Privacy & Security**, and allow Calendar access when asked. |
-| **Windows** (64-bit) | Unzip `OnTheSamePage-win32-x64.zip` to `%LOCALAPPDATA%\Programs\OnTheSamePage`, run `OnTheSamePage.exe`, and choose **More info** then **Run anyway** if SmartScreen prompts. |
-
-Build from source (Node 22 or newer): `npm install`, then `npm run install:app` (Mac, installs `/Applications/OnTheSamePage.app`) or `npm run package -- --platform win32` (run on Windows, writes `release/OnTheSamePage-win32-x64.zip`).
-
-<details>
-<summary>Signing, Mac desktop widgets, Apple Calendar helper and development scripts</summary>
-
-- **Mac signing and widgets**: `npm run install:app` signs with an Apple Development or Developer ID identity from your keychain (`OTS_SIGN_IDENTITY` picks another) to keep Calendar permission across rebuilds and embeds desktop widgets (`scripts/build-widget.cjs`, App Group id `<your Team ID>.app.onthesamepage.widgets`). Right-click the desktop, choose **Edit Widgets** and search for OnTheSamePage for **Next due** (small) and **Next 7 days** (medium shows 3 cards, large shows 7); the app writes the next 8 open dated cards on every board change and every 15 minutes. Ad-hoc builds (`OTS_SIGN_IDENTITY=-`, including public release zips) skip widgets. Pushing a `v*` tag runs `.github/workflows/release.yml` to build all three zips.
-- **Running from source**: `npm start`, `npm run check`, `npm test`, `npm run test:electron` (`OTS_CAPTURE=<folder>` saves screenshots during the smoke test). On Mac from source, run `npm run build:helper` and `npm run setup:calendar` once for Apple Calendar. `src/sync/avenue/core.cjs` and `src/sync/echo/core.cjs` are generated from `vendor/` by `npm run build:core` (edit the TypeScript, rebuild, commit both). `npm run build:core` also bundles `src/mobile/` with the shared sync code into `ios/OnTheSamePage/core.js`, which the iPhone app runs. `npm run test:ios` tests that app in a simulator.
-- **Layout**: `src/session/` (probes, sign-in, keep-alive), `src/sync/` (sites, scheduler, deadline mode), `src/board/` (board store, auto check-off, calendar sync, local API), `src/replica/` (merge rules, GitHub remote), `src/mobile/` and `ios/` (iPhone app), `src/widgets/` and `helpers/widget/`, `src/notices/`, `src/reminders/`, `src/activity/`, `src/renderer/` (design rules in `DESIGN.md`).
 </details>
 
-## First run
+## Sync your devices
 
-A new install opens a three-step setup flow (welcome, connectors, notifications, **Open at login** and **Theme**) followed by a four-stop tour. Use **Resume setup** on the Board or **Replay the tour** in **Settings > General > Product tour** any time. **Open at login** is on by default in **Settings > General**, and [docs/first-run.md](docs/first-run.md) covers the full flow including **Keep this computer awake** on Windows and Linux.
+Tickets and notices sync between Mac, Windows and iPhone through a private GitHub repo that you own. A change reaches your other open devices within about 20 seconds; changes made offline are sent later.
+
+1. Create a **private** GitHub repo that holds nothing else, such as `you/onthesamepage-sync`.
+2. In **Settings > Devices**, choose **Create a token on GitHub**. Under **Repository access**, pick only that repo. The form opens with **Contents: Read and write** filled in.
+3. Enter the repo and token, choose **Check**, then turn on **Sync tickets with my other devices**.
+4. On a new computer, skip the rest: choose **Copy setup code** on the first one, then **Sync with my other computer** on the new one's welcome screen and paste it. The code contains your GitHub token, so treat it like a password. On an iPhone or a computer that is already set up, enter the repo and a token instead.
+
+<details>
+<summary>What is shared, and how conflicts settle</summary>
+
+- Each device writes only its own `devices/<id>.json`: tickets, notices, sync health, the sign-in banner and requests such as sync now. Passwords and calendar event ids never leave the device, and the GitHub token leaves only in a setup code you copy yourself. The app refuses to write to a public repo.
+- A ticket has four parts: its details (title, course and type), due date, status and subtasks. Each part keeps its latest change, so two devices can change different parts at once. If two devices change the same part while offline, such as ticking different subtasks, the later change wins.
+- Course sites are read on computers only. The iPhone shows what your computers found.
+</details>
+
+## iPhone app
+
+A native app for iOS 17 or newer, installed from a Mac with Xcode. It shows the board and notices, works offline, and lets you add, edit and check off tickets. It has no calendar view and sends no reminders; it syncs while it is open.
+
+1. In Xcode, add your Apple ID under **Settings > Accounts**. A free one works.
+2. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode**. Connect it to the Mac and tap **Trust**.
+3. Run `npm run install:ios`. The first time, also allow your Apple ID on the iPhone in **Settings > General > VPN & Device Management**.
+4. In the app, open **Settings** and enter the same repo and a token.
+
+With a free Apple ID the app stops opening after 7 days (**Settings** shows the date) and a phone can hold 3 such apps. Run `npm run install:ios` again to renew it; tickets and settings stay.
+
+## Privacy
+
+Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer. If you turn on device sync, tickets and notices are also stored in the private GitHub repo you choose. Passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
 
 ## Reference
 
@@ -99,34 +142,7 @@ Use Settings for due-date notifications and the Add menu for new tickets.
 - **Notifications** (**Settings > Notifications**): Enabling notifications sends a test notification to prompt for OS permission. Defaults to 1 day and 2 hours before open, dated, non-overdue work (`reminders-sent.json` in the app data folder prevents repeats across restarts; after sleep only the nearest missed reminder shows; moved due dates re-earn reminders). Clicking a notification opens the card; **System notification settings** opens the OS page.
 </details>
 
-## Sync your devices
-
-Tickets and notices sync between Mac, Windows and iPhone through a private GitHub repo that you own. A change reaches your other open devices within about 20 seconds; changes made offline are sent later.
-
-1. Create a **private** GitHub repo that holds nothing else, such as `you/onthesamepage-sync`.
-2. In **Settings > Devices**, choose **Create a token on GitHub**. Under **Repository access**, pick only that repo. The form opens with **Contents: Read and write** filled in.
-3. Enter the repo and token, choose **Check**, then turn on **Sync tickets with my other devices**.
-4. On a new computer, skip the rest: choose **Copy setup code** on the first one, then **Sync with my other computer** on the new one's welcome screen and paste it. The code contains your GitHub token, so treat it like a password. On an iPhone or a computer that is already set up, enter the repo and a token instead.
-
-<details>
-<summary>What is shared, and how conflicts settle</summary>
-
-- Each device writes only its own `devices/<id>.json`: tickets, notices, sync health, the sign-in banner and requests such as sync now. Passwords and calendar event ids never leave the device, and the GitHub token leaves only in a setup code you copy yourself. The app refuses to write to a public repo.
-- A ticket has four parts: its details (title, course and type), due date, status and subtasks. Each part keeps its latest change, so two devices can change different parts at once. If two devices change the same part while offline, such as ticking different subtasks, the later change wins.
-- Course sites are read on computers only. The iPhone shows what your computers found.
-</details>
-
-## iPhone app
-
-A native app for iOS 17 or newer, installed from a Mac with Xcode. It shows the board and notices, works offline, and lets you add, edit and check off tickets. It has no calendar view and sends no reminders; it syncs while it is open.
-
-1. In Xcode, add your Apple ID under **Settings > Accounts**. A free one works.
-2. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode**. Connect it to the Mac and tap **Trust**.
-3. Run `npm run install:ios`. The first time, also allow your Apple ID on the iPhone in **Settings > General > VPN & Device Management**.
-4. In the app, open **Settings** and enter the same repo and a token.
-
-With a free Apple ID the app stops opening after 7 days (**Settings** shows the date) and a phone can hold 3 such apps. Run `npm run install:ios` again to renew it; tickets and settings stay.
-
+## Developer tools
 
 Connect an MCP client (`src/mcp.cjs`) or query `127.0.0.1:8770` while OnTheSamePage is running; open the details below for client setup, local API endpoints and the `ots` CLI.
 
@@ -159,10 +175,29 @@ Tickets accept up to 50 subtasks as an array of `{title, done?}` objects. A PATC
 Local API endpoints: `GET /status`, `GET /notices?status=`, `GET /cards?lane=&status=&course=&since=`, `GET /cards/:id`, `POST /cards` (`{title, course?, dueAt?, kind?, subtasks?}`), `POST /cards/import` (`card: null` if unchanged, `updated: true` if subtasks merged), `PATCH /cards/:id` (patched dates hold until site changes), `POST /cards/:id/done`, `POST /cards/:id/reopen`, `POST /sync/:source` (once per 30 seconds per source). `ots` CLI (`npm link` in the repo folder): `ots status`, `ots cards --since 2026-11-01T00:00:00Z`, `ots sync avenue`, `ots add --title "Lab 5 report" --course "PHYSICS 1D03" --due 2026-11-27T23:59:00-05:00` (`--json` for raw output).
 </details>
 
-## Privacy
+## Build from source
 
-Board data (`board.db`), reminder state (`reminders-sent.json`) and API credentials stay on your computer. If you turn on device sync, tickets and notices are also stored in the private GitHub repo you choose. Passwords, OAuth tokens and app-specific passwords live in operating-system secure storage (Keychain on Mac) and never leave the device. Document and lecture downloading are disabled; previously saved files stay in place.
+Use Node.js 22 or later. From the repository root, run the following commands.
+
+```sh
+npm install
+npm start
+```
+
+For connectors that require OAuth, see the [registration instructions](#reference).
+
+Run `npm run install:app` on macOS to install in Applications, or `npm run package -- --platform win32` on Windows to create the release ZIP.
+
+<details>
+<summary>Signing, Mac desktop widgets, Apple Calendar helper and development scripts</summary>
+
+- **Mac signing and widgets**: `npm run install:app` signs with an Apple Development or Developer ID identity from your keychain (`OTS_SIGN_IDENTITY` picks another) to keep Calendar permission across rebuilds and embeds desktop widgets (`scripts/build-widget.cjs`, App Group id `<your Team ID>.app.onthesamepage.widgets`). Right-click the desktop, choose **Edit Widgets** and search for OnTheSamePage for **Next due** (small) and **Next 7 days** (medium shows 3 cards, large shows 7); the app writes the next 8 open dated cards on every board change and every 15 minutes. Ad-hoc builds (`OTS_SIGN_IDENTITY=-`, including public release zips) skip widgets. Pushing a `v*` tag runs `.github/workflows/release.yml` to build all three zips.
+- **Running from source**: `npm start`, `npm run check`, `npm test`, `npm run test:electron` (`OTS_CAPTURE=<folder>` saves screenshots during the smoke test). On Mac from source, run `npm run build:helper` and `npm run setup:calendar` once for Apple Calendar. `src/sync/avenue/core.cjs` and `src/sync/echo/core.cjs` are generated from `vendor/` by `npm run build:core` (edit the TypeScript, rebuild, commit both). `npm run build:core` also bundles `src/mobile/` with the shared sync code into `ios/OnTheSamePage/core.js`, which the iPhone app runs. `npm run test:ios` tests that app in a simulator.
+- **Layout**: `src/session/` (probes, sign-in, keep-alive), `src/sync/` (sites, scheduler, deadline mode), `src/board/` (board store, auto check-off, calendar sync, local API), `src/replica/` (merge rules, GitHub remote), `src/mobile/` and `ios/` (iPhone app), `src/widgets/` and `helpers/widget/`, `src/notices/`, `src/reminders/`, `src/activity/`, `src/renderer/` (design rules in `DESIGN.md`).
+</details>
 
 ## Licence
 
 MIT ([LICENSE](LICENSE)). Bundled `ffmpeg` comes from `ffmpeg-static` and is GPL-3.0; its licence ships beside the binary.
+
+Music in the video is an excerpt from “Happy Beats / Business Moves Vol. 1” by [Sascha Ende](https://ende.app/en), trimmed and faded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
